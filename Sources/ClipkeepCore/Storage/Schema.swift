@@ -1,8 +1,8 @@
 public enum Schema {
-    public static let latestVersion = 13
+    public static let latestVersion = 14
     public static let migrations = [
         version1, version2, version3, version4, version5, version6, version7, version8, version9,
-        version10, version11, version12, version13,
+        version10, version11, version12, version13, version14,
     ]
     public static let migrator = Migrator(migrations: migrations)
 
@@ -332,6 +332,22 @@ public enum Schema {
     /// computes the shapes and merges (see `SnippetShapeMigration`) and drops it again. It is a
     /// main-schema table, not a TEMP one, so the copied texts stay in the database file with
     /// every other table, never in a separate temp store, and roll back with the transaction.
+    /// Global templates with variables. A table of their own: they are never clipboard content.
+    private static let version14 = Migration(
+        version: 14,
+        statements: [
+            """
+            CREATE TABLE templates (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                body TEXT NOT NULL,
+                search_text TEXT NOT NULL,
+                created_at REAL NOT NULL,
+                updated_at REAL NOT NULL
+            )
+            """
+        ])
+
     private static let version13 = Migration(
         version: 13,
         statements: [

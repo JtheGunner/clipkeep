@@ -43,6 +43,18 @@ public struct PaletteRow: Sendable, Equatable {
         subtitle = parts.joined(separator: " · ")
     }
 
+    /// A template row: `contentID` is the template id and `text` the unfilled body.
+    public init(template: Template) {
+        contentID = template.id
+        typeName = "Template"
+        symbolName = "doc.text"
+        text = template.body
+        title = template.name
+        let count = template.fields.count
+        subtitle =
+            count == 0 ? "Template" : "Template · \(count) \(count == 1 ? "Feld" : "Felder")"
+    }
+
     static func languageName(_ language: SnippetLanguage) -> String {
         switch language {
         case .shell: "Shell"

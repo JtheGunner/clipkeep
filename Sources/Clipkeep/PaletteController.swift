@@ -6,6 +6,7 @@ import os
 enum PaletteMode {
     case history
     case snippets
+    case templates
 }
 
 /// A panel that can take keyboard input without making Clipkeep the active app.
@@ -37,6 +38,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
 
     private let history: any PaletteSource
     private let snippets: any PaletteSource
+    private let templates: any PaletteSource
     private let deleteSnippet: (Int64) throws -> Void
     private let pasteCoordinator: PasteCoordinator
     private let pasteControl: PasteControl
@@ -50,7 +52,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     private(set) var mode: PaletteMode = .history
 
     init(
-        history: any PaletteSource, snippets: any PaletteSource,
+        history: any PaletteSource, snippets: any PaletteSource, templates: any PaletteSource,
         deleteSnippet: @escaping (Int64) throws -> Void,
         pasteControl: PasteControl,
         pasteCoordinator: PasteCoordinator = PasteCoordinator(
@@ -58,6 +60,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     ) {
         self.history = history
         self.snippets = snippets
+        self.templates = templates
         self.deleteSnippet = deleteSnippet
         self.pasteControl = pasteControl
         self.pasteCoordinator = pasteCoordinator
@@ -186,6 +189,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         switch mode {
         case .history: "Zwischenablage durchsuchen …"
         case .snippets: "Snippets durchsuchen …"
+        case .templates: "Templates durchsuchen …"
         }
     }
 
@@ -194,9 +198,13 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         field.placeholderString = Self.placeholder(for: mode)
     }
 
-    /// Keeps the query, so the same words search the other source.
+    /// Keeps the query, so the same words search the next source.
     private func switchMode() {
-        setMode(mode == .history ? .snippets : .history)
+        switch mode {
+        case .history: setMode(.snippets)
+        case .snippets: setMode(.templates)
+        case .templates: setMode(.history)
+        }
         reload(query: field.stringValue)
     }
 
@@ -205,7 +213,12 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     /// Runs on the main thread: the query is a few milliseconds, and an answer that is always
     /// current means Return can never copy a row of an older query.
     private func reload(query: String, selecting index: Int = 0) {
-        let source = mode == .history ? history : snippets
+        let source: any PaletteSource =
+            switch mode {
+            case .history: history
+            case .snippets: snippets
+            case .templates: templates
+            }
         do {
             rows = try source.rows(for: query, now: Date())
         } catch {
@@ -250,10 +263,33 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     private func chooseSelected() {
         let index = table.selectedRow
         guard rows.indices.contains(index) else { return }
-        let text = rows[index].text
+        let row = rows[index]
         let target = pasteTarget
         let restorePrevious = pasteControl.restoresClipboard
+        let isTemplate = mode == .templates
         hide()
+        guard isTemplate else {
+            paste(row.text, into: target, restorePrevious: restorePrevious)
+            return
+        }
+        // The palette is gone; the form opens on the next turn of the run loop. Cancelling the
+        // form pastes nothing and leaves the clipboard alone.
+        DispatchQueue.main.async { [weak self] in
+            let fields = TemplateParser.fields(of: row.text)
+            var values: [String: String] = [:]
+            if !fields.isEmpty {
+                guard
+                    let filled = TemplateFormController.ask(templateName: row.title, fields: fields)
+                else { return }
+                values = filled
+            }
+            self?.paste(
+                TemplateParser.render(row.text, values: values), into: target,
+                restorePrevious: restorePrevious)
+        }
+    }
+
+    private func paste(_ text: String, into target: PasteTarget?, restorePrevious: Bool) {
         Task { [pasteCoordinator, notice] in
             let outcome = await pasteCoordinator.paste(
                 text, into: target, restorePrevious: restorePrevious)

@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var history: HistoryWindowController?
     private var snippetExplorer: SnippetExplorerWindowController?
     private var importer: ImportWindowController?
+    private var templateManager: TemplateManagerWindowController?
     private var paletteHotKey: GlobalHotKey?
     private var snippetHotKey: GlobalHotKey?
     private let systemContext = SystemContext()
@@ -133,6 +134,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     pasteControl: pasteControl, captureLimits: captureLimits,
                     bitwarden: bitwarden, secrets: parker,
                     search: PaletteSearch(database: database), snippets: snippetStore,
+                    templates: TemplateStore(database: database),
                     snippetPromoter: snippetPromoter,
                     history: HistoryWindowController(
                         browser: HistoryBrowser(database: database),
@@ -180,6 +182,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         snippetControl: SnippetCaptureControl, pasteControl: PasteControl,
         captureLimits: CaptureLimits, bitwarden: BitwardenSync,
         secrets: SecretParker, search: PaletteSearch, snippets: SnippetStore,
+        templates: TemplateStore,
         snippetPromoter: SnippetPromoter, history: HistoryWindowController,
         importer: ImportWindowController
     ) {
@@ -198,6 +201,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItemController?.attach(importer: importer)
         let palette = PaletteController(
             history: search, snippets: SnippetPaletteSearch(store: snippets),
+            templates: TemplatePaletteSearch(store: templates),
             deleteSnippet: { id in _ = try snippets.delete(id: id) },
             pasteControl: pasteControl)
         self.palette = palette
@@ -218,6 +222,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let explorer = SnippetExplorerWindowController(store: snippets)
         snippetExplorer = explorer
         statusItemController?.attach(snippetExplorer: explorer)
+        let templateManager = TemplateManagerWindowController(store: templates)
+        self.templateManager = templateManager
+        statusItemController?.attach(templateManager: templateManager)
     }
 
     private func captureFailed() {
