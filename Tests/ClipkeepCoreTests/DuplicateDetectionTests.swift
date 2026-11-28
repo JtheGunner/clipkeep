@@ -240,29 +240,34 @@ import Testing
         // mostly measures the CI runner. Linking is compared with the same import without
         // linking on the same machine instead: an unbounded candidate search made it more than
         // twice as slow, the bounded one adds little.
-        let count = 2_000
+        let count = 1_000
+        // CPU time of the whole process instead of wall-clock time: a busy CI host stretches
+        // the wall clock (waiting for the CPU or the disk) without the code doing more work.
+        func cpuSeconds() -> Double { Double(clock()) / Double(CLOCKS_PER_SEC) }
         func importTexts(_ configuration: DuplicateConfiguration) throws -> (
             seconds: Double, links: [DuplicateLink]
         ) {
             let (store, temp) = try makeStore(configuration)
             defer { temp.remove() }
-            let started = Date()
+            let started = cpuSeconds()
             var last: RecordedCopy?
             for number in 0..<count {
                 last = try store.record(text: article + " revision \(number)")
             }
-            let seconds = Date().timeIntervalSince(started)
+            let seconds = cpuSeconds() - started
             return (seconds, try store.duplicateLinks(of: try #require(last).contentID))
         }
-        // A single pair of runs is dominated by runner noise (a busy CI host moved the ratio by
-        // more than the budget), so each variant runs twice, alternating, and the faster run
-        // counts. An unbounded search is slower in every run, so the regression stays visible.
-        var withoutLinking = try importTexts(DuplicateConfiguration(maximumLinks: 0))
+        // Every variant runs several times, alternating, and the fastest run counts: noise only
+        // ever makes a run slower, and an unbounded search is slower in every run, so a real
+        // regression stays visible.
         var withLinking = try importTexts(.default)
-        let secondWithLinking = try importTexts(.default)
-        let secondWithoutLinking = try importTexts(DuplicateConfiguration(maximumLinks: 0))
-        withLinking.seconds = min(withLinking.seconds, secondWithLinking.seconds)
-        withoutLinking.seconds = min(withoutLinking.seconds, secondWithoutLinking.seconds)
+        var withoutLinking = try importTexts(DuplicateConfiguration(maximumLinks: 0))
+        for _ in 1..<3 {
+            let nextWithLinking = try importTexts(.default)
+            let nextWithoutLinking = try importTexts(DuplicateConfiguration(maximumLinks: 0))
+            withLinking.seconds = min(withLinking.seconds, nextWithLinking.seconds)
+            withoutLinking.seconds = min(withoutLinking.seconds, nextWithoutLinking.seconds)
+        }
         #expect(withLinking.seconds < withoutLinking.seconds * 1.5)
         #expect(!withLinking.links.isEmpty)
         #expect(withLinking.links.count <= DuplicateConfiguration.default.maximumLinks)
