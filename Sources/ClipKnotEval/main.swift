@@ -89,9 +89,11 @@ func runSnippetEvaluation(reportPath: String?) -> Never {
         let support = try FileManager.default.url(
             for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil,
             create: false)
-        let path = support.appendingPathComponent("ClipKnot/clipknot.db").path
+        let path = support.appendingPathComponent(
+            "\(AppInfo.supportDirectoryName)/\(AppInfo.databaseFileName)"
+        ).path
         guard FileManager.default.fileExists(atPath: path) else {
-            fail("No ClipKnot database at \(path)")
+            fail("No \(AppInfo.name) database at \(path)")
         }
         let database = try Database(
             path: path, key: try KeychainDatabaseKeyStore().loadExistingKey(), readOnly: true)
