@@ -159,7 +159,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     pasteControl: pasteControl, captureLimits: captureLimits,
                     historyRetention: historyRetention,
                     bitwarden: bitwarden, secrets: parker,
-                    search: PaletteSearch(database: database), snippets: snippetStore,
+                    search: PaletteSearch(database: database),
+                    suggestions: PasteSuggestions(database: database, control: pasteControl),
+                    snippets: snippetStore,
                     templates: TemplateStore(database: database),
                     snippetPromoter: snippetPromoter,
                     pasteboards: PasteboardStore(database: database),
@@ -211,7 +213,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _ watcher: ClipboardWatcher, control: CaptureControl,
         snippetControl: SnippetCaptureControl, pasteControl: PasteControl,
         captureLimits: CaptureLimits, historyRetention: HistoryRetention, bitwarden: BitwardenSync,
-        secrets: SecretParker, search: PaletteSearch, snippets: SnippetStore,
+        secrets: SecretParker, search: PaletteSearch, suggestions: PasteSuggestions,
+        snippets: SnippetStore,
         templates: TemplateStore,
         snippetPromoter: SnippetPromoter, pasteboards: PasteboardStore,
         appearance: AppearanceStore, history: HistoryWindowController,
@@ -238,7 +241,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             history: search, snippets: SnippetPaletteSearch(store: snippets),
             templates: TemplatePaletteSearch(store: templates), queue: pasteQueue,
             deleteSnippet: { id in _ = try snippets.delete(id: id) },
-            pasteControl: pasteControl)
+            pasteControl: pasteControl,
+            suggestions: suggestions)
         self.palette = palette
         // Control + Option + V.
         paletteHotKey = GlobalHotKey(

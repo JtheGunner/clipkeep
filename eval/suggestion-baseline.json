@@ -1,0 +1,13 @@
+{
+  "metrics" : {
+    "coverage" : 1,
+    "hitAt1" : 0.5978260869565217,
+    "hitAtLimit" : 0.8079710144927537,
+    "limit" : 3,
+    "meanReciprocalRank" : 0.6890096618357489,
+    "pasteCount" : 276,
+    "precision" : 0.2749691738594328,
+    "recentCopiesHitAtLimit" : 0.5434782608695652
+  },
+  "tolerance" : 0.02
+}

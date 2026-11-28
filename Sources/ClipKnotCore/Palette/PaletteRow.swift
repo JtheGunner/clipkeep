@@ -11,6 +11,8 @@ public struct PaletteRow: Sendable, Equatable {
     public let typeName: String
     /// The SF Symbol that stands for the entry's type.
     public let symbolName: String
+    /// Whether the palette suggests this entry for the next paste.
+    public let isSuggested: Bool
     /// Pinned entries are listed first and say so in the subtitle.
     public let isPinned: Bool
 
@@ -24,6 +26,7 @@ public struct PaletteRow: Sendable, Equatable {
         text = entry.text
         title = Self.title(of: entry.text)
         isPinned = false
+        isSuggested = false
         subtitle = ["Kürzel \(entry.shortcut ?? "")", pasteboardName, typeName]
             .joined(separator: " · ")
     }
@@ -32,6 +35,7 @@ public struct PaletteRow: Sendable, Equatable {
         contentID = hit.contentID
         typeName = Self.typeName(hit.kind)
         symbolName = HistoryRow.symbolName(for: hit.kind)
+        isSuggested = false
         text = hit.text
         title = Self.title(of: hit.text)
         isPinned = hit.isPinned
@@ -52,6 +56,7 @@ public struct PaletteRow: Sendable, Equatable {
         text = queuedText
         title = Self.title(of: queuedText)
         isPinned = false
+        isSuggested = false
         subtitle = position == 0 ? "Nr. 1 · als Nächstes" : "Nr. \(position + 1)"
     }
 
@@ -62,6 +67,7 @@ public struct PaletteRow: Sendable, Equatable {
         typeName = Self.languageName(snippet.language)
         let kind: ContentKind = snippet.language == .shell ? .command : .code
         symbolName = HistoryRow.symbolName(for: kind.rawValue)
+        isSuggested = false
         text = snippet.text
         title = Self.title(of: snippet.text)
         isPinned = false
@@ -69,6 +75,25 @@ public struct PaletteRow: Sendable, Equatable {
         if snippet.copyCount > 1 { parts.append("\(snippet.copyCount)×") }
         if snippet.variantCount > 1 { parts.append("\(snippet.variantCount) Varianten") }
         subtitle = parts.joined(separator: " · ")
+    }
+
+    private init(copying row: PaletteRow, subtitle: String) {
+        contentID = row.contentID
+        text = row.text
+        title = row.title
+        self.subtitle = subtitle
+        typeName = row.typeName
+        symbolName = row.symbolName
+        isPinned = row.isPinned
+        isSuggested = true
+    }
+
+    /// The same row marked as a suggestion: the subtitle starts with "Vorschlag" and the
+    /// signals behind it, for example "Vorschlag: Folge, Ziel-App · gerade eben · Befehl".
+    public func suggested(because reasons: [SuggestionReason]) -> PaletteRow {
+        let labels = reasons.map(\.label).joined(separator: ", ")
+        let prefix = labels.isEmpty ? "Vorschlag" : "Vorschlag: \(labels)"
+        return PaletteRow(copying: self, subtitle: "\(prefix) · \(subtitle)")
     }
 
     /// A template row: `contentID` is the template id and `text` the unfilled body.
@@ -79,6 +104,7 @@ public struct PaletteRow: Sendable, Equatable {
         text = template.body
         title = template.name
         isPinned = false
+        isSuggested = false
         let count = template.fields.count
         subtitle =
             count == 0 ? "Template" : "Template · \(count) \(count == 1 ? "Feld" : "Felder")"

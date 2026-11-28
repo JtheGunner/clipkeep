@@ -1,0 +1,2920 @@
+{
+ "events": [
+  {
+   "kind": "copy",
+   "text": "FIXME: handle the empty case",
+   "minute": 1.71,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "Duplicate of the ticket from last sprint.",
+   "minute": 11.71,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "ls -la ~/projects",
+   "minute": 13.83,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "I will get back to you by Friday.",
+   "minute": 19.19,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "tail -f /var/log/example/app.log",
+   "minute": 22.02,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "htop",
+   "minute": 23.41,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "TODO: remove after the release",
+   "minute": 25.92,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "Needs more information.",
+   "minute": 27.99,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "Best regards, Alex Example",
+   "minute": 29.64,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "Hello and thank you for your message.",
+   "minute": 1980,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "Please find the requested figures attached to this mail.",
+   "minute": 1980.44,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "Hello and thank you for your message.",
+   "minute": 1982.51,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "Please find the requested figures attached to this mail.",
+   "minute": 1983.22,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "Kind regards, the finance team of Example Trading Ltd",
+   "minute": 1984.66,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "I will get back to you by Friday.",
+   "minute": 2103.97,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "Best regards, Alex Example",
+   "minute": 2105.52,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "copy",
+   "text": "git pull --rebase origin main",
+   "minute": 2160.24,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "kubectl config use-context staging-eu",
+   "minute": 2160.8,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "./scripts/deploy.sh staging",
+   "minute": 2161.03,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "kubectl config use-context staging-eu",
+   "minute": 2162.55,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "git pull --rebase origin main",
+   "minute": 2162.86,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "./scripts/deploy.sh staging",
+   "minute": 2163.82,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "parcel arrives on Thursday between 9 and 12",
+   "minute": 2165.27,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "kubectl rollout status deployment/web -n shop",
+   "minute": 2165.73,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "ticket EX-7530 for day 1",
+   "minute": 2224.17,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "ticket EX-7530 for day 1",
+   "minute": 2225.05,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "import Foundation",
+   "minute": 2283.54,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "// SPDX-License-Identifier: MIT",
+   "minute": 2285.18,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "paste",
+   "text": "import Foundation",
+   "minute": 2286.0,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "copy",
+   "text": "ticket EX-3107 for day 1",
+   "minute": 2388.78,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "ticket EX-3107 for day 1",
+   "minute": 2389.47,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "paste",
+   "text": "docker compose down --volumes",
+   "minute": 2475.6,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "make migrate seed",
+   "minute": 2476.03,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "htop",
+   "minute": 2574.23,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "tail -f /var/log/example/app.log",
+   "minute": 2576.16,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "meeting room 4.12 on the second floor",
+   "minute": 2651.03,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "meeting room 4.12 on the second floor",
+   "minute": 2651.38,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "copy",
+   "text": "Environment: staging, build 4.12, Example Browser 91",
+   "minute": 3420,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "Steps to reproduce: open the cart, change the quantity, press back.",
+   "minute": 3421.35,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "paste",
+   "text": "Expected: the total stays the same. Actual: the total doubles.",
+   "minute": 3422.14,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "paste",
+   "text": "Environment: staging, build 4.12, Example Browser 91",
+   "minute": 3422.99,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "paste",
+   "text": "Needs more information.",
+   "minute": 3511.56,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "copy",
+   "text": "kubectl rollout status deployment/web -n shop",
+   "minute": 3582.28,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "./scripts/deploy.sh staging",
+   "minute": 3582.57,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "kubectl config use-context staging-eu",
+   "minute": 3584.59,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "git pull --rebase origin main",
+   "minute": 3585.08,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "tomato basil pasta for four people",
+   "minute": 3585.79,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "./scripts/deploy.sh staging",
+   "minute": 3586.06,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "kubectl rollout status deployment/web -n shop",
+   "minute": 3586.73,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "the quarterly report is due on the 15th",
+   "minute": 3587.39,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "copy",
+   "text": "ticket EX-1066 for day 2",
+   "minute": 3663.15,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "ticket EX-1066 for day 2",
+   "minute": 3664.01,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "docker compose down --volumes",
+   "minute": 4860,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "docker compose down --volumes",
+   "minute": 4862.89,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "docker compose up -d database cache",
+   "minute": 4864.14,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "make migrate seed",
+   "minute": 4865.44,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "meeting room 4.12 on the second floor",
+   "minute": 4866.93,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "ls -la ~/projects",
+   "minute": 4909.51,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "tail -f /var/log/example/app.log",
+   "minute": 4911.5,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "Kind regards, the finance team of Example Trading Ltd",
+   "minute": 4985.83,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "Please find the requested figures attached to this mail.",
+   "minute": 4986.4,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "Hello and thank you for your message.",
+   "minute": 4986.74,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "Hello and thank you for your message.",
+   "minute": 4988.26,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "Please find the requested figures attached to this mail.",
+   "minute": 4989.31,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "Kind regards, the finance team of Example Trading Ltd",
+   "minute": 4990.2,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "copy",
+   "text": "ticket EX-9307 for day 3",
+   "minute": 5103.83,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "ticket EX-9307 for day 3",
+   "minute": 5104.58,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "copy",
+   "text": "kubectl rollout status deployment/web -n shop",
+   "minute": 6300,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "kubectl config use-context staging-eu",
+   "minute": 6300.55,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "./scripts/deploy.sh staging",
+   "minute": 6300.85,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "git pull --rebase origin main",
+   "minute": 6301.16,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "kubectl config use-context staging-eu",
+   "minute": 6304.54,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "git pull --rebase origin main",
+   "minute": 6305.82,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "kubectl rollout status deployment/web -n shop",
+   "minute": 6306.19,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "ticket EX-3504 for day 4",
+   "minute": 6381.12,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "ticket EX-3504 for day 4",
+   "minute": 6382.55,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "make migrate seed",
+   "minute": 6435.24,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "docker compose down --volumes",
+   "minute": 6435.52,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "docker compose down --volumes",
+   "minute": 6438.7,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "docker compose up -d database cache",
+   "minute": 6439.8,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "make migrate seed",
+   "minute": 6440.77,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "htop",
+   "minute": 6550.67,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "tail -f /var/log/example/app.log",
+   "minute": 6551.32,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "ticket EX-2525 for day 4",
+   "minute": 6598.15,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "ticket EX-2525 for day 4",
+   "minute": 6599.01,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "order number 00417-A for the green lamps",
+   "minute": 6664.78,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "order number 00417-A for the green lamps",
+   "minute": 6665.73,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "copy",
+   "text": "import Foundation",
+   "minute": 7740,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "// SPDX-License-Identifier: MIT",
+   "minute": 7740.6,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "import Foundation",
+   "minute": 7742.79,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "paste",
+   "text": "#if DEBUG",
+   "minute": 7743.67,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "copy",
+   "text": "parcel arrives on Thursday between 9 and 12",
+   "minute": 7744.93,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "FIXME: handle the empty case",
+   "minute": 7855.08,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "paste",
+   "text": "TODO: remove after the release",
+   "minute": 7856.3,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "copy",
+   "text": "ticket EX-3650 for day 5",
+   "minute": 7934.31,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "ticket EX-3650 for day 5",
+   "minute": 7935.55,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "copy",
+   "text": "./scripts/deploy.sh staging",
+   "minute": 7992.38,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "kubectl config use-context staging-eu",
+   "minute": 7992.86,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "kubectl rollout status deployment/web -n shop",
+   "minute": 7993.46,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "kubectl config use-context staging-eu",
+   "minute": 7996.51,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "git pull --rebase origin main",
+   "minute": 7996.87,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "./scripts/deploy.sh staging",
+   "minute": 7998.13,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "kubectl rollout status deployment/web -n shop",
+   "minute": 7999.22,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "tomato basil pasta for four people",
+   "minute": 8068.48,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "tomato basil pasta for four people",
+   "minute": 8068.9,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "Hello and thank you for your message.",
+   "minute": 9180,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "Kind regards, the finance team of Example Trading Ltd",
+   "minute": 9180.6,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "Please find the requested figures attached to this mail.",
+   "minute": 9181.06,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "Hello and thank you for your message.",
+   "minute": 9183.4,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "Please find the requested figures attached to this mail.",
+   "minute": 9183.86,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "I will get back to you by Friday.",
+   "minute": 9285.94,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "Best regards, Alex Example",
+   "minute": 9287.76,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "copy",
+   "text": "Steps to reproduce: open the cart, change the quantity, press back.",
+   "minute": 9349.12,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "Environment: staging, build 4.12, Example Browser 91",
+   "minute": 9349.68,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "Steps to reproduce: open the cart, change the quantity, press back.",
+   "minute": 9351.06,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "paste",
+   "text": "Expected: the total stays the same. Actual: the total doubles.",
+   "minute": 9351.91,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "paste",
+   "text": "Environment: staging, build 4.12, Example Browser 91",
+   "minute": 9352.84,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "copy",
+   "text": "ticket EX-7962 for day 6",
+   "minute": 9465.85,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "ticket EX-7962 for day 6",
+   "minute": 9467.32,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "copy",
+   "text": "parcel arrives on Thursday between 9 and 12",
+   "minute": 9529.0,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "parcel arrives on Thursday between 9 and 12",
+   "minute": 9529.76,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "copy",
+   "text": "Please find the requested figures attached to this mail.",
+   "minute": 10620,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "Kind regards, the finance team of Example Trading Ltd",
+   "minute": 10620.26,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "Hello and thank you for your message.",
+   "minute": 10621.85,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "Please find the requested figures attached to this mail.",
+   "minute": 10623.32,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "Kind regards, the finance team of Example Trading Ltd",
+   "minute": 10624.72,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "Best regards, Alex Example",
+   "minute": 10697.06,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "I will get back to you by Friday.",
+   "minute": 10698.27,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "copy",
+   "text": "ticket EX-3308 for day 7",
+   "minute": 10743.66,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "ticket EX-3308 for day 7",
+   "minute": 10744.39,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "copy",
+   "text": "Expected: the total stays the same. Actual: the total doubles.",
+   "minute": 10796.72,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "Environment: staging, build 4.12, Example Browser 91",
+   "minute": 10796.96,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "Steps to reproduce: open the cart, change the quantity, press back.",
+   "minute": 10800.03,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "paste",
+   "text": "Expected: the total stays the same. Actual: the total doubles.",
+   "minute": 10800.8,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "paste",
+   "text": "Needs more information.",
+   "minute": 10874.48,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "copy",
+   "text": "// SPDX-License-Identifier: MIT",
+   "minute": 10958.78,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "import Foundation",
+   "minute": 10959.17,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "// SPDX-License-Identifier: MIT",
+   "minute": 10961.66,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "paste",
+   "text": "#if DEBUG",
+   "minute": 10962.62,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "paste",
+   "text": "TODO: remove after the release",
+   "minute": 11040.3,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "copy",
+   "text": "ticket EX-3510 for day 7",
+   "minute": 11092.12,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "ticket EX-3510 for day 7",
+   "minute": 11092.45,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "copy",
+   "text": "./scripts/deploy.sh staging",
+   "minute": 11153.53,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "git pull --rebase origin main",
+   "minute": 11156.0,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "./scripts/deploy.sh staging",
+   "minute": 11156.89,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "Please find the requested figures attached to this mail.",
+   "minute": 12060,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "Hello and thank you for your message.",
+   "minute": 12061.7,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "Please find the requested figures attached to this mail.",
+   "minute": 12062.72,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "copy",
+   "text": "ticket EX-1903 for day 8",
+   "minute": 12181.13,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "ticket EX-1903 for day 8",
+   "minute": 12182.17,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "copy",
+   "text": "kubectl config use-context staging-eu",
+   "minute": 12243.61,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "kubectl rollout status deployment/web -n shop",
+   "minute": 12244.2,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "./scripts/deploy.sh staging",
+   "minute": 12244.65,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "kubectl config use-context staging-eu",
+   "minute": 12247.74,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "git pull --rebase origin main",
+   "minute": 12248.21,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "./scripts/deploy.sh staging",
+   "minute": 12249.67,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "kubectl rollout status deployment/web -n shop",
+   "minute": 12250.22,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "tail -f /var/log/example/app.log",
+   "minute": 12335.66,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "ls -la ~/projects",
+   "minute": 12337.24,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "#if DEBUG",
+   "minute": 12388.92,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "import Foundation",
+   "minute": 12389.23,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "// SPDX-License-Identifier: MIT",
+   "minute": 12392.29,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "paste",
+   "text": "import Foundation",
+   "minute": 12393.73,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "paste",
+   "text": "#if DEBUG",
+   "minute": 12394.81,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "paste",
+   "text": "TODO: remove after the release",
+   "minute": 12513.39,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "copy",
+   "text": "Environment: staging, build 4.12, Example Browser 91",
+   "minute": 12557.35,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "Steps to reproduce: open the cart, change the quantity, press back.",
+   "minute": 12557.95,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "Steps to reproduce: open the cart, change the quantity, press back.",
+   "minute": 12561.4,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "paste",
+   "text": "Expected: the total stays the same. Actual: the total doubles.",
+   "minute": 12562.07,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "paste",
+   "text": "Environment: staging, build 4.12, Example Browser 91",
+   "minute": 12563.5,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "copy",
+   "text": "Environment: staging, build 4.12, Example Browser 91",
+   "minute": 13500,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "Expected: the total stays the same. Actual: the total doubles.",
+   "minute": 13500.58,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "Steps to reproduce: open the cart, change the quantity, press back.",
+   "minute": 13502.44,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "copy",
+   "text": "the quarterly report is due on the 15th",
+   "minute": 13503.34,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "Expected: the total stays the same. Actual: the total doubles.",
+   "minute": 13503.55,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "paste",
+   "text": "Environment: staging, build 4.12, Example Browser 91",
+   "minute": 13504.29,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "copy",
+   "text": "// SPDX-License-Identifier: MIT",
+   "minute": 13588.28,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "// SPDX-License-Identifier: MIT",
+   "minute": 13591.25,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "paste",
+   "text": "import Foundation",
+   "minute": 13592.63,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "paste",
+   "text": "#if DEBUG",
+   "minute": 13593.54,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "copy",
+   "text": "ticket EX-5637 for day 9",
+   "minute": 13679.3,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "ticket EX-5637 for day 9",
+   "minute": 13680.24,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "copy",
+   "text": "git pull --rebase origin main",
+   "minute": 13763.13,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "./scripts/deploy.sh staging",
+   "minute": 13763.45,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "kubectl rollout status deployment/web -n shop",
+   "minute": 13763.81,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "kubectl config use-context staging-eu",
+   "minute": 13764.4,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "kubectl config use-context staging-eu",
+   "minute": 13766.81,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "git pull --rebase origin main",
+   "minute": 13768.22,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "./scripts/deploy.sh staging",
+   "minute": 13769.14,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "kubectl rollout status deployment/web -n shop",
+   "minute": 13769.77,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "order number 00417-A for the green lamps",
+   "minute": 13770.38,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "copy",
+   "text": "ticket EX-6176 for day 9",
+   "minute": 13850.05,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "ticket EX-6176 for day 9",
+   "minute": 13851.4,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "docker compose up -d database cache",
+   "minute": 13908.12,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "docker compose down --volumes",
+   "minute": 13908.59,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "docker compose down --volumes",
+   "minute": 13909.86,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "docker compose up -d database cache",
+   "minute": 13911.0,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "ls -la ~/projects",
+   "minute": 13962.58,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "./scripts/deploy.sh staging",
+   "minute": 14940,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "kubectl config use-context staging-eu",
+   "minute": 14940.28,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "kubectl config use-context staging-eu",
+   "minute": 14941.75,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "git pull --rebase origin main",
+   "minute": 14942.5,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "./scripts/deploy.sh staging",
+   "minute": 14943.38,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "kubectl rollout status deployment/web -n shop",
+   "minute": 14944.68,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "ticket EX-3875 for day 10",
+   "minute": 15003.03,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "ticket EX-3875 for day 10",
+   "minute": 15004.49,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "Kind regards, the finance team of Example Trading Ltd",
+   "minute": 15065.48,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "Hello and thank you for your message.",
+   "minute": 15068.16,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "copy",
+   "text": "meeting room 4.12 on the second floor",
+   "minute": 15069.24,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "Please find the requested figures attached to this mail.",
+   "minute": 15069.54,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "Kind regards, the finance team of Example Trading Ltd",
+   "minute": 15069.97,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "Best regards, Alex Example",
+   "minute": 15126.37,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "I will get back to you by Friday.",
+   "minute": 15128.1,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "copy",
+   "text": "https://shop.example.org/offers/spring-sale",
+   "minute": 15188.1,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "https://shop.example.org/offers/spring-sale",
+   "minute": 15188.86,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "copy",
+   "text": "./scripts/deploy.sh staging",
+   "minute": 16380,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "git pull --rebase origin main",
+   "minute": 16381.93,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "./scripts/deploy.sh staging",
+   "minute": 16382.57,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "tomato basil pasta for four people",
+   "minute": 16382.99,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "kubectl rollout status deployment/web -n shop",
+   "minute": 16383.47,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "ls -la ~/projects",
+   "minute": 16499.95,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "htop",
+   "minute": 16501.34,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "tail -f /var/log/example/app.log",
+   "minute": 16502.76,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "Please find the requested figures attached to this mail.",
+   "minute": 16552.79,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "Hello and thank you for your message.",
+   "minute": 16555.41,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "Please find the requested figures attached to this mail.",
+   "minute": 16556.22,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "Kind regards, the finance team of Example Trading Ltd",
+   "minute": 16557.07,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "I will get back to you by Friday.",
+   "minute": 16637.77,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "copy",
+   "text": "ticket EX-5852 for day 11",
+   "minute": 16713.74,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "ticket EX-5852 for day 11",
+   "minute": 16714.75,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "copy",
+   "text": "docker compose down --volumes",
+   "minute": 16773.2,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "docker compose down --volumes",
+   "minute": 16776.24,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "docker compose up -d database cache",
+   "minute": 16777.1,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "make migrate seed",
+   "minute": 16777.94,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "htop",
+   "minute": 16819.66,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "tail -f /var/log/example/app.log",
+   "minute": 16821.26,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "ls -la ~/projects",
+   "minute": 16822.21,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "meeting room 4.12 on the second floor",
+   "minute": 16864.57,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "meeting room 4.12 on the second floor",
+   "minute": 16865.17,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "copy",
+   "text": "#if DEBUG",
+   "minute": 17820,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "// SPDX-License-Identifier: MIT",
+   "minute": 17820.34,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "// SPDX-License-Identifier: MIT",
+   "minute": 17821.69,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "paste",
+   "text": "import Foundation",
+   "minute": 17822.28,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "paste",
+   "text": "#if DEBUG",
+   "minute": 17823.7,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "copy",
+   "text": "parcel arrives on Thursday between 9 and 12",
+   "minute": 17825.12,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "FIXME: handle the empty case",
+   "minute": 17912.57,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "paste",
+   "text": "TODO: remove after the release",
+   "minute": 17914.17,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "paste",
+   "text": "docker compose down --volumes",
+   "minute": 18007.66,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "the quarterly report is due on the 15th",
+   "minute": 18009.14,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "docker compose up -d database cache",
+   "minute": 18009.64,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "make migrate seed",
+   "minute": 18010.46,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "ticket EX-7445 for day 12",
+   "minute": 18124.68,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "ticket EX-7445 for day 12",
+   "minute": 18125.06,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "Environment: staging, build 4.12, Example Browser 91",
+   "minute": 18209.03,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "Expected: the total stays the same. Actual: the total doubles.",
+   "minute": 18209.48,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "Steps to reproduce: open the cart, change the quantity, press back.",
+   "minute": 18212.07,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "copy",
+   "text": "parcel arrives on Thursday between 9 and 12",
+   "minute": 18213.17,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "Expected: the total stays the same. Actual: the total doubles.",
+   "minute": 18213.66,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "copy",
+   "text": "meeting room 4.12 on the second floor",
+   "minute": 18214.53,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "Environment: staging, build 4.12, Example Browser 91",
+   "minute": 18214.8,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "copy",
+   "text": "https://shop.example.org/offers/spring-sale",
+   "minute": 18216.22,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "Needs more information.",
+   "minute": 18271.56,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "paste",
+   "text": "Duplicate of the ticket from last sprint.",
+   "minute": 18273.38,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "copy",
+   "text": "ticket EX-1450 for day 12",
+   "minute": 18359.88,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "ticket EX-1450 for day 12",
+   "minute": 18360.7,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "copy",
+   "text": "kubectl config use-context staging-eu",
+   "minute": 19260,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "kubectl rollout status deployment/web -n shop",
+   "minute": 19260.54,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "./scripts/deploy.sh staging",
+   "minute": 19260.96,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "kubectl config use-context staging-eu",
+   "minute": 19263.01,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "meeting room 4.12 on the second floor",
+   "minute": 19263.88,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "git pull --rebase origin main",
+   "minute": 19264.33,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "./scripts/deploy.sh staging",
+   "minute": 19265.05,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "https://shop.example.org/offers/spring-sale",
+   "minute": 19265.48,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "kubectl rollout status deployment/web -n shop",
+   "minute": 19265.8,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "tail -f /var/log/example/app.log",
+   "minute": 19342.04,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "ls -la ~/projects",
+   "minute": 19343.88,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "Hello and thank you for your message.",
+   "minute": 19389.29,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "Please find the requested figures attached to this mail.",
+   "minute": 19389.78,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "Hello and thank you for your message.",
+   "minute": 19391.56,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "Please find the requested figures attached to this mail.",
+   "minute": 19392.96,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "Kind regards, the finance team of Example Trading Ltd",
+   "minute": 19393.8,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "Best regards, Alex Example",
+   "minute": 19508.56,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "copy",
+   "text": "ticket EX-2508 for day 13",
+   "minute": 19571.93,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "ticket EX-2508 for day 13",
+   "minute": 19572.46,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "copy",
+   "text": "Expected: the total stays the same. Actual: the total doubles.",
+   "minute": 19641.1,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "Environment: staging, build 4.12, Example Browser 91",
+   "minute": 19641.34,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "Steps to reproduce: open the cart, change the quantity, press back.",
+   "minute": 19641.84,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "Steps to reproduce: open the cart, change the quantity, press back.",
+   "minute": 19643.7,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "paste",
+   "text": "Expected: the total stays the same. Actual: the total doubles.",
+   "minute": 19644.96,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "copy",
+   "text": "tomato basil pasta for four people",
+   "minute": 19645.31,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "Environment: staging, build 4.12, Example Browser 91",
+   "minute": 19645.73,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "copy",
+   "text": "ticket EX-5460 for day 13",
+   "minute": 19714.93,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "ticket EX-5460 for day 13",
+   "minute": 19715.33,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "copy",
+   "text": "https://shop.example.org/offers/spring-sale",
+   "minute": 19756.39,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "https://shop.example.org/offers/spring-sale",
+   "minute": 19757.11,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "copy",
+   "text": "docker compose down --volumes",
+   "minute": 20700,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "docker compose up -d database cache",
+   "minute": 20700.37,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "docker compose down --volumes",
+   "minute": 20702.36,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "docker compose up -d database cache",
+   "minute": 20703.65,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "make migrate seed",
+   "minute": 20705.14,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "htop",
+   "minute": 20746.93,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "ls -la ~/projects",
+   "minute": 20748.16,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "ticket EX-5469 for day 14",
+   "minute": 20837.34,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "ticket EX-5469 for day 14",
+   "minute": 20838.41,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "Please find the requested figures attached to this mail.",
+   "minute": 20885.07,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "Kind regards, the finance team of Example Trading Ltd",
+   "minute": 20885.62,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "Hello and thank you for your message.",
+   "minute": 20887.55,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "Please find the requested figures attached to this mail.",
+   "minute": 20888.96,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "Kind regards, the finance team of Example Trading Ltd",
+   "minute": 20890.33,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "Best regards, Alex Example",
+   "minute": 20950.75,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "I will get back to you by Friday.",
+   "minute": 20951.95,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "copy",
+   "text": "git pull --rebase origin main",
+   "minute": 21004.51,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "kubectl config use-context staging-eu",
+   "minute": 21004.97,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "kubectl config use-context staging-eu",
+   "minute": 21008.35,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "git pull --rebase origin main",
+   "minute": 21009.4,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "./scripts/deploy.sh staging",
+   "minute": 21010.87,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "kubectl rollout status deployment/web -n shop",
+   "minute": 21011.62,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "tail -f /var/log/example/app.log",
+   "minute": 21116.28,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "htop",
+   "minute": 21117.49,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "Environment: staging, build 4.12, Example Browser 91",
+   "minute": 21207.66,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "Steps to reproduce: open the cart, change the quantity, press back.",
+   "minute": 21210.6,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "copy",
+   "text": "ask Sam about the printer driver",
+   "minute": 21211.94,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "Expected: the total stays the same. Actual: the total doubles.",
+   "minute": 21212.43,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "paste",
+   "text": "Environment: staging, build 4.12, Example Browser 91",
+   "minute": 21213.14,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "copy",
+   "text": "ask Sam about the printer driver",
+   "minute": 21213.44,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "copy",
+   "text": "ticket EX-5151 for day 14",
+   "minute": 21296.96,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "ticket EX-5151 for day 14",
+   "minute": 21297.8,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "copy",
+   "text": "kubectl rollout status deployment/web -n shop",
+   "minute": 22140,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "kubectl config use-context staging-eu",
+   "minute": 22140.42,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "git pull --rebase origin main",
+   "minute": 22140.72,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "./scripts/deploy.sh staging",
+   "minute": 22141.2,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "kubectl config use-context staging-eu",
+   "minute": 22142.64,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "git pull --rebase origin main",
+   "minute": 22143.52,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "order number 00417-A for the green lamps",
+   "minute": 22144.04,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "kubectl rollout status deployment/web -n shop",
+   "minute": 22144.31,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "parcel arrives on Thursday between 9 and 12",
+   "minute": 22145.68,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "copy",
+   "text": "ticket EX-3441 for day 15",
+   "minute": 22229.87,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "ticket EX-3441 for day 15",
+   "minute": 22230.76,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "Expected: the total stays the same. Actual: the total doubles.",
+   "minute": 22300.13,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "Environment: staging, build 4.12, Example Browser 91",
+   "minute": 22300.57,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "Steps to reproduce: open the cart, change the quantity, press back.",
+   "minute": 22303.13,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "paste",
+   "text": "Expected: the total stays the same. Actual: the total doubles.",
+   "minute": 22303.98,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "paste",
+   "text": "Environment: staging, build 4.12, Example Browser 91",
+   "minute": 22305.19,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "copy",
+   "text": "flight EX 702 departs at 06:45 from gate B7",
+   "minute": 22306.1,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "Duplicate of the ticket from last sprint.",
+   "minute": 22404.78,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "copy",
+   "text": "Please find the requested figures attached to this mail.",
+   "minute": 22462.22,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "Please find the requested figures attached to this mail.",
+   "minute": 22464.69,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "Kind regards, the finance team of Example Trading Ltd",
+   "minute": 22465.05,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "copy",
+   "text": "flight EX 702 departs at 06:45 from gate B7",
+   "minute": 22585.47,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "flight EX 702 departs at 06:45 from gate B7",
+   "minute": 22586.41,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "kubectl rollout status deployment/web -n shop",
+   "minute": 23580,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "./scripts/deploy.sh staging",
+   "minute": 23580.52,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "kubectl config use-context staging-eu",
+   "minute": 23582.45,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "./scripts/deploy.sh staging",
+   "minute": 23583.81,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "kubectl rollout status deployment/web -n shop",
+   "minute": 23584.75,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "htop",
+   "minute": 23683.77,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "ls -la ~/projects",
+   "minute": 23684.8,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "tail -f /var/log/example/app.log",
+   "minute": 23685.76,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "Please find the requested figures attached to this mail.",
+   "minute": 23750.47,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "Hello and thank you for your message.",
+   "minute": 23753.6,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "Please find the requested figures attached to this mail.",
+   "minute": 23754.58,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "Kind regards, the finance team of Example Trading Ltd",
+   "minute": 23755.75,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "copy",
+   "text": "ticket EX-9475 for day 16",
+   "minute": 23865.3,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "ticket EX-9475 for day 16",
+   "minute": 23866.75,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "copy",
+   "text": "Steps to reproduce: open the cart, change the quantity, press back.",
+   "minute": 23916.01,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "Expected: the total stays the same. Actual: the total doubles.",
+   "minute": 23916.46,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "Steps to reproduce: open the cart, change the quantity, press back.",
+   "minute": 23919.1,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "paste",
+   "text": "Expected: the total stays the same. Actual: the total doubles.",
+   "minute": 23919.55,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "paste",
+   "text": "Environment: staging, build 4.12, Example Browser 91",
+   "minute": 23920.31,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "copy",
+   "text": "// SPDX-License-Identifier: MIT",
+   "minute": 23962.6,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "#if DEBUG",
+   "minute": 23962.84,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "// SPDX-License-Identifier: MIT",
+   "minute": 23965.25,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "copy",
+   "text": "the quarterly report is due on the 15th",
+   "minute": 23966.65,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "import Foundation",
+   "minute": 23967.12,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "paste",
+   "text": "#if DEBUG",
+   "minute": 23967.45,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "paste",
+   "text": "TODO: remove after the release",
+   "minute": 24080.51,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "copy",
+   "text": "https://shop.example.org/offers/spring-sale",
+   "minute": 24170.39,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "https://shop.example.org/offers/spring-sale",
+   "minute": 24170.99,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "copy",
+   "text": "Kind regards, the finance team of Example Trading Ltd",
+   "minute": 25020,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "Hello and thank you for your message.",
+   "minute": 25020.4,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "Hello and thank you for your message.",
+   "minute": 25021.73,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "Please find the requested figures attached to this mail.",
+   "minute": 25022.67,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "Kind regards, the finance team of Example Trading Ltd",
+   "minute": 25024.13,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "Best regards, Alex Example",
+   "minute": 25100.77,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "copy",
+   "text": "docker compose down --volumes",
+   "minute": 25191.39,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "make migrate seed",
+   "minute": 25191.68,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "docker compose up -d database cache",
+   "minute": 25191.96,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "docker compose down --volumes",
+   "minute": 25194.59,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "make migrate seed",
+   "minute": 25195.62,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "ls -la ~/projects",
+   "minute": 25282.89,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "tail -f /var/log/example/app.log",
+   "minute": 25284.64,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "// SPDX-License-Identifier: MIT",
+   "minute": 25366.45,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "import Foundation",
+   "minute": 25366.9,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "// SPDX-License-Identifier: MIT",
+   "minute": 25368.67,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "copy",
+   "text": "the quarterly report is due on the 15th",
+   "minute": 25369.27,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "#if DEBUG",
+   "minute": 25369.52,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "paste",
+   "text": "FIXME: handle the empty case",
+   "minute": 25417.22,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "paste",
+   "text": "TODO: remove after the release",
+   "minute": 25418.44,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "copy",
+   "text": "ticket EX-7831 for day 17",
+   "minute": 25505.56,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "ticket EX-7831 for day 17",
+   "minute": 25505.91,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "copy",
+   "text": "Steps to reproduce: open the cart, change the quantity, press back.",
+   "minute": 25572.56,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "Expected: the total stays the same. Actual: the total doubles.",
+   "minute": 25572.89,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "Steps to reproduce: open the cart, change the quantity, press back.",
+   "minute": 25575.46,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "paste",
+   "text": "Expected: the total stays the same. Actual: the total doubles.",
+   "minute": 25575.93,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "paste",
+   "text": "Environment: staging, build 4.12, Example Browser 91",
+   "minute": 25576.23,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "paste",
+   "text": "Duplicate of the ticket from last sprint.",
+   "minute": 25684.28,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "paste",
+   "text": "Needs more information.",
+   "minute": 25686.01,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "copy",
+   "text": "the quarterly report is due on the 15th",
+   "minute": 25744.51,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "the quarterly report is due on the 15th",
+   "minute": 25745.16,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "copy",
+   "text": "kubectl rollout status deployment/web -n shop",
+   "minute": 26460,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "./scripts/deploy.sh staging",
+   "minute": 26460.3,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "git pull --rebase origin main",
+   "minute": 26460.85,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "git pull --rebase origin main",
+   "minute": 26463.1,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "./scripts/deploy.sh staging",
+   "minute": 26463.75,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "kubectl rollout status deployment/web -n shop",
+   "minute": 26465.18,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "ls -la ~/projects",
+   "minute": 26534.85,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "htop",
+   "minute": 26535.51,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "tail -f /var/log/example/app.log",
+   "minute": 26536.39,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "#if DEBUG",
+   "minute": 26617.12,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "import Foundation",
+   "minute": 26617.66,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "// SPDX-License-Identifier: MIT",
+   "minute": 26620.61,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "paste",
+   "text": "import Foundation",
+   "minute": 26621.85,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "paste",
+   "text": "#if DEBUG",
+   "minute": 26622.17,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "paste",
+   "text": "TODO: remove after the release",
+   "minute": 26742.25,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "paste",
+   "text": "FIXME: handle the empty case",
+   "minute": 26743.57,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "copy",
+   "text": "ticket EX-2031 for day 18",
+   "minute": 26830.54,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "ticket EX-2031 for day 18",
+   "minute": 26831.81,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "copy",
+   "text": "kubectl rollout status deployment/web -n shop",
+   "minute": 27900,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "kubectl config use-context staging-eu",
+   "minute": 27900.43,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "git pull --rebase origin main",
+   "minute": 27900.96,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "kubectl config use-context staging-eu",
+   "minute": 27902.65,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "git pull --rebase origin main",
+   "minute": 27903.07,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "./scripts/deploy.sh staging",
+   "minute": 27904.11,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "kubectl rollout status deployment/web -n shop",
+   "minute": 27905.54,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "Expected: the total stays the same. Actual: the total doubles.",
+   "minute": 28019.73,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "Steps to reproduce: open the cart, change the quantity, press back.",
+   "minute": 28020.16,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "Steps to reproduce: open the cart, change the quantity, press back.",
+   "minute": 28022.38,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "paste",
+   "text": "Expected: the total stays the same. Actual: the total doubles.",
+   "minute": 28022.87,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "copy",
+   "text": "order number 00417-A for the green lamps",
+   "minute": 28072.92,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "order number 00417-A for the green lamps",
+   "minute": 28073.87,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "make migrate seed",
+   "minute": 29340,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "docker compose up -d database cache",
+   "minute": 29340.21,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "docker compose down --volumes",
+   "minute": 29343.28,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "the quarterly report is due on the 15th",
+   "minute": 29344.64,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "docker compose up -d database cache",
+   "minute": 29344.9,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "make migrate seed",
+   "minute": 29345.86,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "htop",
+   "minute": 29426.46,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "tail -f /var/log/example/app.log",
+   "minute": 29427.36,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "git pull --rebase origin main",
+   "minute": 29492.95,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "kubectl config use-context staging-eu",
+   "minute": 29493.15,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "kubectl config use-context staging-eu",
+   "minute": 29495.33,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "git pull --rebase origin main",
+   "minute": 29496.41,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "./scripts/deploy.sh staging",
+   "minute": 29497.6,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "kubectl rollout status deployment/web -n shop",
+   "minute": 29498.19,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "parcel arrives on Thursday between 9 and 12",
+   "minute": 29498.94,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "copy",
+   "text": "Hello and thank you for your message.",
+   "minute": 29551.19,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "Please find the requested figures attached to this mail.",
+   "minute": 29551.41,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "Hello and thank you for your message.",
+   "minute": 29553.09,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "Please find the requested figures attached to this mail.",
+   "minute": 29553.42,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "Kind regards, the finance team of Example Trading Ltd",
+   "minute": 29553.93,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "Best regards, Alex Example",
+   "minute": 29616.42,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "copy",
+   "text": "ticket EX-4194 for day 20",
+   "minute": 29669.17,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "ticket EX-4194 for day 20",
+   "minute": 29670.11,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "copy",
+   "text": "#if DEBUG",
+   "minute": 29736.72,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "// SPDX-License-Identifier: MIT",
+   "minute": 29737.03,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "import Foundation",
+   "minute": 29738.99,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "paste",
+   "text": "#if DEBUG",
+   "minute": 29739.77,
+   "app": "com.example.editor"
+  },
+  {
+   "kind": "copy",
+   "text": "Hello and thank you for your message.",
+   "minute": 30780,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "Hello and thank you for your message.",
+   "minute": 30782.27,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "Please find the requested figures attached to this mail.",
+   "minute": 30783.56,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "Kind regards, the finance team of Example Trading Ltd",
+   "minute": 30784.99,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "paste",
+   "text": "Best regards, Alex Example",
+   "minute": 30889.2,
+   "app": "com.example.mail"
+  },
+  {
+   "kind": "copy",
+   "text": "./scripts/deploy.sh staging",
+   "minute": 30961.27,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "kubectl rollout status deployment/web -n shop",
+   "minute": 30961.54,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "copy",
+   "text": "kubectl config use-context staging-eu",
+   "minute": 30962.11,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "kubectl config use-context staging-eu",
+   "minute": 30965.31,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "git pull --rebase origin main",
+   "minute": 30966.76,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "./scripts/deploy.sh staging",
+   "minute": 30967.32,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "paste",
+   "text": "kubectl rollout status deployment/web -n shop",
+   "minute": 30968.57,
+   "app": "com.example.terminal"
+  },
+  {
+   "kind": "copy",
+   "text": "Expected: the total stays the same. Actual: the total doubles.",
+   "minute": 31063.72,
+   "app": "com.example.notes"
+  },
+  {
+   "kind": "paste",
+   "text": "Steps to reproduce: open the cart, change the quantity, press back.",
+   "minute": 31066.63,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "paste",
+   "text": "Expected: the total stays the same. Actual: the total doubles.",
+   "minute": 31067.84,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "paste",
+   "text": "Needs more information.",
+   "minute": 31160.24,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "paste",
+   "text": "Duplicate of the ticket from last sprint.",
+   "minute": 31161.59,
+   "app": "com.example.tracker"
+  },
+  {
+   "kind": "copy",
+   "text": "ticket EX-6041 for day 21",
+   "minute": 31251.66,
+   "app": "com.example.browser"
+  },
+  {
+   "kind": "paste",
+   "text": "ticket EX-6041 for day 21",
+   "minute": 31252.8,
+   "app": "com.example.tracker"
+  }
+ ]
+}

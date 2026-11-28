@@ -1,9 +1,9 @@
 public enum Schema {
-    public static let latestVersion = 18
+    public static let latestVersion = 19
     public static let migrations = [
         version1, version2, version3, version4, version5, version6, version7, version8, version9,
         version10, version11, version12, version13, version14, version15, version16, version17,
-        version18,
+        version18, version19,
     ]
     public static let migrator = Migrator(migrations: migrations)
 
@@ -486,4 +486,21 @@ public enum Schema {
     /// so it runs last.
     private static let version18 = Migration(
         version: 18, statements: [], step: LegacyImportSourceMigration.run)
+
+    /// A log of what the palette pasted and into which app, for the next-paste suggestions. It
+    /// holds ids and bundle identifiers only, never text, and goes away with its content.
+    private static let version19 = Migration(
+        version: 19,
+        statements: [
+            """
+            CREATE TABLE paste_events (
+                id INTEGER PRIMARY KEY,
+                content_id INTEGER NOT NULL REFERENCES contents(id) ON DELETE CASCADE,
+                pasted_at REAL NOT NULL,
+                app_bundle_id TEXT
+            )
+            """,
+            "CREATE INDEX paste_events_pasted_at ON paste_events(pasted_at)",
+            "CREATE INDEX paste_events_content_id ON paste_events(content_id)",
+        ])
 }

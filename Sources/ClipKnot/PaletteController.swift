@@ -47,6 +47,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     private let deleteSnippet: (Int64) throws -> Void
     private let pasteCoordinator: PasteCoordinator
     private let pasteControl: PasteControl
+    private let suggestions: PasteSuggestions?
     private let notice = NoticeHUD()
     /// The app that was in front when the palette opened; Return pastes into it.
     private var pasteTarget: PasteTarget?
@@ -61,7 +62,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         history: any PaletteSource, snippets: any PaletteSource, templates: any PaletteSource,
         queue: PasteQueue,
         deleteSnippet: @escaping (Int64) throws -> Void,
-        pasteControl: PasteControl,
+        pasteControl: PasteControl, suggestions: PasteSuggestions? = nil,
         pasteCoordinator: PasteCoordinator = PasteCoordinator(
             writer: OwnCopyWriter(), system: SystemPaste())
     ) {
@@ -72,6 +73,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         queueRows = PasteQueueSource(queue: queue)
         self.deleteSnippet = deleteSnippet
         self.pasteControl = pasteControl
+        self.suggestions = suggestions
         self.pasteCoordinator = pasteCoordinator
         panel = PalettePanel(
             contentRect: NSRect(x: 0, y: 0, width: Self.width, height: 400),
@@ -234,6 +236,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     /// Runs on the main thread: the query is a few milliseconds, and an answer that is always
     /// current means Return can never copy a row of an older query.
     private func reload(query: String, selecting index: Int = 0) {
+        let now = Date()
         let source: any PaletteSource =
             switch mode {
             case .history: history
@@ -242,16 +245,34 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
             case .queue: queueRows
             }
         do {
-            rows = try source.rows(for: query, now: Date())
+            rows = try source.rows(for: query, now: now)
         } catch {
             Self.logger.error("Search failed: \(String(describing: error), privacy: .public)")
             rows = []
+        }
+        if mode == .history, query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            let suggested = suggestedRows(now: now)
+            let suggestedIDs = Set(suggested.map(\.contentID))
+            rows = suggested + rows.filter { !suggestedIDs.contains($0.contentID) }
         }
         table.reloadData()
         if !rows.isEmpty {
             table.selectRowIndexes([min(index, rows.count - 1)], byExtendingSelection: false)
         }
         if panel.isVisible { resizePanel() }
+    }
+
+    /// The entries to paste next, shown above the list when the palette opens. A failure only
+    /// costs the suggestions, never the list.
+    private func suggestedRows(now: Date) -> [PaletteRow] {
+        guard let suggestions else { return [] }
+        do {
+            return try suggestions.rows(targetBundleID: pasteTarget?.bundleID, now: now)
+        } catch {
+            Self.logger.error(
+                "Suggestions failed: \(String(describing: error), privacy: .public)")
+            return []
+        }
     }
 
     func controlTextDidChange(_ notification: Notification) {
@@ -290,10 +311,11 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         let text = filter?.apply(to: row.text) ?? row.text
         let target = pasteTarget
         let restorePrevious = pasteControl.restoresClipboard
+        let loggedID = mode == .history ? rows[index].contentID : nil
         let isTemplate = mode == .templates
         hide()
         guard isTemplate else {
-            paste(text, into: target, restorePrevious: restorePrevious)
+            paste(text, into: target, restorePrevious: restorePrevious, loggedID: loggedID)
             return
         }
         // The palette is gone; the form opens on the next turn of the run loop. Cancelling the
@@ -313,11 +335,23 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         }
     }
 
-    private func paste(_ text: String, into target: PasteTarget?, restorePrevious: Bool) {
-        Task { [pasteCoordinator, notice] in
+    /// `loggedID` is the history entry to record in the paste log for the suggestions, if any.
+    private func paste(
+        _ text: String, into target: PasteTarget?, restorePrevious: Bool, loggedID: Int64? = nil
+    ) {
+        Task { [pasteCoordinator, notice, suggestions] in
             let outcome = await pasteCoordinator.paste(
                 text, into: target, restorePrevious: restorePrevious)
             if let message = Self.notice(for: outcome) { notice.show(message) }
+            if outcome != .copyFailed, let loggedID {
+                do {
+                    try suggestions?.recordPaste(
+                        contentID: loggedID, targetBundleID: target?.bundleID)
+                } catch {
+                    Self.logger.error(
+                        "Logging the paste failed: \(String(describing: error), privacy: .public)")
+                }
+            }
         }
     }
 

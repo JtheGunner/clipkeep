@@ -29,7 +29,7 @@ Everything stays on your Mac. There is no cloud, no account and no AI at runtime
 
 | | Feature | Notes |
 |---|---|---|
-| 🔎 | Palette | Global hotkey <kbd>⌃</kbd><kbd>⌥</kbd><kbd>V</kbd>, full-text search over your history; <kbd>Return</kbd> pastes the entry into the app you came from (needs Accessibility, otherwise it only copies and says so) and can put your previous clipboard back; <kbd>⌥</kbd><kbd>Return</kbd> pastes it through a filter (case, plain text, URL encode/decode, HTML list or paragraphs, trim) without changing the entry |
+| 🔎 | Palette | Global hotkey <kbd>⌃</kbd><kbd>⌥</kbd><kbd>V</kbd>, full-text search over your history; <kbd>Return</kbd> pastes the entry into the app you came from (needs Accessibility, otherwise it only copies and says so) and can put your previous clipboard back; <kbd>⌥</kbd><kbd>Return</kbd> pastes it through a filter (case, plain text, URL encode/decode, HTML list or paragraphs, trim) without changing the entry; entries that probably come next are listed first (see [Next-paste suggestions](#-next-paste-suggestions)) |
 | 📋 | Paste queue | Fill form fields one after another: with the sequence mode on (menu «Warteschlange») every copy is appended, <kbd>⌘</kbd><kbd>Return</kbd> in the palette queues the selected entry, <kbd>Tab</kbd> shows the queue where <kbd>⌥</kbd><kbd>↑</kbd> / <kbd>⌥</kbd><kbd>↓</kbd> reorder it, and <kbd>⌃</kbd><kbd>⌥</kbd><kbd>N</kbd> pastes the next entry into the app in front and moves on; the menu shows the count and can empty the queue (kept in memory only, needs Accessibility to paste) |
 | 🧾 | Snippets | Shell, SQL and YAML copies are collected with secrets replaced by placeholders, and copies that differ only in values such as paths or numbers merge into one snippet that keeps each text as a variant; <kbd>⌃</kbd><kbd>⌥</kbd><kbd>S</kbd> opens the palette on them, and the snippet explorer in the menu lists them all with filters for language and topic and sortable columns, colours the selected snippet's syntax and checks it (valid, invalid with a short reason, or no verdict when unsure; nothing is ever run). Add a snippet by typing it in («Neu …» in the explorer; secrets are replaced by placeholders and an over-long text or one that still holds a secret is refused), save any history entry («Als Snippet speichern») or seed the collection once from the history, with the same anonymiser and filter («Snippets aus Verlauf übernehmen …») |
 | 📌 | Pasteboards | Named groups of history entries that no automatic cleanup removes. Create, rename and delete them in the menu, add an entry from the history window, give it a shortcut (conflicts are reported) and type the shortcut or `@Name` in the palette; pinned entries are listed first in the palette, and both palette and history window can filter by pasteboard |
@@ -43,6 +43,24 @@ Everything stays on your Mac. There is no cloud, no account and no AI at runtime
 | 📥 | Import | Split a text file into entries, dated by its date headings («Textdatei importieren …»); an import can be deleted again («Import löschen …») |
 | 📤 | Export | A session, a topic or a day as Markdown |
 | 🧹 | Upkeep | Sessions, topics and ranking are maintained in the background |
+
+---
+
+## 💡 Next-paste suggestions
+
+When the palette opens without a query, up to three entries that probably come next are listed first, marked "Vorschlag" with the signals behind them. They come from a count over your local history, with no model and no network:
+
+| Signal | Label | Meaning |
+|---|---|---|
+| 🔗 | Folge | It followed the entry you pasted last in earlier pastes (within half an hour of that paste) |
+| 🎯 | Ziel-App | You pasted it into the app that is about to receive the paste |
+| 🗂️ | Sitzung | It was copied in the session that is still going on |
+| 🏷️ | Thema | It was copied in an earlier session of the same topic |
+
+Each paste from the palette is logged with the entry id, the time and the target app, never the text. The menu item "Nächste Einfügung vorschlagen" (on by default) switches the suggestions and the logging off. `./scripts/eval.sh --suggestions` measures the quality on fictional pastes, and `--suggestions --real` on your own history (read-only, numbers only); see [`eval/README.md`](eval/README.md).
+
+> [!NOTE]
+> Apple Intelligence could rank the suggestions better, but it needs macOS 26 and a model at runtime, which ClipKnot does not use. It stays a possible, optional follow-up that would sit behind its own switch, with this heuristic as the fallback.
 
 ---
 
@@ -65,7 +83,7 @@ To build a distributable zip and its SHA-256 checksum, run `VERSION=1.0.0 ./scri
 | 🔏 | `./scripts/create-signing-identity.sh` | Create the local code-signing certificate, once |
 | 🧪 | `./scripts/test.sh` | Run the test suite (`-c release -Xswiftc -enable-testing` for release mode) |
 | 🎨 | `./scripts/lint.sh` | Check formatting with swift-format (`--fix` rewrites files) |
-| 📏 | `./scripts/eval.sh` | Search-quality evaluation, see [`eval/README.md`](eval/README.md) |
+| 📏 | `./scripts/eval.sh` | Search-quality and next-paste suggestion evaluation, see [`eval/README.md`](eval/README.md) |
 
 ---
 
