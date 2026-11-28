@@ -1,6 +1,6 @@
 # Releasing
 
-Clipkeep ships as a zip attached to a GitHub release. The Homebrew cask in
+ClipKnot ships as a zip attached to a GitHub release. The Homebrew cask in
 [`JtheGunner/homebrew-tap`](https://github.com/JtheGunner/homebrew-tap) downloads that zip, so the
 release asset must be publicly downloadable without a login.
 
@@ -16,7 +16,7 @@ and signs the archive, publishes the GitHub release and opens the cask pull requ
    for the version, or the app is not signed with the expected certificate. The tests are not run
    again: the CI workflow has tested the commit on `main`.
 4. Merge the pull request that the workflow opened in `JtheGunner/homebrew-tap`.
-5. Check the release: install it with `brew install --cask JtheGunner/tap/clipkeep` and open the
+5. Check the release: install it with `brew install --cask JtheGunner/tap/clipknot` and open the
    app with right click → "Open".
 
 ## Secrets
@@ -38,23 +38,23 @@ together with its private key (login keychain, category "My Certificates"), choo
 Items, format `.p12`, and set a password. Then store it:
 
 ```sh
-base64 -i Clipkeep.p12 | gh secret set SIGNING_P12 --repo JtheGunner/clipkeep
-gh secret set SIGNING_P12_PASSWORD --repo JtheGunner/clipkeep
+base64 -i ClipKnot.p12 | gh secret set SIGNING_P12 --repo JtheGunner/clipknot
+gh secret set SIGNING_P12_PASSWORD --repo JtheGunner/clipknot
 ```
 
 Delete the `.p12` file afterwards. The private key of a self-signed certificate lets anyone who
-holds it sign apps that look like Clipkeep to Macs that trust the certificate, so keep the secrets
+holds it sign apps that look like ClipKnot to Macs that trust the certificate, so keep the secrets
 restricted to this repository.
 
 ## Publishing by hand
 
 If the workflow cannot run, use the Mac that holds the certificate:
 
-1. `VERSION=x.y.z ./scripts/release.sh` runs the tests and writes `build/Clipkeep-x.y.z.zip` and
-   `build/Clipkeep-x.y.z.zip.sha256`.
-2. `gh release create vx.y.z build/Clipkeep-x.y.z.zip build/Clipkeep-x.y.z.zip.sha256 --title vx.y.z --notes-file <notes>`.
-3. In the tap, set `version` and `sha256` in `Casks/clipkeep.rb`, run
-   `brew audit --cask --online clipkeep` and open a pull request.
+1. `VERSION=x.y.z ./scripts/release.sh` runs the tests and writes `build/ClipKnot-x.y.z.zip` and
+   `build/ClipKnot-x.y.z.zip.sha256`.
+2. `gh release create vx.y.z build/ClipKnot-x.y.z.zip build/ClipKnot-x.y.z.zip.sha256 --title vx.y.z --notes-file <notes>`.
+3. In the tap, set `version` and `sha256` in `Casks/clipknot.rb`, run
+   `brew audit --cask --online clipknot` and open a pull request.
 
 ## Notes
 
