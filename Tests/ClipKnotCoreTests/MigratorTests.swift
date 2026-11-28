@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import ClipKnotCore
@@ -118,7 +119,7 @@ import Testing
                 """,
                 [.text(text), .text(ContentHashing.exactHash(text)), .text(SearchText.fold(text))])
         }
-        let real = try #require(Schema.migrations.last)
+        let real = Schema.migrations[12]
         #expect(real.version == 13)
         let broken = Migration(
             version: 13, statements: real.statements,
@@ -170,5 +171,104 @@ import Testing
         #expect(throws: DatabaseError.schemaTooNew(found: 99, supported: Schema.latestVersion)) {
             try Schema.migrator.migrate(database)
         }
+    }
+}
+
+/// Migration 14 on a database copied from a Clipkeep installation.
+@Suite struct LegacyImportSourceMigrationTests {
+    private let base = Date(timeIntervalSince1970: 1_800_000_000)
+    private let safari = CopyContext(appBundleID: "com.apple.Safari", appName: "Safari")
+    private let legacyImport = CopyContext(
+        appBundleID: LegacyNames.importBundleID, appName: "Import", windowTitle: "notes.txt")
+
+    private struct Fixture {
+        let supportRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("clipknot-tests-\(UUID().uuidString)")
+        let key = Data((0..<32).map { _ in UInt8.random(in: .min ... .max) })
+        var legacyDirectory: URL {
+            supportRoot.appendingPathComponent(LegacyNames.supportDirectory, isDirectory: true)
+        }
+        var newDatabase: URL {
+            supportRoot.appendingPathComponent(AppInfo.supportDirectoryName, isDirectory: true)
+                .appendingPathComponent(AppInfo.databaseFileName)
+        }
+
+        func legacyFiles() throws -> [String: Data] {
+            let names = try FileManager.default.contentsOfDirectory(atPath: legacyDirectory.path)
+            return try Dictionary(
+                uniqueKeysWithValues: names.map {
+                    ($0, try Data(contentsOf: legacyDirectory.appendingPathComponent($0)))
+                })
+        }
+    }
+
+    /// A Clipkeep database at schema version 13, closed again when this returns.
+    private func writeLegacyDatabase(_ fixture: Fixture) throws {
+        try FileManager.default.createDirectory(
+            at: fixture.legacyDirectory, withIntermediateDirectories: true)
+        let database = try Database(
+            path: fixture.legacyDirectory.appendingPathComponent(LegacyNames.databaseFile).path,
+            key: fixture.key)
+        try Migrator(migrations: Array(Schema.migrations.prefix(13))).migrate(database)
+        let store = ContentStore(database: database)
+        let imported = try store.record(
+            text: "imported text", copiedAt: base, context: legacyImport)
+        _ = try store.record(
+            text: "copied text", copiedAt: base.addingTimeInterval(1), context: safari)
+        try database.write { connection in
+            try connection.execute(
+                """
+                INSERT INTO feedback_events
+                    (content_id, action, created_at, kind, app_bundle_id, importance, copy_count)
+                VALUES (?, 'star', 1, 'text', ?, 1, 1)
+                """,
+                [.int(imported.contentID), .text(LegacyNames.importBundleID)])
+        }
+    }
+
+    private func bundleIDs(_ database: Database) throws -> [String] {
+        try database.read { connection in
+            try connection.query(
+                """
+                SELECT app_bundle_id FROM copy_events
+                UNION ALL SELECT app_bundle_id FROM feedback_events
+                UNION ALL SELECT dominant_apps FROM sessions
+                """
+            ) { $0.text(0) }
+        }
+    }
+
+    @Test func rewritesClipkeepImportsOnTheCopyOnly() throws {
+        let fixture = Fixture()
+        defer { try? FileManager.default.removeItem(at: fixture.supportRoot) }
+        try writeLegacyDatabase(fixture)
+        let legacyBefore = try fixture.legacyFiles()
+        #expect(try DataDirectoryMigration(supportRoot: fixture.supportRoot).run() == .copied)
+
+        let database = try Database(path: fixture.newDatabase.path, key: fixture.key)
+        try Schema.migrator.migrate(database)
+
+        let values = try bundleIDs(database)
+        #expect(values.allSatisfy { !$0.contains(LegacyNames.importBundleID) })
+        #expect(values.filter { $0 == TextImporter.importBundleID }.count == 2)
+        #expect(values.contains("com.apple.Safari"))
+        #expect(values.contains { $0.contains("\"\(TextImporter.importBundleID)\"") })
+        let sources = try ImportRemover(database: database).imports()
+        #expect(sources.map(\.source) == ["notes.txt"])
+        #expect(try fixture.legacyFiles() == legacyBefore)
+    }
+
+    @Test func aSecondRunChangesNothing() throws {
+        let fixture = Fixture()
+        defer { try? FileManager.default.removeItem(at: fixture.supportRoot) }
+        try writeLegacyDatabase(fixture)
+        _ = try DataDirectoryMigration(supportRoot: fixture.supportRoot).run()
+        let database = try Database(path: fixture.newDatabase.path, key: fixture.key)
+        try Schema.migrator.migrate(database)
+        let once = try bundleIDs(database)
+
+        try database.write { try LegacyImportSourceMigration.run($0) }
+
+        #expect(try bundleIDs(database) == once)
     }
 }
