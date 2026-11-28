@@ -11,8 +11,8 @@ pushed too early leaves a public release without a cask pull request.
 
 1. Rename the GitHub repository to `clipknot`.
 2. In `JtheGunner/homebrew-tap`, add `Casks/clipknot.rb` (the content of the existing cask with the
-   new name and download URL) and mark `Casks/clipkeep.rb` as deprecated with `clipknot` as the
-   replacement.
+   new name and download URL) and mark the cask of the previous product name as deprecated with
+   `clipknot` as the replacement.
 3. Set or check the repository secrets (see below).
 4. Only then push the version tag.
 
