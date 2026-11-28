@@ -1,8 +1,9 @@
 public enum Schema {
-    public static let latestVersion = 17
+    public static let latestVersion = 18
     public static let migrations = [
         version1, version2, version3, version4, version5, version6, version7, version8, version9,
         version10, version11, version12, version13, version14, version15, version16, version17,
+        version18,
     ]
     public static let migrator = Migrator(migrations: migrations)
 
@@ -482,8 +483,8 @@ public enum Schema {
 
     /// A log of what the palette pasted and into which app, for the next-paste suggestions. It
     /// holds ids and bundle identifiers only, never text, and goes away with its content.
-    private static let version17 = Migration(
-        version: 17,
+    private static let version18 = Migration(
+        version: 18,
         statements: [
             """
             CREATE TABLE paste_events (

@@ -17,6 +17,11 @@ public struct Row {
         return String(decoding: UnsafeBufferPointer(start: pointer, count: count), as: UTF8.self)
     }
 
+    public func blob(_ column: Int32) -> Data {
+        guard let pointer = sqlite3_column_blob(statement, column) else { return Data() }
+        return Data(bytes: pointer, count: Int(sqlite3_column_bytes(statement, column)))
+    }
+
     /// The bytes of a BLOB column, or nil when it is NULL.
     public func optionalBlob(_ column: Int32) -> Data? {
         guard let pointer = sqlite3_column_blob(statement, column) else { return nil }

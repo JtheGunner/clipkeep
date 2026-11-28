@@ -63,6 +63,9 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let snippetPaletteItem = NSMenuItem()
     private let snippetExplorerItem = NSMenuItem()
     private var snippetExplorer: SnippetExplorerWindowController?
+    private let newNoteItem = NSMenuItem()
+    private let showNotesItem = NSMenuItem()
+    private var notes: NotesController?
     private let templateManagerItem = NSMenuItem()
     private let templatePaletteItem = NSMenuItem()
     private var templateManager: TemplateManagerWindowController?
@@ -157,6 +160,20 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         snippetBackfillItem.action = #selector(backfillSnippets)
         snippetBackfillItem.isEnabled = false
         menu.addItem(snippetBackfillItem)
+        menu.addItem(.separator())
+
+        newNoteItem.title = "Neue Notiz"
+        newNoteItem.target = self
+        newNoteItem.action = #selector(createNote)
+        newNoteItem.isEnabled = false
+        newNoteItem.image = Symbols.image("note.text.badge.plus", nil)
+        menu.addItem(newNoteItem)
+        showNotesItem.title = "Alle Notizen anzeigen"
+        showNotesItem.target = self
+        showNotesItem.action = #selector(showAllNotes)
+        showNotesItem.isEnabled = false
+        showNotesItem.image = Symbols.image("note.text", nil)
+        menu.addItem(showNotesItem)
         menu.addItem(.separator())
 
         importItem.title = "Textdatei importieren …"
@@ -661,6 +678,22 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     func attach(snippetExplorer: SnippetExplorerWindowController) {
         self.snippetExplorer = snippetExplorer
         snippetExplorerItem.isEnabled = true
+    }
+
+    func attach(notes: NotesController, hotKeyRegistered: Bool) {
+        self.notes = notes
+        newNoteItem.title =
+            hotKeyRegistered ? "Neue Notiz (⌃⌥K)" : "Neue Notiz (Kurzbefehl ⌃⌥K ist belegt)"
+        newNoteItem.isEnabled = true
+        showNotesItem.isEnabled = true
+    }
+
+    @objc private func createNote() {
+        DispatchQueue.main.async { [notes] in notes?.newNote() }
+    }
+
+    @objc private func showAllNotes() {
+        DispatchQueue.main.async { [notes] in notes?.showAll() }
     }
 
     func attach(templateManager: TemplateManagerWindowController) {
