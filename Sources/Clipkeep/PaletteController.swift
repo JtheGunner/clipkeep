@@ -242,6 +242,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         case #selector(NSResponder.moveDown(_:)): moveSelection(by: 1)
         case #selector(NSResponder.moveUp(_:)): moveSelection(by: -1)
         case #selector(NSResponder.insertNewline(_:)): chooseSelected()
+        case #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)): chooseFilter()
         case #selector(NSResponder.cancelOperation(_:)): hide()
         case #selector(NSResponder.insertTab(_:)), #selector(NSResponder.insertBacktab(_:)):
             switchMode()
@@ -257,10 +258,10 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         table.scrollRowToVisible(next)
     }
 
-    private func chooseSelected() {
+    private func chooseSelected(filter: TextFilter? = nil) {
         let index = table.selectedRow
         guard rows.indices.contains(index) else { return }
-        let text = rows[index].text
+        let text = filter?.apply(to: rows[index].text) ?? rows[index].text
         let target = pasteTarget
         let restorePrevious = pasteControl.restoresClipboard
         hide()
@@ -269,6 +270,28 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
                 text, into: target, restorePrevious: restorePrevious)
             if let message = Self.notice(for: outcome) { notice.show(message) }
         }
+    }
+
+    /// Option+Return: lets the user pick a filter, then pastes the selected entry transformed.
+    /// The entry itself is not changed.
+    private func chooseFilter() {
+        guard rows.indices.contains(table.selectedRow) else { return }
+        let menu = NSMenu(title: "Einfügen mit Filter …")
+        for filter in TextFilter.allCases {
+            let item = NSMenuItem(
+                title: filter.title, action: #selector(filterPicked(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = filter.rawValue
+            menu.addItem(item)
+        }
+        let row = table.rect(ofRow: table.selectedRow)
+        menu.popUp(positioning: nil, at: NSPoint(x: row.minX, y: row.maxY), in: table)
+    }
+
+    @objc private func filterPicked(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let filter = TextFilter(rawValue: raw)
+        else { return }
+        chooseSelected(filter: filter)
     }
 
     /// The front app, unless it is Clipkeep itself: pasting there would land in its own window.
