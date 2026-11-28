@@ -2,12 +2,12 @@
 import PackageDescription
 
 let package = Package(
-    name: "Clipkeep",
+    name: "ClipKnot",
     platforms: [.macOS(.v14)],
     products: [
-        .library(name: "ClipkeepCore", targets: ["ClipkeepCore"]),
-        .executable(name: "Clipkeep", targets: ["Clipkeep"]),
-        .executable(name: "clipkeep-eval", targets: ["ClipkeepEval"]),
+        .library(name: "ClipKnotCore", targets: ["ClipKnotCore"]),
+        .executable(name: "ClipKnot", targets: ["ClipKnot"]),
+        .executable(name: "clipknot-eval", targets: ["ClipKnotEval"]),
         .executable(name: "pasteboard-probe", targets: ["PasteboardProbe"]),
     ],
     dependencies: [
@@ -15,11 +15,11 @@ let package = Package(
     ],
     targets: [
         .target(
-            name: "ClipkeepCore",
+            name: "ClipKnotCore",
             dependencies: [.product(name: "SQLCipher", package: "SQLCipher.swift")]),
-        .executableTarget(name: "Clipkeep", dependencies: ["ClipkeepCore"]),
-        .executableTarget(name: "ClipkeepEval", dependencies: ["ClipkeepCore"]),
+        .executableTarget(name: "ClipKnot", dependencies: ["ClipKnotCore"]),
+        .executableTarget(name: "ClipKnotEval", dependencies: ["ClipKnotCore"]),
         .executableTarget(name: "PasteboardProbe"),
-        .testTarget(name: "ClipkeepCoreTests", dependencies: ["ClipkeepCore"]),
+        .testTarget(name: "ClipKnotCoreTests", dependencies: ["ClipKnotCore"]),
     ]
 )

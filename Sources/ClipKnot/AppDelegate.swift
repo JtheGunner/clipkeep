@@ -1,0 +1,295 @@
+import AppKit
+import Carbon.HIToolbox
+import ClipKnotCore
+import os
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private nonisolated static let logger = Logger(
+        subsystem: AppInfo.bundleIdentifier, category: "capture")
+
+    private var statusItemController: StatusItemController?
+    private var watcher: ClipboardWatcher?
+    private var bitwarden: BitwardenSync?
+    private var palette: PaletteController?
+    private var history: HistoryWindowController?
+    private var snippetExplorer: SnippetExplorerWindowController?
+    private var importer: ImportWindowController?
+    private var templateManager: TemplateManagerWindowController?
+    private var paletteHotKey: GlobalHotKey?
+    private var snippetHotKey: GlobalHotKey?
+    private var notes: NotesController?
+    private var noteHotKey: GlobalHotKey?
+    private var queueHotKey: GlobalHotKey?
+    private var queueController: PasteQueueController?
+    /// Lives as long as the app: copies are appended to it while sequence mode is on.
+    private let pasteQueue = PasteQueue()
+    private let systemContext = SystemContext()
+    private let secretNotifier = SecretNotifier()
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        // Before anything reads a preference: settings changed under Clipkeep stay as they were.
+        let carriedOver = LegacyDefaultsMigration(keys: [StatusItemController.readsSafariKey]).run()
+        if !carriedOver.isEmpty {
+            Self.logger.info(
+                "Carried over Clipkeep preferences: \(carriedOver.joined(separator: ", "), privacy: .public)"
+            )
+        }
+        // The delegate must exist before launch ends to receive the action that started the app.
+        secretNotifier.start()
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        statusItemController = StatusItemController(
+            launchAtLogin: LaunchAtLoginController(service: SystemLoginItemService()),
+            systemContext: systemContext
+        )
+        startCapture()
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        watcher?.stop()
+        notes?.flush()
+        MaintenanceScheduler.stop()
+        lockBitwardenBeforeExit()
+    }
+
+    /// Opens the database off the main thread (the Keychain may prompt). Without a database the
+    /// app keeps running, shows the problem in its menu and records nothing.
+    private func startCapture() {
+        let tracker = FrontmostApplicationTracker()
+        let systemContext = self.systemContext
+        let notifier = secretNotifier
+        let pasteQueue = self.pasteQueue
+        Task.detached(priority: .utility) { [weak self] in
+            do {
+                let database = try AppDatabase.open()
+                let control = try CaptureControl(settings: SettingsStore(database: database))
+                let store = ContentStore(database: database)
+                // One instance for every parker: it caches the Keychain item, so a second
+                // instance would overwrite what the first one stored.
+                let vault = KeychainSecretVault(
+                    previousService: LegacyNames.bundleIdentifier + ".parked-secrets")
+                let parker = SecretParker(
+                    database: database, store: store, vault: vault,
+                    onError: { error in
+                        Self.logger.error(
+                            "Parking a secret failed: \(String(describing: error), privacy: .public)"
+                        )
+                    },
+                    onParked: { notifier.secretParked($0) })
+                // Before capture starts: remove Keychain items left behind by an interrupted park.
+                do {
+                    _ = try parker.reconcile()
+                } catch {
+                    Self.logger.error(
+                        "Reconciling parked secrets failed: \(String(describing: error), privacy: .public)"
+                    )
+                }
+                let bitwarden = BitwardenSync(client: BitwardenCLIClient(), parker: parker)
+                notifier.setUndoHandler { id in
+                    do {
+                        try await bitwarden.markNotSecret(id: id)
+                        return true
+                    } catch {
+                        Self.logger.error(
+                            "Undo failed: \(String(describing: error), privacy: .public)")
+                        return false
+                    }
+                }
+                // A snippet setting problem must not stop the history: collection stays off.
+                let snippetControl = SnippetCaptureControl.loadOrDisabled(
+                    settings: SettingsStore(database: database),
+                    onError: { error in
+                        Self.logger.error(
+                            "Snippet capture disabled: \(String(describing: error), privacy: .public)"
+                        )
+                    })
+                let pasteControl = PasteControl.loadOrDefault(
+                    settings: SettingsStore(database: database),
+                    onError: { error in
+                        Self.logger.error(
+                            "Paste setting not loaded: \(String(describing: error), privacy: .public)"
+                        )
+                    })
+                let captureLimits = CaptureLimits.loadOrDefault(
+                    settings: SettingsStore(database: database),
+                    onError: { error in
+                        Self.logger.error(
+                            "Capture limits not loaded: \(String(describing: error), privacy: .public)"
+                        )
+                    })
+                let historyRetention = HistoryRetention.loadOrDefault(
+                    settings: SettingsStore(database: database), database: database,
+                    onError: { error in
+                        Self.logger.error(
+                            "Retention setting not loaded: \(String(describing: error), privacy: .public)"
+                        )
+                    })
+                let snippetStore = SnippetStore(database: database)
+                let snippetPromoter = SnippetPromoter(database: database, store: snippetStore)
+                let snippetCapture = SnippetCapture(
+                    store: snippetStore, control: snippetControl,
+                    onError: { error in
+                        // Never log copied content, only the error.
+                        Self.logger.error(
+                            "Snippet capture failed: \(String(describing: error), privacy: .public)"
+                        )
+                    })
+                let poller = ClipboardPoller(
+                    pasteboard: SystemPasteboard(), source: tracker,
+                    pipeline: CapturePipeline(
+                        store: store, secretSink: parker,
+                        contextDetails: ContextReader(
+                            environment: systemContext.environment,
+                            readsSafari: { StatusItemController.readsSafari }),
+                        control: control, snippets: snippetCapture, limits: captureLimits,
+                        onRecorded: { pasteQueue.appendCopy($0) }),
+                    onError: { error in
+                        // Never log copied content, only the error.
+                        Self.logger.error(
+                            "Capture failed: \(String(describing: error), privacy: .public)")
+                    })
+                let watcher = ClipboardWatcher(poller: poller)
+                watcher.start()
+                await MaintenanceScheduler.start(
+                    database: database, historyRetention: historyRetention)
+                await self?.captureStarted(
+                    watcher, control: control, snippetControl: snippetControl,
+                    pasteControl: pasteControl, captureLimits: captureLimits,
+                    historyRetention: historyRetention,
+                    bitwarden: bitwarden, secrets: parker,
+                    search: PaletteSearch(database: database), snippets: snippetStore,
+                    templates: TemplateStore(database: database),
+                    snippetPromoter: snippetPromoter,
+                    pasteboards: PasteboardStore(database: database),
+                    appearance: AppearanceStore(settings: SettingsStore(database: database)),
+                    history: HistoryWindowController(
+                        browser: HistoryBrowser(database: database),
+                        search: SearchService(database: database),
+                        actions: ItemActions(database: database),
+                        exporter: MarkdownExporter(database: database),
+                        topics: TopicService(database: database), secrets: parker,
+                        bitwarden: bitwarden, promoter: snippetPromoter,
+                        pasteboards: PasteboardStore(database: database)),
+                    importer: ImportWindowController(
+                        remover: ImportRemover(database: database),
+                        importer: TextImporter(
+                            database: database,
+                            // Its own parker: an import of many secrets must not raise one
+                            // notification per secret.
+                            secretSink: SecretParker(
+                                database: database,
+                                store: ContentStore(database: database, sessions: nil),
+                                vault: vault,
+                                onError: { error in
+                                    Self.logger.error(
+                                        "Parking an imported secret failed: \(String(describing: error), privacy: .public)"
+                                    )
+                                }))))
+                await self?.notesAvailable(NoteStore(database: database))
+            } catch {
+                Self.logger.error(
+                    "Capture disabled: \(String(describing: error), privacy: .public)")
+                await self?.captureFailed(error)
+            }
+        }
+    }
+
+    /// Locks the vault so the session key does not outlive the app; waits briefly for `bw`.
+    private func lockBitwardenBeforeExit() {
+        guard let bitwarden else { return }
+        let done = DispatchSemaphore(value: 0)
+        Task.detached {
+            await bitwarden.lock()
+            done.signal()
+        }
+        _ = done.wait(timeout: .now() + 3)
+    }
+
+    private func captureStarted(
+        _ watcher: ClipboardWatcher, control: CaptureControl,
+        snippetControl: SnippetCaptureControl, pasteControl: PasteControl,
+        captureLimits: CaptureLimits, historyRetention: HistoryRetention, bitwarden: BitwardenSync,
+        secrets: SecretParker, search: PaletteSearch, snippets: SnippetStore,
+        templates: TemplateStore,
+        snippetPromoter: SnippetPromoter, pasteboards: PasteboardStore,
+        appearance: AppearanceStore, history: HistoryWindowController,
+        importer: ImportWindowController
+    ) {
+        Theme.configure(store: appearance)
+        self.watcher = watcher
+        self.bitwarden = bitwarden
+        statusItemController?.attach(control: control)
+        statusItemController?.attach(appearance: AppearanceWindowController())
+        statusItemController?.attach(snippetControl: snippetControl)
+        statusItemController?.attach(pasteControl: pasteControl)
+        statusItemController?.attach(captureLimits: captureLimits)
+        statusItemController?.attach(historyRetention: historyRetention)
+        statusItemController?.attach(snippetPromoter: snippetPromoter)
+        statusItemController?.attach(bitwarden: bitwarden)
+        statusItemController?.attach(secrets: secrets)
+        self.history = history
+        statusItemController?.attach(history: history)
+        statusItemController?.attach(pasteboards: PasteboardMenuController(store: pasteboards))
+        self.importer = importer
+        statusItemController?.attach(importer: importer)
+        let palette = PaletteController(
+            history: search, snippets: SnippetPaletteSearch(store: snippets),
+            templates: TemplatePaletteSearch(store: templates), queue: pasteQueue,
+            deleteSnippet: { id in _ = try snippets.delete(id: id) },
+            pasteControl: pasteControl)
+        self.palette = palette
+        // Control + Option + V.
+        paletteHotKey = GlobalHotKey(
+            identifier: 1, keyCode: kVK_ANSI_V, modifiers: controlKey | optionKey,
+            action: { [weak palette] in palette?.toggle(mode: .history) })
+        // Control + Option + S. Registered on its own, so a taken shortcut leaves the first alone.
+        snippetHotKey = GlobalHotKey(
+            identifier: 2, keyCode: kVK_ANSI_S, modifiers: controlKey | optionKey,
+            action: { [weak palette] in palette?.toggle(mode: .snippets) })
+        if snippetHotKey == nil {
+            Self.logger.error("The snippet hotkey Control+Option+S could not be registered")
+        }
+        let queueController = PasteQueueController(queue: pasteQueue, pasteControl: pasteControl)
+        self.queueController = queueController
+        // Control + Option + N.
+        queueHotKey = GlobalHotKey(
+            identifier: 3, keyCode: kVK_ANSI_N, modifiers: controlKey | optionKey,
+            action: { [weak queueController] in queueController?.pasteNext() })
+        if queueHotKey == nil {
+            Self.logger.error("The queue hotkey Control+Option+N could not be registered")
+        }
+        statusItemController?.attach(
+            queueController: queueController, hotKeyRegistered: queueHotKey != nil)
+        statusItemController?.attach(
+            palette: palette, hotKeyRegistered: paletteHotKey != nil,
+            snippetHotKeyRegistered: snippetHotKey != nil)
+        let explorer = SnippetExplorerWindowController(store: snippets)
+        snippetExplorer = explorer
+        statusItemController?.attach(snippetExplorer: explorer)
+        let templateManager = TemplateManagerWindowController(store: templates)
+        self.templateManager = templateManager
+        statusItemController?.attach(templateManager: templateManager)
+    }
+
+    /// Opens the stored sticky notes and enables the menu items and the shortcut for new ones.
+    private func notesAvailable(_ store: NoteStore) {
+        let notes = NotesController(store: store)
+        self.notes = notes
+        notes.restore()
+        // Control + Option + K (N is the paste queue). The identifier is far from the others so branches that add
+        // hotkeys do not collide.
+        noteHotKey = GlobalHotKey(
+            identifier: 79, keyCode: kVK_ANSI_K, modifiers: controlKey | optionKey,
+            action: { [weak notes] in notes?.newNote() })
+        if noteHotKey == nil {
+            Self.logger.error("The note hotkey Control+Option+K could not be registered")
+        }
+        statusItemController?.attach(notes: notes, hotKeyRegistered: noteHotKey != nil)
+    }
+
+    private func captureFailed(_ error: Error) {
+        statusItemController?.showCaptureProblem(CaptureProblem.menuText(for: error))
+    }
+}

@@ -1,4 +1,4 @@
-# Contributing to Clipkeep
+# Contributing to ClipKnot
 
 Thanks for your interest! Issues and pull requests are welcome.
 
@@ -6,7 +6,7 @@ Thanks for your interest! Issues and pull requests are welcome.
 
 Open an issue and include:
 
-- your macOS version and how Clipkeep was installed,
+- your macOS version and how ClipKnot was installed,
 - what you did, what you expected and what happened,
 - steps to reproduce, if you have them.
 
@@ -28,7 +28,7 @@ Requirements: macOS 14 or newer and the Xcode Command Line Tools (full Xcode is 
 swift build                 # debug build
 ./scripts/test.sh           # run the test suite
 ./scripts/lint.sh           # check formatting (--fix rewrites files)
-./scripts/bundle-app.sh     # assemble build/Clipkeep.app (ad-hoc signed)
+./scripts/bundle-app.sh     # assemble build/ClipKnot.app (ad-hoc signed)
 ```
 
 Run the tests and the linter before opening a pull request. Changes to search ranking should also be checked with `./scripts/eval.sh`; see [`eval/README.md`](eval/README.md).
@@ -44,4 +44,4 @@ such as the release, run on GitHub-hosted runners. Add new jobs the same way. Se
 
 - Code, comments, identifiers, commit messages and documentation are written in English.
 - Only user-facing text in the app (menus, dialogs, notifications) may be German or English.
-- Clipkeep makes no network connections; changes must not add any.
+- ClipKnot makes no network connections; changes must not add any.
