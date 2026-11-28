@@ -126,6 +126,22 @@ Note for the implementer: after this task the app reads and writes `ClipKnot/cli
 - [ ] **Step 5: Run** full suite and lint → PASS.
 - [ ] **Step 6: Commit** `feat: run the Clipkeep migration before the database opens`.
 
+### Task 5b: Bitwarden marker compatibility
+
+**Files:**
+- Modify: `Sources/ClipKnotCore/Bitwarden/BitwardenClient.swift`, `Sources/ClipKnotCore/Migration/LegacyNames.swift`
+- Test: `Tests/ClipKnotCoreTests/BitwardenCLITests.swift` (or the suite that covers marker parsing)
+
+**Interfaces:**
+- Consumes: `BitwardenCLIClient.markerFieldName` (`"clipknot-id"` after Task 1), `BitwardenNote.clipknotID`
+- Produces: `LegacyNames.bitwardenMarkerField = "clipkeep-id"`. New vault notes are written with `clipknot-id`. When listing notes, a note counts as marked when it carries `clipknot-id` or, if that is absent, the legacy `clipkeep-id`; its value fills `BitwardenNote.clipknotID`.
+
+- [ ] **Step 1: Write failing tests** with a note that has only the `clipkeep-id` field, one with only `clipknot-id`, and one with both (the new field wins): all three produce the right `clipknotID`; a note with neither produces nil.
+- [ ] **Step 2: Run** the new tests. Expected: FAIL for the legacy-only case.
+- [ ] **Step 3: Implement** the dual read at the field lookup (`BitwardenClient.swift`, the `fields?.first { ... }` expression). Writing is unchanged.
+- [ ] **Step 4: Run** the full suite and lint → PASS.
+- [ ] **Step 5: Commit** `fix: keep recognising Bitwarden notes marked by Clipkeep`.
+
 ### Task 6: Release scripts and CI
 
 **Files:**
@@ -142,7 +158,7 @@ Note for the implementer: after this task the app reads and writes `ClipKnot/cli
 ### Task 7: Documentation and final gate
 
 **Files:**
-- Modify: `README.md`, `CONTRIBUTING.md`, `docs/manual-e2e-checklist.md`, `docs/pasteboard-spike.md` if it names the product, `CHANGELOG.md`
+- Modify: `README.md`, `CONTRIBUTING.md`, `eval/README.md` (it still names `clipkeep-eval`), `docs/manual-e2e-checklist.md`, `docs/pasteboard-spike.md` if it names the product, `CHANGELOG.md`
 
 - [ ] **Step 1: README and CONTRIBUTING.** New name, commands (`ClipKnot.app`, `brew install --cask JtheGunner/tap/clipknot`, `ClipKnot-<version>.zip`), repository URL `JtheGunner/clipknot`. Correct the sentence that says the Accessibility and Automation grants survive every update: they are bound to the bundle identifier and have to be granted again once after the rename; the Keychain prompt may appear once.
 - [ ] **Step 2: Manual checklist.** Add a section "Upgrade from Clipkeep": install 0.2.0 with data and a parked secret, quit it, start ClipKnot, confirm history, snippets and the parked secret, note the prompts that appeared, confirm that starting ClipKnot with Clipkeep still running shows the quit-first message.
