@@ -90,6 +90,8 @@ public struct PaletteRow: Sendable, Equatable {
         case .stacktrace: "Stacktrace"
         case .code: "Code"
         case .number: "Zahl"
+        case .color: "Farbe"
+        case .phone: "Telefonnummer"
         case .secret: "Secret"
         case nil: "Text"
         }

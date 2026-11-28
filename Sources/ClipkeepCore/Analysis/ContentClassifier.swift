@@ -23,6 +23,17 @@ public enum ContentClassifier {
         "mysql", "redis-cli", "uv", "pipx", "deno", "bun", "dotnet", "ruby", "grep",
     ])
 
+    private static let hexColor = regex(
+        #"^#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8}|(?=[0-9]*[A-Fa-f])[0-9A-Fa-f]{3,4})$"#)
+    private static let functionalColor = regex(
+        #"^(?:rgb|hsl)a?\(\s*[-+]?[\d.]+(?:deg|%)?(?:\s*,\s*|\s+)[-+]?[\d.]+%?(?:\s*,\s*|\s+)[-+]?[\d.]+%?(?:\s*[,/]\s*[-+]?[\d.]+%?)?\s*\)$"#,
+        options: .caseInsensitive)
+    /// Dates such as "01.02.2024" look like a national phone number and are excluded first.
+    private static let dottedDate = regex(#"^\d{1,2}[./-]\d{1,2}[./-]\d{2,4}$"#)
+    private static let internationalPhone = regex(
+        #"^(?:\+|00)[1-9](?:[ .\-/]?(?:\(\d{1,4}\)|\d))+$"#)
+    private static let nationalPhone = regex(
+        #"^(?:0\d{1,4}|\(0\d{1,4}\))(?:[ /\-]?\d)+$"#)
     private static let number = regex(
         #"^[+\-]?(?:\d{1,3}(?:[,' ]\d{3})+|\d+)(?:[.,]\d+)?$"#)
     private static let email = regex(#"^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$"#)
@@ -67,6 +78,8 @@ public enum ContentClassifier {
         let isSingleLine = !trimmed.contains(where: \.isNewline)
 
         if isSingleLine {
+            if isColor(trimmed) { return .color }
+            if isPhoneNumber(trimmed) { return .phone }
             if matches(number, trimmed) { return .number }
             if matches(url, trimmed) { return .url }
             if matches(email, trimmed), !MailAddress.isShellLogin(trimmed) { return .email }
@@ -78,6 +91,27 @@ public enum ContentClassifier {
         if isCommand(sample) { return .command }
         if isCode(sample, isSingleLine: isSingleLine) { return .code }
         return .text
+    }
+
+    private static func isColor(_ text: String) -> Bool {
+        guard text.count <= 64 else { return false }
+        return matches(hexColor, text) || matches(functionalColor, text)
+    }
+
+    /// A phone number is international ("+41 79 123 45 67", "0041 …") or national with a leading
+    /// zero and at least one separator ("079 123 45 67", "030/123456"). Plain digit runs stay
+    /// numbers, and dates and dotted versions are not phone numbers.
+    private static func isPhoneNumber(_ text: String) -> Bool {
+        guard text.count <= 32, !matches(dottedDate, text) else { return false }
+        let digits = text.filter(\.isASCII).filter(\.isNumber)
+        if matches(internationalPhone, text) {
+            let significant = text.hasPrefix("+") ? digits.count : digits.count - 2
+            return (8...15).contains(significant)
+        }
+        guard matches(nationalPhone, text), text.contains(where: { " /-".contains($0) }) else {
+            return false
+        }
+        return (7...12).contains(digits.count)
     }
 
     private static func isPath(_ text: String) -> Bool {
@@ -148,8 +182,10 @@ public enum ContentClassifier {
         regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
     }
 
-    private static func regex(_ pattern: String) -> NSRegularExpression {
+    private static func regex(
+        _ pattern: String, options: NSRegularExpression.Options = []
+    ) -> NSRegularExpression {
         // The patterns are constants covered by tests, so a failure is a programmer error.
-        try! NSRegularExpression(pattern: pattern)
+        try! NSRegularExpression(pattern: pattern, options: options)
     }
 }

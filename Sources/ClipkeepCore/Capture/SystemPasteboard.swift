@@ -23,9 +23,23 @@ public struct SystemPasteboard: PasteboardReading, @unchecked Sendable {
         let text = pasteboard.string(forType: .string)
         let urls = readURLs(fileURLsOnly: false).filter { !$0.isFileURL }.map(\.absoluteString)
         let filePaths = readURLs(fileURLsOnly: true).map(\.path)
+        let colorHex = types.contains(PasteboardSnapshot.colorType) ? readColorHex() : nil
         guard pasteboard.changeCount == before else { return nil }
         return PasteboardSnapshot(
-            changeCount: before, types: types, text: text, urls: urls, filePaths: filePaths)
+            changeCount: before, types: types, text: text, urls: urls, filePaths: filePaths,
+            colorHex: colorHex)
+    }
+
+    private func readColorHex() -> String? {
+        guard let color = (pasteboard.readObjects(forClasses: [NSColor.self]) as? [NSColor])?.first,
+            let rgb = color.usingColorSpace(.sRGB)
+        else { return nil }
+        func component(_ value: CGFloat) -> Int { Int((value * 255).rounded()) }
+        let hex = String(
+            format: "#%02X%02X%02X", component(rgb.redComponent), component(rgb.greenComponent),
+            component(rgb.blueComponent))
+        return rgb.alphaComponent < 1
+            ? hex + String(format: "%02X", component(rgb.alphaComponent)) : hex
     }
 
     private func readURLs(fileURLsOnly: Bool) -> [URL] {
