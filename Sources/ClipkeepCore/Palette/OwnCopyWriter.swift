@@ -24,11 +24,13 @@ public struct OwnCopyWriter: @unchecked Sendable {
     /// The pasteboard's change count; it grows with every write by any app.
     public var changeCount: Int { pasteboard.changeCount }
 
-    /// Pasteboard types that mark content as secret or short-lived. Clipkeep's own secret copies
-    /// carry both.
-    private static let secretTypes: Set<String> = [
-        "org.nspasteboard.ConcealedType", "org.nspasteboard.TransientType",
-    ]
+    /// Pasteboard types whose content is never backed up: every marker the capture pipeline
+    /// treats as concealed or transient, derived from CaptureConfiguration.markerTypes so the
+    /// two cannot drift apart. Auto-generated markers are deliberately left out: that content is
+    /// merely not worth keeping in the history, not secret, so restoring it is harmless.
+    static let noBackupTypes: Set<String> = Set(
+        CaptureConfiguration.markerTypes.filter { $0.value == .concealed || $0.value == .transient }
+            .keys)
 
     /// Remembers every type of every item currently on the pasteboard. A pasteboard holding
     /// concealed or transient content (a password manager's copy, a Clipkeep secret) is not
@@ -37,7 +39,7 @@ public struct OwnCopyWriter: @unchecked Sendable {
     public func backup() -> ClipboardBackup {
         let current = pasteboard.pasteboardItems ?? []
         let carriesSecret = current.contains { item in
-            item.types.contains { Self.secretTypes.contains($0.rawValue) }
+            item.types.contains { Self.noBackupTypes.contains($0.rawValue) }
         }
         guard !carriesSecret else { return ClipboardBackup(items: []) }
         let items = current.map { item in
