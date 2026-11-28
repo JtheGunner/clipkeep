@@ -266,7 +266,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             identifier: 79, keyCode: kVK_ANSI_K, modifiers: controlKey | optionKey,
             action: { [weak notes] in notes?.newNote() })
         if noteHotKey == nil {
-            Self.logger.error("The note hotkey Control+Option+N could not be registered")
+            Self.logger.error("The note hotkey Control+Option+K could not be registered")
         }
         statusItemController?.attach(notes: notes, hotKeyRegistered: noteHotKey != nil)
     }
