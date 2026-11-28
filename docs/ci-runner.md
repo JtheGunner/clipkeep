@@ -30,14 +30,14 @@ ephemeral: after a single job it deregisters and the container restarts as a fre
 workspace or tool cache survives between jobs.
 
 ```yaml
-runner-clipknot:
+runner-clipkeep:
   image: myoung34/github-runner:latest
   restart: unless-stopped
   deploy:
     replicas: 3
   environment:
-    REPO_URL: "https://github.com/JtheGunner/clipknot"
-    ACCESS_TOKEN: ${GITHUB_PAT_CLIPKNOT}
+    REPO_URL: "https://github.com/JtheGunner/clipkeep"
+    ACCESS_TOKEN: ${GITHUB_PAT_CLIPKEEP}
     RANDOM_RUNNER_SUFFIX: "true"
     RUNNER_NAME_PREFIX: "dev-worker-tp"
     RUNNER_LABELS: "local,laptop,docker,debian"
@@ -51,7 +51,7 @@ runner-clipknot:
     - /opt/hostedtoolcache:exec
 ```
 
-`GITHUB_PAT_CLIPKNOT` is read from the environment of the host and never committed. It is a
+`GITHUB_PAT_CLIPKEEP` is read from the environment of the host and never committed. It is a
 fine-grained personal access token limited to this repository with the repository permission
 **Administration: Read and write**, which the runner needs to register itself.
 
