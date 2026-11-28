@@ -63,6 +63,26 @@ public enum AccentColor: String, CaseIterable, Sendable {
         isDark ? RGBColor(0.12, 0.12, 0.12) : .white
     }
 
+    /// Reference for the colour of a selected list row: the macOS default selection blue. Rows are
+    /// selected with the system accent colour, so this is an assumption, not a measured value.
+    public static let selectionBackground = RGBColor(0.04, 0.38, 1.00)
+
+    /// The colour a type icon is drawn in: the accent on an unselected row, white on a selected
+    /// one, because the selection is itself filled with the system accent colour and an accent
+    /// icon on it could vanish.
+    public static func iconColor(accent: RGBColor, isSelected: Bool) -> RGBColor {
+        isSelected ? .white : accent
+    }
+
+    /// The background an icon is drawn on, for contrast checks.
+    ///
+    /// Contrast is computed against fixed reference backgrounds (white, 0.12 grey, and
+    /// ``selectionBackground`` for selected rows). That approximates the real backgrounds, which
+    /// are vibrancy and alternating row colours and vary slightly with the content behind them.
+    public static func iconBackground(isSelected: Bool, isDark: Bool) -> RGBColor {
+        isSelected ? selectionBackground : background(isDark: isDark)
+    }
+
     /// Smallest contrast an accent must have against the background (WCAG 2 for graphics).
     public static let minimumContrast = 3.0
 

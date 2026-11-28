@@ -64,6 +64,24 @@ import Testing
         #expect(AccentColor.isReadable(system: RGBColor(1.0, 0.8, 0.0), isDark: true))
     }
 
+    @Test(arguments: AccentColor.allCases, [false, true])
+    func iconIsReadableForEveryAccentSelectionAndAppearance(
+        accent: AccentColor, isDark: Bool
+    ) {
+        guard let color = accent.color(isDark: isDark) else { return }
+        for isSelected in [false, true] {
+            let icon = AccentColor.iconColor(accent: color, isSelected: isSelected)
+            let background = AccentColor.iconBackground(isSelected: isSelected, isDark: isDark)
+            #expect(icon.contrast(with: background) >= AccentColor.minimumContrast)
+        }
+    }
+
+    @Test func selectedRowUsesWhiteInsteadOfTheAccent() {
+        let blue = RGBColor(0.0, 0.35, 0.85)
+        #expect(AccentColor.iconColor(accent: blue, isSelected: true) == .white)
+        #expect(AccentColor.iconColor(accent: blue, isSelected: false) == blue)
+    }
+
     @Test func systemAccentHasNoFixedColour() {
         #expect(AccentColor.system.color(isDark: false) == nil)
         #expect(AccentColor.system.color(isDark: true) == nil)

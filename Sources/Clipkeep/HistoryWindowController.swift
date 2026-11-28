@@ -34,7 +34,7 @@ private final class DisclosureOutlineView: NSOutlineView {
 }
 
 /// A list row with a hairline below it, inset from the left like the rows of the System Settings.
-private final class ListRowView: NSTableRowView {
+private final class ListRowView: IconAwareRowView {
     var showsSeparator = true
 
     override func draw(_ dirtyRect: NSRect) {

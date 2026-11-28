@@ -209,8 +209,7 @@ enum Symbols {
 
     /// The icon of an entry's type in a list row; the tooltip and the VoiceOver label name the type.
     @MainActor static func typeIcon(_ symbol: String, named typeName: String) -> NSView {
-        let icon = NSImageView(image: image(symbol, typeName) ?? NSImage())
-        icon.contentTintColor = Theme.accent
+        let icon = TypeIconView(image: image(symbol, typeName) ?? NSImage())
         icon.symbolConfiguration = NSImage.SymbolConfiguration(
             pointSize: Metrics.Pane.parentIconSize, weight: .regular)
         icon.imageScaling = .scaleProportionallyDown
@@ -222,6 +221,57 @@ enum Symbols {
             icon.heightAnchor.constraint(equalToConstant: Metrics.Control.icon),
         ])
         return icon
+    }
+}
+
+/// A type icon tinted with the accent colour, or white while its row is selected so it stays
+/// readable on the selection colour (see AccentColor.iconColor).
+final class TypeIconView: NSImageView {
+    var isRowSelected = false {
+        didSet { updateTint() }
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateTint()
+    }
+
+    override func viewDidMoveToSuperview() {
+        super.viewDidMoveToSuperview()
+        updateTint()
+    }
+
+    private func updateTint() {
+        MainActor.assumeIsolated {
+            contentTintColor = isRowSelected ? NSColor.white : Theme.accent
+        }
+    }
+}
+
+/// A table row that tells the type icons inside it when it is selected. Only an emphasized
+/// selection (active window) is filled with the strong selection colour; an inactive window
+/// shows a light grey selection on which the accent icon stays as it is.
+class IconAwareRowView: NSTableRowView {
+    override var isSelected: Bool {
+        didSet { updateIcons() }
+    }
+
+    override var isEmphasized: Bool {
+        didSet { updateIcons() }
+    }
+
+    override func didAddSubview(_ subview: NSView) {
+        super.didAddSubview(subview)
+        updateIcons()
+    }
+
+    private func updateIcons() {
+        let strong = isSelected && isEmphasized
+        var pending: [NSView] = subviews
+        while let view = pending.popLast() {
+            if let icon = view as? TypeIconView { icon.isRowSelected = strong }
+            pending.append(contentsOf: view.subviews)
+        }
     }
 }
 
