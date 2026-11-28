@@ -17,6 +17,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var importer: ImportWindowController?
     private var paletteHotKey: GlobalHotKey?
     private var snippetHotKey: GlobalHotKey?
+    private var notes: NotesController?
+    private var noteHotKey: GlobalHotKey?
     private let systemContext = SystemContext()
     private let secretNotifier = SecretNotifier()
 
@@ -35,6 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         watcher?.stop()
+        notes?.flush()
         MaintenanceScheduler.stop()
         lockBitwardenBeforeExit()
     }
@@ -157,6 +160,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                         "Parking an imported secret failed: \(String(describing: error), privacy: .public)"
                                     )
                                 }))))
+                await self?.notesAvailable(NoteStore(database: database))
             } catch {
                 Self.logger.error(
                     "Capture disabled: \(String(describing: error), privacy: .public)")
@@ -222,6 +226,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let explorer = SnippetExplorerWindowController(store: snippets)
         snippetExplorer = explorer
         statusItemController?.attach(snippetExplorer: explorer)
+    }
+
+    /// Opens the stored sticky notes and enables the menu items and the shortcut for new ones.
+    private func notesAvailable(_ store: NoteStore) {
+        let notes = NotesController(store: store)
+        self.notes = notes
+        notes.restore()
+        // Control + Option + N. The identifier is far from the others so branches that add
+        // hotkeys do not collide.
+        noteHotKey = GlobalHotKey(
+            identifier: 79, keyCode: kVK_ANSI_N, modifiers: controlKey | optionKey,
+            action: { [weak notes] in notes?.newNote() })
+        if noteHotKey == nil {
+            Self.logger.error("The note hotkey Control+Option+N could not be registered")
+        }
+        statusItemController?.attach(notes: notes, hotKeyRegistered: noteHotKey != nil)
     }
 
     private func captureFailed() {

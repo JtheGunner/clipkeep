@@ -155,6 +155,20 @@ Needs the `bw` CLI and a test vault; never use your main vault.
 - [ ] "Sperren" locks the vault again; offline, the status says secrets stay in the Keychain.
 - [ ] Quitting the app locks the vault.
 
+## 8b. Sticky notes
+
+- [ ] «Neue Notiz» in the menu and <kbd>⌃</kbd><kbd>⌥</kbd><kbd>N</kbd> each open a note that floats above other apps' windows, also over a full-screen app, and takes the keyboard at once.
+- [ ] A note moves by dragging its background and resizes at its edges, down to a minimum size.
+- [ ] Bold, italic, the bullet list and the checklist buttons work on a selection; Return continues a list item and ends the list on an empty item; clicking the box of a checklist line ticks and unticks it.
+- [ ] The table button inserts a block whose columns line up with Tab; typing in it works.
+- [ ] The colour menu offers five colours and the note changes colour at once.
+- [ ] Quit and relaunch: every open note comes back with its text (formatting, ticks, table), position, size and colour.
+- [ ] Move a note to a second display, unplug it and relaunch: the note appears on the main screen.
+- [ ] The close button hides a note; after a relaunch it stays hidden, and «Alle Notizen anzeigen» brings it back.
+- [ ] The trash button asks before deleting a note with text and deletes an empty one without asking; the note does not return after a relaunch.
+- [ ] Copying text out of a note creates a normal history entry; creating, editing and closing a note never creates one.
+- [ ] Notes do not show up in the palette, the history window, the export or after the maintenance pass; the database file stays unreadable as plain text.
+
 ## 9. Upkeep and quit
 
 - [ ] After a few minutes of use, sessions and topics are rebuilt without visible lag.
