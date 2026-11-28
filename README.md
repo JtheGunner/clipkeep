@@ -60,7 +60,7 @@ When the palette opens without a query, up to three entries that probably come n
 Each paste from the palette is logged with the entry id, the time and the target app, never the text. The menu item "Nächste Einfügung vorschlagen" (on by default) switches the suggestions and the logging off. `./scripts/eval.sh --suggestions` measures the quality on fictional pastes, and `--suggestions --real` on your own history (read-only, numbers only); see [`eval/README.md`](eval/README.md).
 
 > [!NOTE]
-> Apple Intelligence could rank the suggestions better, but it needs macOS 26 and a model at runtime, which Clipkeep does not use. It stays a possible, optional follow-up that would sit behind its own switch, with this heuristic as the fallback.
+> Apple Intelligence could rank the suggestions better, but it needs macOS 26 and a model at runtime, which ClipKnot does not use. It stays a possible, optional follow-up that would sit behind its own switch, with this heuristic as the fallback.
 
 ---
 
@@ -83,7 +83,7 @@ To build a distributable zip and its SHA-256 checksum, run `VERSION=1.0.0 ./scri
 | 🔏 | `./scripts/create-signing-identity.sh` | Create the local code-signing certificate, once |
 | 🧪 | `./scripts/test.sh` | Run the test suite (`-c release -Xswiftc -enable-testing` for release mode) |
 | 🎨 | `./scripts/lint.sh` | Check formatting with swift-format (`--fix` rewrites files) |
-| 📏 | `./scripts/eval.sh` | Search-quality evaluation, see [`eval/README.md`](eval/README.md) |
+| 📏 | `./scripts/eval.sh` | Search-quality and next-paste suggestion evaluation, see [`eval/README.md`](eval/README.md) |
 
 ---
 
