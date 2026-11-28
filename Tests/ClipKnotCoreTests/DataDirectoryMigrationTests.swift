@@ -182,4 +182,51 @@ import Testing
                 == [AppInfo.supportDirectoryName, LegacyNames.supportDirectory].sorted())
         #expect(contents(of: newDirectory(in: root)) == [AppInfo.databaseFileName + "-wal"])
     }
+
+    private struct ValidationRejected: Error, Equatable {}
+
+    @Test func rejectedStagedDatabaseIsNotInstalledAndTheErrorPassesThrough() throws {
+        let root = try makeSupportRoot()
+        defer { try? fileManager.removeItem(at: root) }
+        try writeLegacy(companions, in: root)
+
+        #expect(throws: ValidationRejected()) {
+            try DataDirectoryMigration(supportRoot: root).run(validatingStagedDatabase: { _ in
+                throw ValidationRejected()
+            })
+        }
+
+        #expect(!fileManager.fileExists(atPath: newDirectory(in: root).path))
+        #expect(contents(of: root) == [LegacyNames.supportDirectory])
+        for suffix in companions {
+            #expect(
+                try Data(contentsOf: legacyFile(suffix, in: root))
+                    == Data("legacy\(suffix)".utf8))
+        }
+    }
+
+    @Test func validationSeesTheStagedCopyBeforeItIsInstalled() throws {
+        let root = try makeSupportRoot()
+        defer { try? fileManager.removeItem(at: root) }
+        try writeLegacy(companions, in: root)
+        let target = newFile("", in: root)
+        var seen: [(name: String, bytes: Data, targetExisted: Bool)] = []
+
+        let outcome = try DataDirectoryMigration(supportRoot: root).run(
+            validatingStagedDatabase: { staged in
+                let bytes = try Data(contentsOf: staged)
+                seen.append(
+                    (
+                        staged.lastPathComponent, bytes,
+                        FileManager.default.fileExists(atPath: target.path)
+                    ))
+            })
+
+        #expect(outcome == .copied)
+        #expect(seen.count == 1)
+        #expect(seen.first?.name == AppInfo.databaseFileName)
+        #expect(seen.first?.bytes == Data("legacy".utf8))
+        #expect(seen.first?.targetExisted == false)
+        #expect(try Data(contentsOf: target) == Data("legacy".utf8))
+    }
 }

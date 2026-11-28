@@ -2,11 +2,23 @@ import Foundation
 
 public enum LegacyMigrationError: Error, Equatable, LocalizedError {
     case legacyAppRunning
+    /// An old database needs copying, but neither the legacy nor the current key exists.
+    case legacyKeyMissing
+    /// The current key cannot open the old database, so the copy would be unreadable.
+    case databaseKeyMismatch
 
     public var errorDescription: String? {
         switch self {
         case .legacyAppRunning:
             "Clipkeep läuft noch. Bitte Clipkeep beenden und \(AppInfo.name) neu starten."
+        case .legacyKeyMissing:
+            "Der Schlüssel der alten Clipkeep-Datenbank fehlt im Schlüsselbund dieses Macs "
+                + "(etwa nach einem Umzug auf einen neuen Mac). Der Verlauf lässt sich nicht öffnen."
+        case .databaseKeyMismatch:
+            "Die alte Clipkeep-Datenbank lässt sich mit dem für \(AppInfo.name) gespeicherten "
+                + "Schlüssel nicht öffnen. Bitte in der Schlüsselbundverwaltung den Eintrag "
+                + "„\(AppInfo.bundleIdentifier)“ (Account „database-key“) löschen und "
+                + "\(AppInfo.name) neu starten."
         }
     }
 }
@@ -39,11 +51,25 @@ public struct LegacyMigration {
         if isLegacyAppRunning() { throw LegacyMigrationError.legacyAppRunning }
 
         _ = try DatabaseKeyMigration(legacy: legacyKeyStore, current: currentKeyStore).run()
-        if databaseIsPending {
-            // Without a key the copy would be unreadable; never let a new key be generated for it.
-            _ = try currentKeyStore.loadExistingKey()
+        guard databaseIsPending else { return }
+        let key = try keyForCopiedDatabase()
+        _ = try DataDirectoryMigration(supportRoot: supportRoot).run(
+            validatingStagedDatabase: { staged in
+                do {
+                    _ = try Database(path: staged.path, key: key, readOnly: true)
+                } catch DatabaseError.wrongKey {
+                    throw LegacyMigrationError.databaseKeyMismatch
+                }
+            })
+    }
+
+    /// Without a key the copy would be unreadable; never let a new key be generated for it.
+    private func keyForCopiedDatabase() throws -> Data {
+        do {
+            return try currentKeyStore.loadExistingKey()
+        } catch KeyStoreError.missingKey {
+            throw LegacyMigrationError.legacyKeyMissing
         }
-        _ = try DataDirectoryMigration(supportRoot: supportRoot).run()
     }
 
     private func isDatabaseCopyPending() -> Bool {

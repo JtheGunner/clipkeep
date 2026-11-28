@@ -77,6 +77,16 @@ import Testing
         }
     }
 
+    /// The bytes of every legacy database file, keyed by file name.
+    private func legacyDatabaseFiles(of fixture: Fixture) throws -> [String: Data] {
+        let directory = fixture.legacyDatabase.deletingLastPathComponent()
+        var files: [String: Data] = [:]
+        for name in try fileManager.contentsOfDirectory(atPath: directory.path) {
+            files[name] = try Data(contentsOf: directory.appendingPathComponent(name))
+        }
+        return files
+    }
+
     private func readMarker(at url: URL, key: Data) throws -> [String] {
         try Database(path: url.path, key: key).read {
             try $0.query("SELECT value FROM settings WHERE key = 'marker'") { $0.text(0) }
@@ -103,11 +113,13 @@ import Testing
         defer { fixture.cleanUp() }
         let legacyKey = try fixture.legacy.loadOrCreateKey()
         try fixture.writeDatabase(at: fixture.legacyDatabase, key: legacyKey, value: "old")
+        let legacyBytes = try Data(contentsOf: fixture.legacyDatabase)
 
         #expect(throws: LegacyMigrationError.legacyAppRunning) {
             try fixture.migration(legacyAppRunning: true).run()
         }
 
+        #expect(try Data(contentsOf: fixture.legacyDatabase) == legacyBytes)
         #expect(!fileManager.fileExists(atPath: fixture.newDirectory.path))
         #expect(throws: KeyStoreError.missingKey) { try fixture.current.loadExistingKey() }
     }
@@ -140,7 +152,7 @@ import Testing
         let orphanKey = Data(repeating: 3, count: 32)
         try fixture.writeDatabase(at: fixture.legacyDatabase, key: orphanKey, value: "old")
 
-        #expect(throws: KeyStoreError.missingKey) { try fixture.migration().run() }
+        #expect(throws: LegacyMigrationError.legacyKeyMissing) { try fixture.migration().run() }
 
         #expect(!fileManager.fileExists(atPath: fixture.newDatabase.path))
         #expect(throws: KeyStoreError.missingKey) { try fixture.current.loadExistingKey() }
@@ -219,6 +231,63 @@ import Testing
 
         #expect(try Data(contentsOf: fixture.newDatabase) == bytesAfterFirstRun)
         #expect(try fixture.current.loadExistingKey() == legacyKey)
+    }
+
+    @Test func oldDatabaseThatTheCurrentKeyCannotOpenIsNotInstalled() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let legacyKey = try fixture.legacy.loadOrCreateKey()
+        try fixture.writeDatabase(at: fixture.legacyDatabase, key: legacyKey, value: "old")
+        let legacyFiles = try legacyDatabaseFiles(of: fixture)
+        _ = try fixture.current.loadOrCreateKey()
+        // The ruling forbids reading the legacy item once a current key exists; a read would
+        // now throw `corruptKey` instead of the mismatch.
+        try fixture.corruptLegacyItem()
+
+        #expect(throws: LegacyMigrationError.databaseKeyMismatch) {
+            try fixture.migration().run()
+        }
+
+        #expect(!fileManager.fileExists(atPath: fixture.newDatabase.path))
+        #expect(try legacyDatabaseFiles(of: fixture) == legacyFiles)
+        #expect(
+            try fileManager.contentsOfDirectory(atPath: fixture.root.path)
+                == [LegacyNames.supportDirectory])
+    }
+
+    @Test func removingTheMismatchedCurrentKeyLetsTheNextRunMigrate() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let legacyKey = try fixture.legacy.loadOrCreateKey()
+        try fixture.writeDatabase(at: fixture.legacyDatabase, key: legacyKey, value: "old")
+        _ = try fixture.current.loadOrCreateKey()
+        #expect(throws: LegacyMigrationError.databaseKeyMismatch) {
+            try fixture.migration().run()
+        }
+
+        try fixture.current.delete()
+        try fixture.migration().run()
+
+        let migratedKey = try fixture.current.loadExistingKey()
+        #expect(migratedKey == legacyKey)
+        #expect(try readMarker(at: fixture.newDatabase, key: migratedKey) == ["old"])
+    }
+
+    @Test func keyMismatchErrorNamesTheKeychainEntryToRemove() throws {
+        let description = try #require(LegacyMigrationError.databaseKeyMismatch.errorDescription)
+        #expect(description.contains("Clipkeep"))
+        #expect(description.contains(AppInfo.bundleIdentifier))
+        #expect(description.contains("database-key"))
+        #expect(description.contains("neu starten"))
+    }
+
+    @Test func legacyKeyMissingErrorExplainsWhyTheHistoryCannotOpen() throws {
+        let description = try #require(LegacyMigrationError.legacyKeyMissing.errorDescription)
+        #expect(description.contains("Clipkeep"))
+        #expect(description.contains("Schlüsselbund"))
+        #expect(
+            CaptureProblem.menuText(for: LegacyMigrationError.legacyKeyMissing)
+                == "Aufzeichnung inaktiv: " + description)
     }
 
     @Test func legacyAppRunningErrorTellsTheUserWhatToDo() throws {

@@ -22,7 +22,12 @@ public struct DataDirectoryMigration {
         self.supportRoot = supportRoot
     }
 
-    public func run() throws -> Outcome {
+    /// `validatingStagedDatabase` receives the staged copy of the database before it is
+    /// installed. When it throws, nothing is installed, the staging directory is removed and its
+    /// error is rethrown unchanged.
+    public func run(validatingStagedDatabase validate: ((URL) throws -> Void)? = nil) throws
+        -> Outcome
+    {
         let fileManager = FileManager.default
         let legacyDirectory = supportRoot.appendingPathComponent(
             LegacyNames.supportDirectory, isDirectory: true)
@@ -52,15 +57,30 @@ public struct DataDirectoryMigration {
                     at: source,
                     to: stagingDirectory.appendingPathComponent(AppInfo.databaseFileName + suffix))
             }
-            try install(staging: stagingDirectory, at: newDirectory)
+        } catch {
+            throw discard(stagingDirectory, after: error)
+        }
+        do {
+            try validate?(stagingDirectory.appendingPathComponent(AppInfo.databaseFileName))
         } catch {
             try? fileManager.removeItem(at: stagingDirectory)
-            if let migrationError = error as? DataDirectoryMigrationError {
-                throw migrationError
-            }
-            throw DataDirectoryMigrationError.copyFailed(error.localizedDescription)
+            throw error
+        }
+        do {
+            try install(staging: stagingDirectory, at: newDirectory)
+        } catch {
+            throw discard(stagingDirectory, after: error)
         }
         return .copied
+    }
+
+    /// Removes the staging directory and returns the error to throw for a failed copy or install.
+    private func discard(_ stagingDirectory: URL, after error: Error) -> Error {
+        try? FileManager.default.removeItem(at: stagingDirectory)
+        if let migrationError = error as? DataDirectoryMigrationError {
+            return migrationError
+        }
+        return DataDirectoryMigrationError.copyFailed(error.localizedDescription)
     }
 
     /// Renames the staged directory into place. A new directory that already exists but holds no
