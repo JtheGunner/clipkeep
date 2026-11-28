@@ -241,33 +241,50 @@ import Testing
         // linking on the same machine instead: an unbounded candidate search made it more than
         // twice as slow, the bounded one adds little.
         let count = 1_000
-        // CPU time of the whole process instead of wall-clock time: a busy CI host stretches
-        // the wall clock (waiting for the CPU or the disk) without the code doing more work.
-        func cpuSeconds() -> Double { Double(clock()) / Double(CLOCKS_PER_SEC) }
+        // CPU time of the calling thread instead of wall-clock time: waiting for a busy CPU or
+        // the disk, and other tests running in parallel in this process, stretch the wall clock
+        // without this code doing more work. The store runs its queries synchronously on the
+        // calling thread, so its work is counted here; the CPU share check below fails loudly
+        // if that ever stops being true.
+        func threadCPUSeconds() -> Double {
+            var spec = timespec()
+            clock_gettime(CLOCK_THREAD_CPUTIME_ID, &spec)
+            return Double(spec.tv_sec) + Double(spec.tv_nsec) / 1e9
+        }
         func importTexts(_ configuration: DuplicateConfiguration) throws -> (
-            seconds: Double, links: [DuplicateLink]
+            seconds: Double, cpuShare: Double, links: [DuplicateLink]
         ) {
             let (store, temp) = try makeStore(configuration)
             defer { temp.remove() }
-            let started = cpuSeconds()
+            let cpuStarted = threadCPUSeconds()
+            let wallStarted = Date()
             var last: RecordedCopy?
             for number in 0..<count {
                 last = try store.record(text: article + " revision \(number)")
             }
-            let seconds = cpuSeconds() - started
-            return (seconds, try store.duplicateLinks(of: try #require(last).contentID))
+            let seconds = threadCPUSeconds() - cpuStarted
+            let wallSeconds = Date().timeIntervalSince(wallStarted)
+            return (
+                seconds, seconds / wallSeconds,
+                try store.duplicateLinks(of: try #require(last).contentID)
+            )
         }
         // Every variant runs several times, alternating, and the fastest run counts: noise only
         // ever makes a run slower, and an unbounded search is slower in every run, so a real
         // regression stays visible.
         var withLinking = try importTexts(.default)
         var withoutLinking = try importTexts(DuplicateConfiguration(maximumLinks: 0))
+        var bestCPUShare = withoutLinking.cpuShare
         for _ in 1..<3 {
             let nextWithLinking = try importTexts(.default)
             let nextWithoutLinking = try importTexts(DuplicateConfiguration(maximumLinks: 0))
             withLinking.seconds = min(withLinking.seconds, nextWithLinking.seconds)
             withoutLinking.seconds = min(withoutLinking.seconds, nextWithoutLinking.seconds)
+            bestCPUShare = max(bestCPUShare, nextWithoutLinking.cpuShare)
         }
+        // The import is CPU bound, so most of its wall time must show up as thread CPU time.
+        // A much lower share means the work ran on another thread and was not measured.
+        #expect(bestCPUShare >= 0.5)
         #expect(withLinking.seconds < withoutLinking.seconds * 1.5)
         #expect(!withLinking.links.isEmpty)
         #expect(withLinking.links.count <= DuplicateConfiguration.default.maximumLinks)
