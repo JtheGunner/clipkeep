@@ -143,7 +143,7 @@ Needs the `bw` CLI and a test vault; never use your main vault.
 
 ## 10. Upgrade from Clipkeep
 
-Needs a Mac that still has Clipkeep 0.2.0 installed, or can install it. Never launch a ClipKnot build against real data before the migration build: it would create an empty `ClipKnot/` folder and a new key, and the migration would then treat the upgrade as already done. The old data is never changed, so a run can be repeated after removing `~/Library/Application Support/ClipKnot/` and the ClipKnot Keychain items.
+Needs a Mac that still has Clipkeep 0.2.0 installed, or can install it. Never launch a ClipKnot build that does not contain the migration (any build before the migration commit on the rename branch) against real data: it would create an empty `ClipKnot/` folder and a new key, and the migration would then treat the upgrade as already done. The old data is never changed, so a run can be repeated after removing `~/Library/Application Support/ClipKnot/` and the ClipKnot Keychain items.
 
 - [ ] Install Clipkeep 0.2.0 and create history entries, a snippet and a parked secret (copy a token). Quit Clipkeep.
 - [ ] Start ClipKnot. History, snippets and the parked secret are all there; the old `Clipkeep/` folder is unchanged.
