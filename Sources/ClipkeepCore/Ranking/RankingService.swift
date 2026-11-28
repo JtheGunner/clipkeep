@@ -67,7 +67,7 @@ public struct RankingService: Sendable {
     }
 
     /// Deletes contents whose last copy is older than the configured retention, except pinned or
-    /// starred ones and those deleted by the user (left to `ItemActions.purgeDeleted`, so the
+    /// starred ones, those in a pasteboard and those deleted by the user (left to `ItemActions.purgeDeleted`, so the
     /// undo window is never cut short).
     /// Does nothing unless `archiveRetentionDays` is set. The period is re-clamped here so even a
     /// policy mutated after creation can never reach into the hot or warm window. Deletes in
@@ -77,19 +77,46 @@ public struct RankingService: Sendable {
         let policy = configuration.policy
         guard let configured = policy.archiveRetentionDays else { return 0 }
         let days = max(configured, policy.warmDays, policy.hotDays)
-        let cutoff = now.addingTimeInterval(-days * 86_400).timeIntervalSince1970
+        return try deleteExpired(olderThanDays: days, now: now, batchSize: batchSize)
+    }
+
+    /// The rows `deleteExpired` and `countExpired` act on, after `WHERE`. This is the one place
+    /// that decides what age-based cleanup may never touch: pinned and starred items, items the
+    /// user deleted (left to the undo window) and live parked secrets. Snippets live in their
+    /// own tables and are never reached. Anything that must be protected later, such as members
+    /// of a custom pasteboard, is excluded by one more `AND` line here.
+    private static let expiredCondition = """
+        pinned = 0 AND starred = 0 AND deleted_at IS NULL AND last_copied_at < ?
+            AND id NOT IN (SELECT content_id FROM pasteboard_items)
+            AND id NOT IN (
+                SELECT content_id FROM parked_secrets
+                WHERE content_id IS NOT NULL AND state IN ('parked', 'transferred'))
+        """
+
+    /// How many items `deleteExpired(olderThanDays:)` would remove right now.
+    public func countExpired(olderThanDays days: Double, now: Date = Date()) throws -> Int {
+        let cutoff = now.addingTimeInterval(-max(days, 0) * 86_400).timeIntervalSince1970
+        return try database.read { connection in
+            try connection.query(
+                "SELECT count(*) FROM contents WHERE \(Self.expiredCondition)",
+                [.double(cutoff)]
+            ) { Int($0.int(0)) }.first ?? 0
+        }
+    }
+
+    /// Deletes contents whose last copy is older than `days`, with the protections of
+    /// `applyRetention` and the same cascade (events, entities, bands, links), then re-cuts the
+    /// sessions so none stays empty. The period is used as given, without the tier clamp.
+    @discardableResult
+    public func deleteExpired(
+        olderThanDays days: Double, now: Date = Date(), batchSize: Int = 500
+    ) throws -> Int {
+        let cutoff = now.addingTimeInterval(-max(days, 0) * 86_400).timeIntervalSince1970
         var deleted = 0
         while true {
             let count = try database.write { connection -> Int in
                 let ids = try connection.query(
-                    """
-                    SELECT id FROM contents
-                    WHERE pinned = 0 AND starred = 0 AND deleted_at IS NULL AND last_copied_at < ?
-                        AND id NOT IN (
-                            SELECT content_id FROM parked_secrets
-                            WHERE content_id IS NOT NULL AND state IN ('parked', 'transferred'))
-                    LIMIT ?
-                    """,
+                    "SELECT id FROM contents WHERE \(Self.expiredCondition) LIMIT ?",
                     [.double(cutoff), .int(Int64(max(batchSize, 1)))]
                 ) { $0.int(0) }
                 for id in ids {

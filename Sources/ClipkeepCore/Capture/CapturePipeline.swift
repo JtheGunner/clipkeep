@@ -151,7 +151,9 @@ public enum CaptureStages {
     }
 }
 
-/// Turns one pasteboard snapshot into at most one stored copy.
+/// Turns one pasteboard snapshot into at most one stored copy. `onRecorded` receives the text of
+/// every copy that was stored, for example to feed the paste queue; skipped copies and secrets
+/// never reach it.
 public struct CapturePipeline: Sendable {
     private let store: ContentStore
     private let configuration: CaptureConfiguration
@@ -160,6 +162,7 @@ public struct CapturePipeline: Sendable {
     private let secretSink: (any SecretSink)?
     private let contextDetails: (any ContextDetailProviding)?
     private let snippets: SnippetCapture?
+    private let onRecorded: (@Sendable (String) -> Void)?
     /// Pause state and ignore rules this pipeline obeys.
     public let control: CaptureControl
 
@@ -168,8 +171,9 @@ public struct CapturePipeline: Sendable {
         detector: SecretDetector = SecretDetector(), secretSink: (any SecretSink)? = nil,
         contextDetails: (any ContextDetailProviding)? = nil,
         control: CaptureControl = CaptureControl(), snippets: SnippetCapture? = nil,
-        limits: CaptureLimits? = nil
+        limits: CaptureLimits? = nil, onRecorded: (@Sendable (String) -> Void)? = nil
     ) {
+        self.onRecorded = onRecorded
         self.limits = limits
         self.snippets = snippets
         self.contextDetails = contextDetails
@@ -245,8 +249,10 @@ public struct CapturePipeline: Sendable {
         let kind: ContentKind? =
             snapshot.types.contains(PasteboardSnapshot.colorType)
                 && ContentClassifier.classify(text) == .text ? .color : nil
-        return .recorded(
-            try store.record(text: text, copiedAt: copiedAt, context: context, kind: kind))
+        let recorded = try store.record(
+            text: text, copiedAt: copiedAt, context: context, kind: kind)
+        onRecorded?(text)
+        return .recorded(recorded)
     }
 
     /// Stores a copied image. The secret detector and the text based ignore rules do not apply to

@@ -12,16 +12,16 @@ enum MaintenanceScheduler {
     @MainActor private static var task: Task<Void, Never>?
 
     /// Starts the loop once; a second call is ignored.
-    @MainActor static func start(database: Database) {
+    @MainActor static func start(database: Database, historyRetention: HistoryRetention) {
         guard task == nil else { return }
         task = Task.detached(priority: .utility) {
-            let service = MaintenanceService(database: database)
+            let service = MaintenanceService(database: database, historyRetention: historyRetention)
             do { try await Task.sleep(for: firstDelay) } catch { return }
             while !Task.isCancelled {
                 let report = service.run()
                 if report.failures.isEmpty {
                     logger.info(
-                        "Maintenance done: sessionsRebuilt=\(report.sessionsRebuilt, privacy: .public) topics=\(report.topicsPlaced, privacy: .public) tiers=\(report.tierChanges, privacy: .public) purged=\(report.purged, privacy: .public) indexed=\(report.indexed, privacy: .public)"
+                        "Maintenance done: sessionsRebuilt=\(report.sessionsRebuilt, privacy: .public) topics=\(report.topicsPlaced, privacy: .public) tiers=\(report.tierChanges, privacy: .public) purged=\(report.purged, privacy: .public) expired=\(report.expired, privacy: .public) indexed=\(report.indexed, privacy: .public)"
                     )
                 } else {
                     logger.error(
