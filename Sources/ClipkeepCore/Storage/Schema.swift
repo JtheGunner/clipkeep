@@ -1,8 +1,8 @@
 public enum Schema {
-    public static let latestVersion = 13
+    public static let latestVersion = 14
     public static let migrations = [
         version1, version2, version3, version4, version5, version6, version7, version8, version9,
-        version10, version11, version12, version13,
+        version10, version11, version12, version13, version14,
     ]
     public static let migrator = Migrator(migrations: migrations)
 
@@ -322,6 +322,22 @@ public enum Schema {
                 INSERT INTO snippets_fts(rowid, search_text) VALUES (new.id, new.search_text);
             END
             """,
+        ])
+
+    /// Global templates with variables. A table of their own: they are never clipboard content.
+    private static let version14 = Migration(
+        version: 14,
+        statements: [
+            """
+            CREATE TABLE templates (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                body TEXT NOT NULL,
+                search_text TEXT NOT NULL,
+                created_at REAL NOT NULL,
+                updated_at REAL NOT NULL
+            )
+            """
         ])
 
     /// Snippets that differ only in values merge into one snippet with several variants. The

@@ -6,6 +6,7 @@ import os
 enum PaletteMode {
     case history
     case snippets
+    case templates
     /// The paste queue, in paste order.
     case queue
 }
@@ -40,6 +41,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
 
     private let history: any PaletteSource
     private let snippets: any PaletteSource
+    private let templates: any PaletteSource
     private let queueRows: any PaletteSource
     private let queue: PasteQueue
     private let deleteSnippet: (Int64) throws -> Void
@@ -56,7 +58,8 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     private(set) var mode: PaletteMode = .history
 
     init(
-        history: any PaletteSource, snippets: any PaletteSource, queue: PasteQueue,
+        history: any PaletteSource, snippets: any PaletteSource, templates: any PaletteSource,
+        queue: PasteQueue,
         deleteSnippet: @escaping (Int64) throws -> Void,
         pasteControl: PasteControl,
         pasteCoordinator: PasteCoordinator = PasteCoordinator(
@@ -64,6 +67,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     ) {
         self.history = history
         self.snippets = snippets
+        self.templates = templates
         self.queue = queue
         queueRows = PasteQueueSource(queue: queue)
         self.deleteSnippet = deleteSnippet
@@ -203,6 +207,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         switch mode {
         case .history: "Zwischenablage durchsuchen …"
         case .snippets: "Snippets durchsuchen …"
+        case .templates: "Templates durchsuchen …"
         case .queue: "Warteschlange (⌥↑ ⌥↓ umordnen, ⌘⌫ entfernen)"
         }
     }
@@ -212,12 +217,13 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         field.placeholderString = Self.placeholder(for: mode)
     }
 
-    /// Cycles history, snippets and queue. The query stays, so the same words search the next
-    /// source (the queue ignores it).
+    /// Cycles history, snippets, templates and queue. The query stays, so the same words search the
+    /// next source (the queue ignores it).
     private func switchMode() {
         switch mode {
         case .history: setMode(.snippets)
-        case .snippets: setMode(.queue)
+        case .snippets: setMode(.templates)
+        case .templates: setMode(.queue)
         case .queue: setMode(.history)
         }
         reload(query: field.stringValue)
@@ -228,12 +234,13 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     /// Runs on the main thread: the query is a few milliseconds, and an answer that is always
     /// current means Return can never copy a row of an older query.
     private func reload(query: String, selecting index: Int = 0) {
-        let source: any PaletteSource
-        switch mode {
-        case .history: source = history
-        case .snippets: source = snippets
-        case .queue: source = queueRows
-        }
+        let source: any PaletteSource =
+            switch mode {
+            case .history: history
+            case .snippets: snippets
+            case .templates: templates
+            case .queue: queueRows
+            }
         do {
             rows = try source.rows(for: query, now: Date())
         } catch {
@@ -279,10 +286,34 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     private func chooseSelected(filter: TextFilter? = nil) {
         let index = table.selectedRow
         guard rows.indices.contains(index) else { return }
-        let text = filter?.apply(to: rows[index].text) ?? rows[index].text
+        let row = rows[index]
+        let text = filter?.apply(to: row.text) ?? row.text
         let target = pasteTarget
         let restorePrevious = pasteControl.restoresClipboard
+        let isTemplate = mode == .templates
         hide()
+        guard isTemplate else {
+            paste(text, into: target, restorePrevious: restorePrevious)
+            return
+        }
+        // The palette is gone; the form opens on the next turn of the run loop. Cancelling the
+        // form pastes nothing and leaves the clipboard alone.
+        DispatchQueue.main.async { [weak self] in
+            let fields = TemplateParser.fields(of: row.text)
+            var values: [String: String] = [:]
+            if !fields.isEmpty {
+                guard
+                    let filled = TemplateFormController.ask(templateName: row.title, fields: fields)
+                else { return }
+                values = filled
+            }
+            self?.paste(
+                TemplateParser.render(row.text, values: values), into: target,
+                restorePrevious: restorePrevious)
+        }
+    }
+
+    private func paste(_ text: String, into target: PasteTarget?, restorePrevious: Bool) {
         Task { [pasteCoordinator, notice] in
             let outcome = await pasteCoordinator.paste(
                 text, into: target, restorePrevious: restorePrevious)
@@ -294,6 +325,10 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     /// The entry itself is not changed.
     private func chooseFilter() {
         guard rows.indices.contains(table.selectedRow) else { return }
+        guard mode != .templates else {
+            notice.show("Filter gelten nicht für Templates.")
+            return
+        }
         let menu = NSMenu(title: "Einfügen mit Filter …")
         for filter in TextFilter.allCases {
             let item = NSMenuItem(
@@ -372,6 +407,10 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     private func addSelectedToQueue() {
         let index = table.selectedRow
         guard rows.indices.contains(index) else { return }
+        guard mode != .templates else {
+            notice.show("Templates lassen sich nicht in die Warteschlange legen.")
+            return
+        }
         if queue.append(rows[index].text) {
             notice.show("In die Warteschlange gelegt (\(queue.count)).")
         } else {
