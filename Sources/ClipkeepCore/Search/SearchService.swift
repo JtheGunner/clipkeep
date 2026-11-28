@@ -118,6 +118,36 @@ public struct SearchService: Sendable {
         }
     }
 
+    /// The hits for these contents in the order of `ids`; deleted or unknown ones are left out.
+    public func hits(ids: [Int64]) throws -> [SearchHit] {
+        guard !ids.isEmpty else { return [] }
+        let marks = Array(repeating: "?", count: ids.count).joined(separator: ",")
+        let sql = """
+            SELECT c.id, c.text, c.kind, c.last_copied_at, c.pinned, c.starred,
+                (SELECT count(*) FROM copy_events WHERE content_id = c.id),
+                (SELECT app_name FROM copy_events WHERE content_id = c.id
+                    ORDER BY copied_at DESC, id DESC LIMIT 1),
+                (SELECT window_title FROM copy_events WHERE content_id = c.id
+                    ORDER BY copied_at DESC, id DESC LIMIT 1),
+                (SELECT url FROM copy_events WHERE content_id = c.id
+                    ORDER BY copied_at DESC, id DESC LIMIT 1)
+            FROM contents c WHERE c.id IN (\(marks)) AND c.deleted_at IS NULL
+            """
+        let found = try database.read { connection in
+            try connection.query(sql, ids.map { SQLValue.int($0) }) { row in
+                SearchHit(
+                    contentID: row.int(0), text: row.text(1), kind: row.text(2),
+                    lastCopiedAt: Date(timeIntervalSince1970: row.double(3)),
+                    occurrenceCount: Int(row.int(6)), lastAppName: row.optionalText(7),
+                    lastWindowTitle: row.optionalText(8), lastURL: row.optionalText(9),
+                    isPinned: row.int(4) != 0, isStarred: row.int(5) != 0)
+            }
+        }
+        let byID = Dictionary(
+            found.map { ($0.contentID, $0) }, uniquingKeysWith: { first, _ in first })
+        return ids.compactMap { byID[$0] }
+    }
+
     /// Wraps a term as an FTS5 string so operators and punctuation in the query stay literal.
     private static func quoted(_ term: String) -> String {
         let escaped = term.replacingOccurrences(of: "\"", with: "\"\"")

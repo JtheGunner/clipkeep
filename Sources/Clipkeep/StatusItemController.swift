@@ -22,6 +22,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let snippetCaptureItem = NSMenuItem()
     private var snippetControl: SnippetCaptureControl?
     private let restoreClipboardItem = NSMenuItem()
+    private let suggestNextPasteItem = NSMenuItem()
     private var pasteControl: PasteControl?
     private let snippetBackfillItem = NSMenuItem()
     private var snippetPromoter: SnippetPromoter?
@@ -98,6 +99,11 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         restoreClipboardItem.action = #selector(toggleRestoreClipboard)
         restoreClipboardItem.isEnabled = false
         menu.addItem(restoreClipboardItem)
+        suggestNextPasteItem.title = "Nächste Einfügung vorschlagen"
+        suggestNextPasteItem.target = self
+        suggestNextPasteItem.action = #selector(toggleSuggestNextPaste)
+        suggestNextPasteItem.isEnabled = false
+        menu.addItem(suggestNextPasteItem)
         // The clipboard history and the snippet collection are separate features.
         menu.addItem(.separator())
 
@@ -247,6 +253,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         pauseItem.image = Symbols.image(paused ? "play" : "pause", nil)
         snippetCaptureItem.state = (snippetControl?.isEnabled ?? false) ? .on : .off
         restoreClipboardItem.state = (pasteControl?.restoresClipboard ?? false) ? .on : .off
+        suggestNextPasteItem.state = (pasteControl?.suggestsNextPaste ?? false) ? .on : .off
         let front = Self.frontmostForeignApp()
         ignoreAppItem.title = front.map { "„\($0.name)“ ignorieren" } ?? "Frontmost-App ignorieren"
         ignoreAppItem.isEnabled = control != nil && front != nil
@@ -296,6 +303,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     func attach(pasteControl: PasteControl) {
         self.pasteControl = pasteControl
         restoreClipboardItem.isEnabled = true
+        suggestNextPasteItem.isEnabled = true
     }
 
     /// Enables the capture limit items once the database is open.
@@ -376,6 +384,15 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         guard let pasteControl else { return }
         do {
             try pasteControl.setRestoresClipboard(!pasteControl.restoresClipboard)
+        } catch {
+            showSaveProblem()
+        }
+    }
+
+    @objc private func toggleSuggestNextPaste() {
+        guard let pasteControl else { return }
+        do {
+            try pasteControl.setSuggestsNextPaste(!pasteControl.suggestsNextPaste)
         } catch {
             showSaveProblem()
         }
