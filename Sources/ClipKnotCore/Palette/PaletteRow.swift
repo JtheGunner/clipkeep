@@ -11,8 +11,22 @@ public struct PaletteRow: Sendable, Equatable {
     public let typeName: String
     /// The SF Symbol that stands for the entry's type.
     public let symbolName: String
+    /// Pinned entries are listed first and say so in the subtitle.
+    public let isPinned: Bool
 
     public static let maximumTitleLength = 120
+
+    /// The entry a pasteboard shortcut names: the subtitle shows the shortcut and the pasteboard.
+    public init(entry: PasteboardEntry, pasteboardName: String) {
+        contentID = entry.contentID
+        typeName = Self.typeName(entry.kind)
+        symbolName = HistoryRow.symbolName(for: entry.kind)
+        text = entry.text
+        title = Self.title(of: entry.text)
+        isPinned = false
+        subtitle = ["Kürzel \(entry.shortcut ?? "")", pasteboardName, typeName]
+            .joined(separator: " · ")
+    }
 
     public init(hit: SearchHit, now: Date = Date(), calendar: Calendar = .current) {
         contentID = hit.contentID
@@ -20,12 +34,25 @@ public struct PaletteRow: Sendable, Equatable {
         symbolName = HistoryRow.symbolName(for: hit.kind)
         text = hit.text
         title = Self.title(of: hit.text)
+        isPinned = hit.isPinned
         var parts: [String] = []
+        if hit.isPinned { parts.append("angeheftet") }
         if let app = hit.lastAppName { parts.append(app) }
         parts.append(Self.age(of: hit.lastCopiedAt, now: now, calendar: calendar))
         parts.append(Self.typeName(hit.kind))
         if hit.occurrenceCount > 1 { parts.append("\(hit.occurrenceCount)×") }
         subtitle = parts.joined(separator: " · ")
+    }
+
+    /// A row of the paste queue: `contentID` is the position (0 pastes next).
+    public init(queuedText: String, position: Int) {
+        contentID = Int64(position)
+        typeName = "Warteschlange"
+        symbolName = HistoryRow.symbolName(for: ContentKind.text.rawValue)
+        text = queuedText
+        title = Self.title(of: queuedText)
+        isPinned = false
+        subtitle = position == 0 ? "Nr. 1 · als Nächstes" : "Nr. \(position + 1)"
     }
 
     /// A snippet row: `contentID` is the snippet id, the subtitle reads
@@ -37,10 +64,24 @@ public struct PaletteRow: Sendable, Equatable {
         symbolName = HistoryRow.symbolName(for: kind.rawValue)
         text = snippet.text
         title = Self.title(of: snippet.text)
+        isPinned = false
         var parts = [Self.age(of: snippet.lastCopiedAt, now: now, calendar: calendar), typeName]
         if snippet.copyCount > 1 { parts.append("\(snippet.copyCount)×") }
         if snippet.variantCount > 1 { parts.append("\(snippet.variantCount) Varianten") }
         subtitle = parts.joined(separator: " · ")
+    }
+
+    /// A template row: `contentID` is the template id and `text` the unfilled body.
+    public init(template: Template) {
+        contentID = template.id
+        typeName = "Template"
+        symbolName = "doc.text"
+        text = template.body
+        title = template.name
+        isPinned = false
+        let count = template.fields.count
+        subtitle =
+            count == 0 ? "Template" : "Template · \(count) \(count == 1 ? "Feld" : "Felder")"
     }
 
     static func languageName(_ language: SnippetLanguage) -> String {
@@ -90,7 +131,10 @@ public struct PaletteRow: Sendable, Equatable {
         case .stacktrace: "Stacktrace"
         case .code: "Code"
         case .number: "Zahl"
+        case .color: "Farbe"
+        case .phone: "Telefonnummer"
         case .secret: "Secret"
+        case .image: "Bild"
         case nil: "Text"
         }
     }
@@ -101,21 +145,38 @@ public protocol PaletteSource: Sendable {
     func rows(for query: String, now: Date) throws -> [PaletteRow]
 }
 
-/// The history search behind the palette.
+/// The history search behind the palette. Pinned entries come first. A query that is exactly a
+/// pasteboard shortcut puts that entry on top, and `@Name` at the start limits the search to the
+/// pasteboard with that name (`@Name docker` searches it for "docker").
 public struct PaletteSearch: PaletteSource {
     public static let rowLimit = 20
 
     private let search: SearchService
+    private let pasteboards: PasteboardStore
 
     public init(database: Database) {
         search = SearchService(database: database)
+        pasteboards = PasteboardStore(database: database)
     }
 
     /// Placeholders of parked secrets are left out: copying them would only paste their label.
     public func rows(for query: String, now: Date = Date()) throws -> [PaletteRow] {
-        let hits = try search.search(
-            query.trimmingCharacters(in: .whitespacesAndNewlines),
-            filter: SearchFilter(excludedKind: ContentKind.secret.rawValue, limit: Self.rowLimit))
-        return hits.map { PaletteRow(hit: $0, now: now) }
+        var text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        var filter = SearchFilter(
+            excludedKind: ContentKind.secret.rawValue, pinnedFirst: true, limit: Self.rowLimit)
+        var shortcutRow: PaletteRow?
+        if let scoped = try pasteboards.pasteboardPrefix(in: text) {
+            filter.pasteboardID = scoped.pasteboard.id
+            text = scoped.rest
+        } else if let entry = try pasteboards.entry(forShortcut: text),
+            entry.kind != ContentKind.secret.rawValue,
+            let board = try pasteboards.list().first(where: { $0.id == entry.pasteboardID })
+        {
+            shortcutRow = PaletteRow(entry: entry, pasteboardName: board.name)
+        }
+        let hits = try search.search(text, filter: filter)
+        let rows = hits.map { PaletteRow(hit: $0, now: now) }
+        guard let shortcutRow else { return rows }
+        return [shortcutRow] + rows.filter { $0.contentID != shortcutRow.contentID }
     }
 }

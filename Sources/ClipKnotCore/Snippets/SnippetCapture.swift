@@ -37,8 +37,12 @@ public struct SnippetCapture: Sendable {
     }
 
     /// Secrets are replaced by placeholders before the text is judged or stored, so an
-    /// unanonymised secret never reaches the store.
-    public func capture(text: String, context: CopyContext, at date: Date) {
+    /// unanonymised secret never reaches the store. `shouldStore` is asked once more right before
+    /// the write, so a pause that arrives while the text is being judged still wins.
+    public func capture(
+        text: String, context: CopyContext, at date: Date,
+        shouldStore: @Sendable () -> Bool = { true }
+    ) {
         guard control.isEnabled else { return }
         // The secret scan is the costly part, so texts far above the filter's cap skip it. The
         // slack covers anonymising shrinking a text (a private key block becomes a short
@@ -54,6 +58,7 @@ public struct SnippetCapture: Sendable {
             onError(SnippetCaptureError.residualSecret)
             return
         }
+        guard shouldStore() else { return }
         do {
             _ = try store.add(
                 text: anonymised, language: language, origin: .auto, appName: context.appName,

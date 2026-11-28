@@ -144,6 +144,24 @@ private final class ErrorCounter: @unchecked Sendable {
         #expect(try fixture.snippets.count() == 0)
     }
 
+    @Test func nothingIsStoredWhenPausedAfterTheSnippetWasJudged() throws {
+        let temp = try TemporaryDatabase()
+        defer { temp.remove() }
+        let snippets = SnippetStore(database: try temp.open())
+        let capture = SnippetCapture(
+            store: snippets, control: SnippetCaptureControl(), onError: { _ in })
+        let control = CaptureControl()
+        let generation = control.pauseGeneration
+        // The pause arrives after the text was anonymised and judged, right before the write.
+        capture.capture(
+            text: Self.sql, context: CopyContext(), at: Date(),
+            shouldStore: {
+                try? control.setPaused(true)
+                return !control.isPaused && control.pauseGeneration == generation
+            })
+        #expect(try snippets.count() == 0)
+    }
+
     @Test func nothingIsCapturedFromABlockedApp() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }

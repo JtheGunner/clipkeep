@@ -3,6 +3,7 @@ import ClipKnotCore
 
 /// Builds the coloured text of the explorer's detail view. It only styles: the characters of the
 /// result equal `text` exactly, so what is shown is what gets copied.
+@MainActor
 enum SnippetSyntaxStyle {
     static func attributedString(for text: String, language: SnippetLanguage) -> NSAttributedString
     {

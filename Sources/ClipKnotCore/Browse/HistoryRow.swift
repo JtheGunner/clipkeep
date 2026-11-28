@@ -50,7 +50,10 @@ public struct HistoryRow: Sendable, Equatable {
         case .stacktrace: "exclamationmark.triangle"
         case .code: "chevron.left.forwardslash.chevron.right"
         case .number: "number"
+        case .color: "paintpalette"
+        case .phone: "phone"
         case .secret: "lock"
+        case .image: "photo"
         }
     }
 

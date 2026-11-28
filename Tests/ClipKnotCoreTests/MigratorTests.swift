@@ -119,7 +119,7 @@ import Testing
                 """,
                 [.text(text), .text(ContentHashing.exactHash(text)), .text(SearchText.fold(text))])
         }
-        let real = Schema.migrations[12]
+        let real = try #require(Schema.migrations.first { $0.version == 13 })
         #expect(real.version == 13)
         let broken = Migration(
             version: 13, statements: real.statements,
@@ -174,7 +174,7 @@ import Testing
     }
 }
 
-/// Migration 14 on a database copied from a Clipkeep installation.
+/// Migration 17 on a database copied from a Clipkeep installation.
 @Suite struct LegacyImportSourceMigrationTests {
     private let base = Date(timeIntervalSince1970: 1_800_000_000)
     private let safari = CopyContext(appBundleID: "com.apple.Safari", appName: "Safari")
@@ -202,14 +202,14 @@ import Testing
         }
     }
 
-    /// A Clipkeep database at schema version 13, closed again when this returns.
+    /// A Clipkeep database at the schema just before migration 17, closed again when this returns.
     private func writeLegacyDatabase(_ fixture: Fixture) throws {
         try FileManager.default.createDirectory(
             at: fixture.legacyDirectory, withIntermediateDirectories: true)
         let database = try Database(
             path: fixture.legacyDirectory.appendingPathComponent(LegacyNames.databaseFile).path,
             key: fixture.key)
-        try Migrator(migrations: Array(Schema.migrations.prefix(13))).migrate(database)
+        try Migrator(migrations: Array(Schema.migrations.prefix(16))).migrate(database)
         let store = ContentStore(database: database)
         let imported = try store.record(
             text: "imported text", copiedAt: base, context: legacyImport)
@@ -256,6 +256,37 @@ import Testing
         let sources = try ImportRemover(database: database).imports()
         #expect(sources.map(\.source) == ["notes.txt"])
         #expect(try fixture.legacyFiles() == legacyBefore)
+    }
+
+    /// Clipkeep 0.2.0 stopped at schema version 13, so its copies also pass through 14 to 16.
+    @Test func rewritesImportsFromTheLastReleasedClipkeepSchema() throws {
+        let temp = try TemporaryDatabase()
+        defer { temp.remove() }
+        let database = try temp.open(migrated: false)
+        try Migrator(migrations: Array(Schema.migrations.prefix(13))).migrate(database)
+        try database.write { connection in
+            try connection.execute(
+                """
+                INSERT INTO contents
+                    (id, hash, normalized_hash, text, search_text, kind, first_seen_at,
+                     last_copied_at)
+                VALUES (1, 'h', 'n', 'imported text', 'imported text', 'text', 1, 1)
+                """)
+            try connection.execute(
+                """
+                INSERT INTO copy_events (content_id, copied_at, app_bundle_id, app_name, window_title)
+                VALUES (1, 1, ?, 'Import', 'notes.txt')
+                """,
+                [.text(LegacyNames.importBundleID)])
+        }
+
+        try Schema.migrator.migrate(database)
+
+        let bundleIDs = try database.read { connection in
+            try connection.query("SELECT app_bundle_id FROM copy_events") { $0.text(0) }
+        }
+        #expect(bundleIDs == [TextImporter.importBundleID])
+        #expect(try ImportRemover(database: database).imports().map(\.source) == ["notes.txt"])
     }
 
     @Test func aSecondRunChangesNothing() throws {

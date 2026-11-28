@@ -92,13 +92,17 @@ public struct ItemActions: Sendable {
         try adjustFeedback(by: -1, action: .less, contentID: contentID, now: now)
     }
 
-    /// Permanently removes items deleted at least `days` ago. The caller picks the undo window.
+    /// Permanently removes items deleted at least `days` ago, except those in a pasteboard.
+    /// The caller picks the undo window.
     @discardableResult
     public func purgeDeleted(olderThanDays days: Double, now: Date = Date()) throws -> Int {
         let cutoff = now.addingTimeInterval(-max(days, 0) * 86_400).timeIntervalSince1970
         let purged = try database.write { connection -> Int in
             let ids = try connection.query(
-                "SELECT id FROM contents WHERE deleted_at IS NOT NULL AND deleted_at <= ?",
+                """
+                SELECT id FROM contents WHERE deleted_at IS NOT NULL AND deleted_at <= ?
+                    AND id NOT IN (SELECT content_id FROM pasteboard_items)
+                """,
                 [.double(cutoff)]
             ) { $0.int(0) }
             for id in ids {

@@ -22,6 +22,7 @@ final class ImportWindowController: NSObject, NSWindowDelegate {
     private let importer: TextImporter
     private let remover: ImportRemover
     private let window: NSWindow
+    private var appearanceObserver: NSObjectProtocol?
     private let fileLabel = NSTextField(labelWithString: "")
     private let modeMenu = NSPopUpButton(frame: .zero, pullsDown: false)
     private let summaryLabel = NSTextField(wrappingLabelWithString: "")
@@ -51,6 +52,13 @@ final class ImportWindowController: NSObject, NSWindowDelegate {
             styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: true)
         super.init()
         build()
+        appearanceObserver = Theme.observe { [weak self] in self?.applyAppearance() }
+    }
+
+    private func applyAppearance() {
+        fileLabel.font = Typography.sectionTitle
+        summaryLabel.font = Typography.detail
+        sampleView.font = Typography.monoSmall
     }
 
     // MARK: - Starting

@@ -1,10 +1,17 @@
 public enum Schema {
-    public static let latestVersion = 14
+    public static let latestVersion = 17
     public static let migrations = [
         version1, version2, version3, version4, version5, version6, version7, version8, version9,
-        version10, version11, version12, version13, version14,
+        version10, version11, version12, version13, version14, version15, version16, version17,
     ]
     public static let migrator = Migrator(migrations: migrations)
+
+    /// Copied images: the encoded bytes (PNG or TIFF) go into `contents.image_data`, so they are
+    /// encrypted with the rest of the database. Text entries keep it NULL. Versions 14 and 15 are
+    /// taken by other changes.
+    private static let version16 = Migration(
+        version: 16,
+        statements: ["ALTER TABLE contents ADD COLUMN image_data BLOB"])
 
     private static let version1 = Migration(
         version: 1,
@@ -324,6 +331,22 @@ public enum Schema {
             """,
         ])
 
+    /// Global templates with variables. A table of their own: they are never clipboard content.
+    private static let version14 = Migration(
+        version: 14,
+        statements: [
+            """
+            CREATE TABLE templates (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                body TEXT NOT NULL,
+                search_text TEXT NOT NULL,
+                created_at REAL NOT NULL,
+                updated_at REAL NOT NULL
+            )
+            """
+        ])
+
     /// Snippets that differ only in values merge into one snippet with several variants. The
     /// exact text and hash move to `snippet_variants`; `snippets` keeps the representative
     /// variant's text and app, the summed count and the latest copy time, and is looked up by
@@ -426,8 +449,40 @@ public enum Schema {
         ],
         step: SnippetShapeMigration.run)
 
+    /// Pasteboards: named groups of history entries that no automatic cleanup removes. `name_key`
+    /// is the folded name, so names are unique regardless of case. A shortcut belongs to one entry
+    /// in one pasteboard and is unique across all pasteboards, so typing it names exactly one entry.
+    /// Deleting a pasteboard only removes its memberships, never the entries.
+    private static let version15 = Migration(
+        version: 15,
+        statements: [
+            """
+            CREATE TABLE pasteboards (
+                id INTEGER PRIMARY KEY,
+                name TEXT NOT NULL,
+                name_key TEXT NOT NULL UNIQUE,
+                created_at REAL NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE pasteboard_items (
+                pasteboard_id INTEGER NOT NULL REFERENCES pasteboards(id) ON DELETE CASCADE,
+                content_id INTEGER NOT NULL REFERENCES contents(id) ON DELETE CASCADE,
+                shortcut TEXT,
+                added_at REAL NOT NULL,
+                PRIMARY KEY (pasteboard_id, content_id)
+            )
+            """,
+            "CREATE INDEX pasteboard_items_content_id ON pasteboard_items(content_id)",
+            """
+            CREATE UNIQUE INDEX pasteboard_items_shortcut ON pasteboard_items(shortcut)
+            WHERE shortcut IS NOT NULL
+            """,
+        ])
+
     /// Entries imported by Clipkeep carry its import id; they move to the ClipKnot one (see
-    /// `LegacyImportSourceMigration`).
-    private static let version14 = Migration(
-        version: 14, statements: [], step: LegacyImportSourceMigration.run)
+    /// `LegacyImportSourceMigration`). Versions 14 to 16 were already taken when the rename landed,
+    /// so it runs last.
+    private static let version17 = Migration(
+        version: 17, statements: [], step: LegacyImportSourceMigration.run)
 }

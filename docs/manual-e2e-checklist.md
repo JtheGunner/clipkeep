@@ -49,6 +49,10 @@ Settings → Privacy & Security → Paste from Other Apps → ClipKnot. Only mac
 - [ ] "Snippets aus Verlauf übernehmen …" asks for confirmation first; "Abbrechen" changes nothing. After "Übernehmen" the menu item reads "Snippets werden übernommen …" until a dialog reports how many entries were checked and how many snippets were added (counts only, no text). Parked secrets are not taken over, a snippet removed in the palette does not come back, and running it a second time reports 0 new snippets without raising any snippet's count. The history itself is unchanged.
 - [ ] "… ignorieren" for the front app stops recording from that app; removing it under "Ignorieren" resumes.
 - [ ] A content rule ("Inhaltsregel hinzufügen …") skips matching copies; an invalid pattern shows "Regel nicht übernommen".
+- [ ] "Erfassung" > "Leerraum am Rand trimmen" is checked by default. With it on, copying `  text  ` stores `text`; switch it off and copy `  other  `: the entry keeps its spaces. Copying the same text twice gives one entry with a count of 2× in both modes. The choice survives a restart.
+- [ ] "Erfassung" > "Mindestlänge" offers 1, 2, 5 and 10 Zeichen with a check mark on the current one (2 by default). After choosing 5, copying `abcd` records nothing and `abcde` is recorded; the choice survives a restart.
+- [ ] "Erfassung" > "Maximallänge" offers 10 000, 100 000 and 1 000 000 Zeichen (1 000 000 by default). After choosing 10 000, a copy of more than 10 000 characters is not recorded and one of exactly 10 000 is; the choice survives a restart.
+- [ ] With "Mindestlänge" raised to 10, copying a token shorter than that which is detected as a secret is still handled as a secret ("Secret gesichert"), not dropped silently.
 
 ## 4. Secrets and notifications
 
@@ -63,18 +67,50 @@ Settings → Privacy & Security → Paste from Other Apps → ClipKnot. Only mac
 
 - [ ] <kbd>⌃</kbd><kbd>⌥</kbd><kbd>V</kbd> opens the palette from any app.
 - [ ] Palette rows start with the same type icon as the history list; the selected row is a rounded highlight. Light and dark appearance both look right.
-- [ ] Typing searches the history, arrow keys and Return copy the entry, Escape closes the palette.
+- [ ] Typing searches the history, arrow keys choose an entry, Escape closes the palette.
 - [ ] When another app owns the shortcut the menu reads "Kurzbefehl ⌃⌥V ist belegt" and "Suchpalette öffnen" still works.
 - [ ] <kbd>⌃</kbd><kbd>⌥</kbd><kbd>S</kbd> opens the palette from any app directly in snippet mode, with the placeholder "Snippets durchsuchen …". Pressing it again closes the palette; pressing <kbd>⌃</kbd><kbd>⌥</kbd><kbd>V</kbd> instead switches to the history.
-- [ ] With the palette open, <kbd>Tab</kbd> switches between history and snippets and keeps the typed query.
+- [ ] With the palette open, <kbd>Tab</kbd> cycles history, snippets, templates and the paste queue (section 5c) and keeps the typed query.
 - [ ] Snippet rows show the first line as title and "age · Shell/SQL/YAML · count×" below it; an empty query lists the most recently copied snippets first. With no snippets the list is empty and nothing breaks.
-- [ ] <kbd>Return</kbd> on a snippet copies it and closes the palette; the copy does not appear as a new history entry and does not raise the snippet's count.
+- [ ] <kbd>Return</kbd> on a snippet pastes it (see section 5b) and closes the palette; the paste does not appear as a new history entry and does not raise the snippet's count.
 - [ ] In snippet mode <kbd>⌘</kbd><kbd>⌫</kbd> removes the selected snippet without touching the query, and copying the same text again does not bring it back. In history mode <kbd>⌘</kbd><kbd>⌫</kbd> still deletes the query text.
 - [ ] When another app owns <kbd>⌃</kbd><kbd>⌥</kbd><kbd>S</kbd>, <kbd>⌃</kbd><kbd>⌥</kbd><kbd>V</kbd> still opens the palette and Tab still reaches the snippets.
 
+## 5b. Pasting from the palette
+
+Needs the Accessibility permission for the ClipKnot build under test (menu entry "Fenstertitel: Bedienungshilfen erlauben …").
+
+- [ ] With the permission granted: open a text editor, put the cursor in a document, press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>V</kbd>, choose an entry with the arrow keys and press <kbd>Return</kbd>. The palette closes and the entry's text appears at the cursor of the editor, which is the front app again.
+- [ ] Same with a mouse click on a row, and from snippet mode (<kbd>⌃</kbd><kbd>⌥</kbd><kbd>S</kbd>).
+- [ ] The paste works after switching to another app first (it goes to the app that was in front when the palette opened).
+- [ ] The paste does not appear as a new history entry and does not raise a snippet's count.
+- [ ] "Zwischenablage nach dem Einfügen wiederherstellen" is unchecked by default. Unchecked: after pasting, the pasted text is on the clipboard.
+- [ ] Checked: copy "ALT" in the editor, paste another entry from the palette, then paste with <kbd>⌘</kbd><kbd>V</kbd> a moment later: "ALT" appears, and the history shows no extra entry. The choice survives a restart.
+- [ ] Checked, and the previous clipboard content is a password copied from a password manager (or a ClipKnot secret): after the paste and the restore the clipboard is empty, and <kbd>⌘</kbd><kbd>V</kbd> pastes nothing. The password is never put back as a normal clipboard item.
+- [ ] Checked, and the previous clipboard content is an API key copied from a plain text editor (no password manager): after the paste and the restore the clipboard is empty.
+- [ ] Checked, and something else is copied within half a second after the paste: that copy stays on the clipboard and is not overwritten.
+- [ ] Without the permission (remove ClipKnot under Privacy & Security → Accessibility): <kbd>Return</kbd> only copies, the palette closes and a short note "Nur kopiert – zum Einfügen Bedienungshilfen im Menü erlauben." appears at the bottom of the screen; <kbd>⌘</kbd><kbd>V</kbd> then pastes the entry by hand.
+- [ ] With only a ClipKnot window in front (for example the history window) when the palette opens, <kbd>Return</kbd> only copies and the note "Nur kopiert – keine andere App im Vordergrund." appears.
+
+## 5c. Paste queue
+
+Needs the Accessibility permission, like section 5b. Uses a web form or a text editor with several fields or lines.
+
+- [ ] The menu item "Warteschlange" has no count while the queue is empty and lists "Sequenz-Modus", "Nächsten Eintrag einfügen (⌃⌥N)", "Warteschlange anzeigen …" and "Warteschlange leeren" (the last two entries are greyed out when there is nothing to paste or clear).
+- [ ] With "Sequenz-Modus" checked, copy three different texts: the menu title reads "Warteschlange (3)". With it unchecked, a further copy does not change the count.
+- [ ] Place the cursor in the first form field and press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>N</kbd>: the first copied text is pasted and a note says "Eingefügt – noch 2 in der Warteschlange." Click into the next field and press it again: the second text follows, then the third with "Eingefügt – die Warteschlange ist leer."
+- [ ] A fourth press says "Die Warteschlange ist leer." and pastes nothing.
+- [ ] The pasted texts do not appear as new history entries and are not appended to the queue again.
+- [ ] In the palette (<kbd>⌃</kbd><kbd>⌥</kbd><kbd>V</kbd>) <kbd>⌘</kbd><kbd>Return</kbd> on an entry adds it to the queue, keeps the palette open and shows "In die Warteschlange gelegt (n)." It works in snippet mode too.
+- [ ] <kbd>Tab</kbd> cycles history, snippets, templates and the queue. In the queue view the entries are listed in paste order ("Nr. 1 · als Nächstes", "Nr. 2", …); <kbd>⌥</kbd><kbd>↑</kbd> / <kbd>⌥</kbd><kbd>↓</kbd> move the selected entry and the next press of <kbd>⌃</kbd><kbd>⌥</kbd><kbd>N</kbd> pastes the new first entry; <kbd>⌘</kbd><kbd>⌫</kbd> removes the selected entry; typing does not filter the list.
+- [ ] "Warteschlange leeren" empties the queue and the count disappears from the menu title; the sequence mode stays as it was.
+- [ ] A secret (for example an API key) or a copy from a password manager is not appended to the queue in sequence mode.
+- [ ] Without the Accessibility permission <kbd>⌃</kbd><kbd>⌥</kbd><kbd>N</kbd> only copies the first entry ("Nur kopiert – …") and the queue moves on.
+- [ ] After a restart of ClipKnot the queue is empty and the sequence mode is off.
+
 ## 5a. Snippet explorer and menu
 
-- [ ] The menu groups "Suchpalette öffnen" and "Verlauf öffnen …" in one block and everything about snippets ("Snippet-Suche öffnen", "Snippet-Explorer öffnen …", "Snippets automatisch erfassen", "Snippets aus Verlauf übernehmen …") in a second block, with a separator between the two blocks and another before "Textdatei importieren …".
+- [ ] The menu groups "Suchpalette öffnen" and "Verlauf öffnen …" in one block (followed by "Zwischenablage nach dem Einfügen wiederherstellen") and everything about snippets ("Snippet-Suche öffnen", "Snippet-Explorer öffnen …", "Snippets automatisch erfassen", "Snippets aus Verlauf übernehmen …") in a second block, with a separator between the two blocks and another before "Textdatei importieren …".
 - [ ] The menu reads "Snippet-Suche öffnen (⌃⌥S)" and opens the palette in snippet mode; when another app owns the shortcut it reads "Snippet-Suche öffnen (Kurzbefehl ⌃⌥S ist belegt)" and still works.
 - [ ] "Snippet-Explorer öffnen …" opens a window listing every snippet with the columns Snippet, Sprache, Thema, Zuletzt genutzt, Angelegt and Häufigkeit; the count under the list reads "N Snippets". Light and dark appearance both look right.
 - [ ] Clicking a column header sorts by it and a second click reverses it (Snippet, Sprache and Thema start A to Z, Zuletzt genutzt and Häufigkeit start newest or most first); a snippet without a topic stays at the end of a Thema sort.
@@ -97,7 +133,7 @@ Settings → Privacy & Security → Paste from Other Apps → ClipKnot. Only mac
 - [ ] "Verlauf öffnen …" lists days, sessions and topics; the detail view shows the entry with its context.
 - [ ] The window has a toolbar with the sidebar toggle, the "Tag"/"Themen" switch, the entity filter and the search field. The sidebar collapses and expands from the toolbar, keeps its width after reopening the window, and reaches under the toolbar. Light and dark appearance both look right.
 - [ ] Both dividers on the right can be dragged: between the entry list and the detail, and between the copied text and the details of the copy. Neither pane collapses to nothing, and the list header never touches the toolbar.
-- [ ] Every row of the entry list starts with an icon for its type (text, link, e-mail, path, command, JSON, stacktrace, code, number, secret). Hovering the icon shows the type name. Icons look right in light and dark appearance.
+- [ ] Every row of the entry list starts with an icon for its type (text, link, e-mail, path, command, JSON, stacktrace, code, number, color, phone number, secret). Hovering the icon shows the type name. Icons look right in light and dark appearance.
 - [ ] Selecting a session fills the entry list with its entries and their text; selecting an entry shows its text and the importance breakdown. The list and the detail text keep a visible height when the window is resized.
 - [ ] Copy, pin, star and delete work; the undo restores a deleted entry.
 - [ ] "Als Snippet speichern" on a SQL statement stores it as a SQL snippet and the header reads "Als Snippet gespeichert."; the snippet appears in the palette's snippet mode. On a short text like `ls` a dialog asks for Shell, SQL or YAML; "Abbrechen" stores nothing. A snippet removed in the palette can be saved again this way. The button is disabled for a parked secret, and the history entry stays unchanged.
@@ -137,11 +173,23 @@ Needs the `bw` CLI and a test vault; never use your main vault.
 
 ## 9. Upkeep and quit
 
+- [ ] "Aufbewahrung" offers "Für immer" (checked by default), "30 Tage", "90 Tage" and "365 Tage". Choosing a period when entries older than that exist (not pinned or starred) shows an alert with their number; "Abbrechen" keeps "Für immer", "Bereinigen" checks the period. Choosing the same period again later asks nothing; choosing a period when nothing would be deleted asks nothing. The choice survives a restart.
+- [ ] After the next maintenance pass (about a minute after launch) the old entries are gone from the palette and history window; pinned and starred entries, snippets and entries in the bin remain. "Für immer" deletes nothing.
 - [ ] After a few minutes of use, sessions and topics are rebuilt without visible lag.
 - [ ] Quitting and relaunching keeps the history; the database file is not readable as plain text.
 - [ ] "ClipKnot beenden" quits cleanly; no stray `bw` process remains.
 
-## 10. Upgrade from Clipkeep
+## 10. Pasteboards
+
+- [ ] "Pasteboards" > "Neues Pasteboard …" creates one; an empty name or an existing name (any case) is refused with a message.
+- [ ] In the history window, "Pasteboard" on an entry adds it (checkmark) and a second click removes it; "Neues Pasteboard …" there creates one and adds the entry.
+- [ ] The pasteboard submenu renames and deletes it; after deleting, its entries are still in the history.
+- [ ] An entry's "Kürzel festlegen …" sets a shortcut; the same shortcut on another entry is refused and names the pasteboard; "Kürzel entfernen" frees it.
+- [ ] Typing the shortcut in the palette shows that entry first; Return pastes it. "@Name" and "@Name text" limit the palette to that pasteboard.
+- [ ] Pinned entries are at the top of the palette and say "angeheftet".
+- [ ] The toolbar filter in the history window shows only the entries of the chosen pasteboard, also while searching.
+
+## 11. Upgrade from Clipkeep
 
 Needs a Mac that still has Clipkeep 0.2.0 installed, or can install it. Never launch a ClipKnot build that does not contain the migration (any build before the migration commit on the rename branch) against real data: it would create an empty `ClipKnot/` folder and a new key, and the migration would then treat the upgrade as already done. The old data is never changed, so a run can be repeated after removing `~/Library/Application Support/ClipKnot/` and the ClipKnot Keychain items.
 

@@ -29,11 +29,16 @@ Everything stays on your Mac. There is no cloud, no account and no AI at runtime
 
 | | Feature | Notes |
 |---|---|---|
-| 🔎 | Palette | Global hotkey <kbd>⌃</kbd><kbd>⌥</kbd><kbd>V</kbd>, full-text search over your history |
+| 🔎 | Palette | Global hotkey <kbd>⌃</kbd><kbd>⌥</kbd><kbd>V</kbd>, full-text search over your history; <kbd>Return</kbd> pastes the entry into the app you came from (needs Accessibility, otherwise it only copies and says so) and can put your previous clipboard back; <kbd>⌥</kbd><kbd>Return</kbd> pastes it through a filter (case, plain text, URL encode/decode, HTML list or paragraphs, trim) without changing the entry |
+| 📋 | Paste queue | Fill form fields one after another: with the sequence mode on (menu «Warteschlange») every copy is appended, <kbd>⌘</kbd><kbd>Return</kbd> in the palette queues the selected entry, <kbd>Tab</kbd> shows the queue where <kbd>⌥</kbd><kbd>↑</kbd> / <kbd>⌥</kbd><kbd>↓</kbd> reorder it, and <kbd>⌃</kbd><kbd>⌥</kbd><kbd>N</kbd> pastes the next entry into the app in front and moves on; the menu shows the count and can empty the queue (kept in memory only, needs Accessibility to paste) |
 | 🧾 | Snippets | Shell, SQL and YAML copies are collected with secrets replaced by placeholders, and copies that differ only in values such as paths or numbers merge into one snippet that keeps each text as a variant; <kbd>⌃</kbd><kbd>⌥</kbd><kbd>S</kbd> opens the palette on them, and the snippet explorer in the menu lists them all with filters for language and topic and sortable columns, colours the selected snippet's syntax and checks it (valid, invalid with a short reason, or no verdict when unsure; nothing is ever run). Add a snippet by typing it in («Neu …» in the explorer; secrets are replaced by placeholders and an over-long text or one that still holds a secret is refused), save any history entry («Als Snippet speichern») or seed the collection once from the history, with the same anonymiser and filter («Snippets aus Verlauf übernehmen …») |
+| 📌 | Pasteboards | Named groups of history entries that no automatic cleanup removes. Create, rename and delete them in the menu, add an entry from the history window, give it a shortcut (conflicts are reported) and type the shortcut or `@Name` in the palette; pinned entries are listed first in the palette, and both palette and history window can filter by pasteboard |
+| 🧩 | Templates | Global templates with fields (`{{name}}`, `{{name:date}}`, `{{name:clipboard}}`, `{{name:choice:a\|b\|c}}`), managed from the menu and found in the palette (<kbd>Tab</kbd> cycles history, snippets, templates, queue); <kbd>Return</kbd> opens a form for the fields and pastes the result, cancelling pastes nothing. Templates never enter the history or secret handling |
 | 🗓️ | History window | Days, sessions and topics, entry detail, copy / pin / star / delete with undo |
+| 🖼️ | Images | Copied PNG and TIFF images are kept as «Bild» entries in the history and the palette (a label such as "Bild PNG, 12 KB", no preview yet); the same image copied again counts as a duplicate, and images over the size limit (default 10 MB, «Erfassung» › «Maximale Bildgrösse») are skipped |
 | 🔐 | Secret handling | Detected secrets are moved to the Keychain; the history keeps only a placeholder |
-| ⏸️ | Control | Pause capture, ignore apps, add content rules |
+| 🎨 | Appearance | «Erscheinungsbild …» in the menu sets light, dark or system, accent colour (tints the type icons in the palette and history window only), text size and row density; the palette, history window, snippet explorer and import window follow at once, «Zurücksetzen» restores the defaults |
+| ⏸️ | Control | Pause capture, ignore apps, add content rules, set trimming and minimum / maximum length |
 | 📥 | Import | Split a text file into entries, dated by its date headings («Textdatei importieren …»); an import can be deleted again («Import löschen …») |
 | 📤 | Export | A session, a topic or a day as Markdown |
 | 🧹 | Upkeep | Sessions, topics and ranking are maintained in the background |
@@ -128,6 +133,7 @@ If the migration cannot finish, the menu shows a message and nothing is copied o
 - **Encrypted history.** The database is SQLCipher-encrypted at `~/Library/Application Support/ClipKnot/clipknot.db`. Its key is stored in the macOS Keychain.
 - **Secrets are parked.** Passwords, tokens and keys that ClipKnot recognises are stored in the Keychain; the database only holds a placeholder and a fingerprint for duplicate detection.
 - **Optional Bitwarden transfer.** If the `bw` command-line client is installed, a parked secret can be handed to your Bitwarden vault. If it is missing and Homebrew is available, the Bitwarden menu offers to install it.
+- **Images are encrypted too, but not scanned.** Image bytes are stored in the same encrypted database. The secret detector reads text only, so a screenshot that shows a password or token is stored as it is; pause capture or ignore the app for sensitive work.
 - **Content is never logged.** Error logs contain error descriptions only.
 
 > [!NOTE]

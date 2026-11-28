@@ -27,6 +27,7 @@ final class SnippetExplorerWindowController: NSObject, NSWindowDelegate, NSTable
     private let variantMenu = NSPopUpButton(frame: .zero, pullsDown: false)
     private let commentField = NSTextField()
     private let countLabel = NSTextField(labelWithString: "")
+    private var appearanceObserver: NSObjectProtocol?
     private let copyButton = NSButton(title: "Kopieren", target: nil, action: nil)
     private let deleteButton = NSButton(title: "Löschen …", target: nil, action: nil)
     private let newButton = NSButton(title: "Neu …", target: nil, action: nil)
@@ -80,6 +81,23 @@ final class SnippetExplorerWindowController: NSObject, NSWindowDelegate, NSTable
             defer: true)
         super.init()
         build()
+        appearanceObserver = Theme.observe { [weak self] in self?.applyAppearance() }
+    }
+
+    /// Restyles the open or hidden window after the user changed the look. Only the visible rows
+    /// are redrawn, so the selection stays.
+    private func applyAppearance() {
+        detailView.font = Typography.mono
+        infoLabel.font = Typography.caption
+        variantMenu.font = Typography.caption
+        commentField.font = Typography.caption
+        countLabel.font = Typography.caption
+        table.rowHeight = Theme.rowHeight(Metrics.Row.explorer)
+        table.reloadData(
+            forRowIndexes: IndexSet(0..<table.numberOfRows),
+            columnIndexes: IndexSet(0..<table.numberOfColumns))
+        table.noteHeightOfRows(withIndexesChanged: IndexSet(0..<table.numberOfRows))
+        if let snippet = selectedSnippet { showDetailText(of: snippet) }
     }
 
     func show() {
@@ -221,7 +239,7 @@ final class SnippetExplorerWindowController: NSObject, NSWindowDelegate, NSTable
         table.sortDescriptors = [Self.descriptor(for: query)]
         table.dataSource = self
         table.delegate = self
-        table.rowHeight = 24
+        table.rowHeight = Theme.rowHeight(Metrics.Row.explorer)
         table.allowsMultipleSelection = false
         table.usesAlternatingRowBackgroundColors = true
         table.target = self
@@ -594,6 +612,7 @@ final class SnippetExplorerWindowController: NSObject, NSWindowDelegate, NSTable
         let cell =
             tableView.makeView(withIdentifier: identifier, owner: self) as? NSTextField
             ?? Self.makeCell(identifier)
+        cell.font = Self.font(for: identifier)
         let snippet = shown[row]
         switch SnippetSortKey(rawValue: identifier.rawValue) {
         case .title: cell.stringValue = PaletteRow(snippet: snippet).title
@@ -620,13 +639,15 @@ final class SnippetExplorerWindowController: NSObject, NSWindowDelegate, NSTable
         applyFilters(keeping: selectedSnippet?.id)
     }
 
+    private static func font(for identifier: NSUserInterfaceItemIdentifier) -> NSFont {
+        identifier.rawValue == SnippetSortKey.title.rawValue ? Typography.mono : Typography.detail
+    }
+
     private static func makeCell(_ identifier: NSUserInterfaceItemIdentifier) -> NSTextField {
         let cell = NSTextField(labelWithString: "")
         cell.identifier = identifier
         cell.lineBreakMode = .byTruncatingTail
-        cell.font =
-            identifier.rawValue == SnippetSortKey.title.rawValue
-            ? Typography.mono : Typography.detail
+        cell.font = font(for: identifier)
         cell.textColor =
             identifier.rawValue == SnippetSortKey.title.rawValue
             ? .labelColor : .secondaryLabelColor

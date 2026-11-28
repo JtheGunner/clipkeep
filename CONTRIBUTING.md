@@ -33,6 +33,13 @@ swift build                 # debug build
 
 Run the tests and the linter before opening a pull request. Changes to search ranking should also be checked with `./scripts/eval.sh`; see [`eval/README.md`](eval/README.md).
 
+## CI runners
+
+Jobs run on local self-hosted runners for pull requests from this repository (Linux jobs on the
+Linux runner, macOS jobs on the macOS runners). Pull requests from forks and jobs that use secrets,
+such as the release, run on GitHub-hosted runners. Add new jobs the same way. See
+[`docs/ci-runner.md`](docs/ci-runner.md) for the runners and the `runs-on` expressions.
+
 ## Code and language conventions
 
 - Code, comments, identifiers, commit messages and documentation are written in English.
