@@ -18,7 +18,7 @@ Both kinds are registered for this repository. A workflow selects them by label.
 | Runners | Names | Labels | Select with |
 | --- | --- | --- | --- |
 | Linux container, 3 replicas | `dev-worker-tp-…` | `self-hosted`, `Linux`, `X64`, `local`, `laptop`, `docker`, `debian` | `[self-hosted, local, debian]` |
-| macOS, 3 machines | `Mac-Studio`, `Mac-Studio-2`, `Mac-Studio-3` | `self-hosted`, `X64`, `macOS` | `[self-hosted, macOS]` |
+| macOS, 3 runners | `Mac-Studio-1`, `Mac-Studio-2`, `Mac-Studio-3` | `self-hosted`, `macOS`, `ARM64` | `[self-hosted, macOS]` |
 
 `self-hosted`, the operating system and the architecture are set by the runner itself. The other
 labels of the Linux runner come from `RUNNER_LABELS` below.
@@ -60,9 +60,37 @@ newer image regularly.
 
 ### macOS runners
 
-The macOS runners run directly on the machines. A job from `ci.yml` needs the Swift toolchain and
-[Homebrew](https://brew.sh) on the machine: it installs `swift-format` with `brew` and builds and
-tests with `swift`. The runner service must have Homebrew on its `PATH`.
+The macOS runners run directly on a Mac, one launchd service per runner. They are not ephemeral:
+they stay registered between jobs, so the workspace and the Homebrew state persist.
+
+A job from `ci.yml` needs the Swift toolchain and [Homebrew](https://brew.sh) on the machine: it
+installs `swift-format` with `brew` and builds and tests with `swift`. The runner service must have
+Homebrew on its `PATH`. The tests also create and delete items in the Keychain of the user that runs
+the service.
+
+Two settings decide whether the job passes:
+
+| Setting | Requirement | Failure otherwise |
+| --- | --- | --- |
+| Runner package | Use the `arm64` package on Apple silicon. | The `x64` package runs under Rosetta, and `swift build` fails with `xcrun: error: unable to load libxcrun ... missing compatible architecture`, because the Command Line Tools have no x86_64 slice. |
+| `SessionCreate` in the service plist | Remove it. | `svc.sh install` writes `SessionCreate` into `~/Library/LaunchAgents/actions.runner.<owner>-<repo>.<name>.plist`. It starts the runner in a new security session without access to the login Keychain, so every Keychain test fails with `-25308` (`errSecInteractionNotAllowed`), even when the Keychain is unlocked. |
+
+Install the runner as the user that stays logged in, then fix the plist. Run `svc.sh` without
+`sudo`, so the service is a LaunchAgent in the `gui/<uid>` domain:
+
+```sh
+cd ~/Github/runner-clipkeep-1   # the runner directory
+./svc.sh install && ./svc.sh start
+
+plist=~/Library/LaunchAgents/actions.runner.JtheGunner-clipkeep.Mac-Studio-1.plist
+launchctl bootout gui/$(id -u) "$plist"
+/usr/libexec/PlistBuddy -c "Delete :SessionCreate" "$plist"
+launchctl bootstrap gui/$(id -u) "$plist"
+```
+
+Running `svc.sh install` again writes `SessionCreate` back, so repeat the fix after a reinstall. The
+login Keychain must be unlocked, so the user needs to be logged in, for example through automatic
+login.
 
 ## Pull requests from forks
 
