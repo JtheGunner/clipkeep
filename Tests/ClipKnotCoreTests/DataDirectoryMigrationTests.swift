@@ -117,23 +117,6 @@ import Testing
             try? fileManager.removeItem(at: root)
         }
 
-        #expect(throws: DataDirectoryMigrationError.self) {
-            try DataDirectoryMigration(supportRoot: root).run()
-        }
-
-        #expect(!fileManager.fileExists(atPath: newDirectory(in: root).path))
-        #expect(contents(of: root) == [LegacyNames.supportDirectory])
-    }
-
-    @Test func copyFailureCarriesAMessage() throws {
-        let root = try makeSupportRoot()
-        try writeLegacy([""], in: root)
-        try fileManager.setAttributes([.posixPermissions: 0o500], ofItemAtPath: root.path)
-        defer {
-            try? fileManager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: root.path)
-            try? fileManager.removeItem(at: root)
-        }
-
         do {
             _ = try DataDirectoryMigration(supportRoot: root).run()
             Issue.record("expected the migration to fail")
@@ -144,6 +127,9 @@ import Testing
             }
             #expect(!message.isEmpty)
         }
+
+        #expect(!fileManager.fileExists(atPath: newDirectory(in: root).path))
+        #expect(contents(of: root) == [LegacyNames.supportDirectory])
     }
 
     @Test func secondRunChangesNothing() throws {
@@ -174,5 +160,26 @@ import Testing
         #expect(
             contents(of: root).sorted()
                 == [AppInfo.supportDirectoryName, LegacyNames.supportDirectory].sorted())
+    }
+
+    @Test func failedInstallIntoExistingDirectoryRollsBackAndKeepsExistingFiles() throws {
+        let root = try makeSupportRoot()
+        defer { try? fileManager.removeItem(at: root) }
+        try writeLegacy(companions, in: root)
+        try fileManager.createDirectory(
+            at: newDirectory(in: root), withIntermediateDirectories: true)
+        let existing = newFile("-wal", in: root)
+        try Data("pre-existing".utf8).write(to: existing)
+
+        #expect(throws: DataDirectoryMigrationError.self) {
+            try DataDirectoryMigration(supportRoot: root).run()
+        }
+
+        #expect(!fileManager.fileExists(atPath: newFile("", in: root).path))
+        #expect(try Data(contentsOf: existing) == Data("pre-existing".utf8))
+        #expect(
+            contents(of: root).sorted()
+                == [AppInfo.supportDirectoryName, LegacyNames.supportDirectory].sorted())
+        #expect(contents(of: newDirectory(in: root)) == [AppInfo.databaseFileName + "-wal"])
     }
 }

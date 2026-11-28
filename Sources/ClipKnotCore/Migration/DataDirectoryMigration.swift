@@ -55,6 +55,9 @@ public struct DataDirectoryMigration {
             try install(staging: stagingDirectory, at: newDirectory)
         } catch {
             try? fileManager.removeItem(at: stagingDirectory)
+            if let migrationError = error as? DataDirectoryMigrationError {
+                throw migrationError
+            }
             throw DataDirectoryMigrationError.copyFailed(error.localizedDescription)
         }
         return .copied
@@ -70,17 +73,41 @@ public struct DataDirectoryMigration {
             return
         }
         try fileManager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: target.path)
+        // The main database file is the "done" marker, so it is installed last and, on rollback,
+        // removed first. A crash can then never leave a database without its companions.
         var installed: [URL] = []
         do {
-            for name in try fileManager.contentsOfDirectory(atPath: staging.path) {
+            for suffix in Self.companionSuffixes.reversed() {
+                let name = AppInfo.databaseFileName + suffix
+                let source = staging.appendingPathComponent(name)
+                guard fileManager.fileExists(atPath: source.path) else { continue }
                 let destination = target.appendingPathComponent(name)
-                try fileManager.moveItem(at: staging.appendingPathComponent(name), to: destination)
+                try fileManager.moveItem(at: source, to: destination)
                 installed.append(destination)
             }
         } catch {
-            for url in installed { try? fileManager.removeItem(at: url) }
-            throw error
+            try rollBack(installed, after: error)
         }
         try fileManager.removeItem(at: staging)
+    }
+
+    /// Removes the already installed files, main database file first. A failure to remove it is
+    /// reported, because a lone database file would be mistaken for a finished migration.
+    private func rollBack(_ installed: [URL], after cause: Error) throws -> Never {
+        let fileManager = FileManager.default
+        var removalFailure: Error?
+        for url in installed.reversed() {
+            do {
+                try fileManager.removeItem(at: url)
+            } catch {
+                if url.lastPathComponent == AppInfo.databaseFileName { removalFailure = error }
+            }
+        }
+        if let removalFailure {
+            throw DataDirectoryMigrationError.copyFailed(
+                "\(cause.localizedDescription); rollback could not remove "
+                    + "\(AppInfo.databaseFileName): \(removalFailure.localizedDescription)")
+        }
+        throw cause
     }
 }
