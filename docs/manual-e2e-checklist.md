@@ -7,9 +7,9 @@ Menu and dialog labels are quoted as they appear in the app (German).
 
 ## How to run
 
-1. Build the bundle: `./scripts/bundle-app.sh`, then `open build/Clipkeep.app`.
+1. Build the bundle: `./scripts/bundle-app.sh`, then `open build/ClipKnot.app`.
 2. Use a test Mac user or accept that the history will contain your test copies.
-3. For permission checks, reset the app's grants first: `tccutil reset All li.wuermli.clipkeep`.
+3. For permission checks, reset the app's grants first: `tccutil reset All li.wuermli.clipknot`.
 4. Tick each box; write down any deviation as its own issue and link it here.
 
 A bundle signed ad hoc (the default of `bundle-app.sh`) gets a new signature with every build.
@@ -21,8 +21,8 @@ Record the macOS version, the app version and the date next to each run.
 ## 1. First launch and permissions
 
 - [ ] The menu bar icon appears and the app has no Dock icon.
-- [ ] The menu bar icon is the Clipkeep logo and reads well in a light and a dark menu bar (it is a template image, so macOS tints it).
-- [ ] `build/Clipkeep.app` shows the Clipkeep icon in Finder and Launchpad, and in the dialogs and notifications the app shows.
+- [ ] The menu bar icon is the ClipKnot logo and reads well in a light and a dark menu bar (it is a template image, so macOS tints it).
+- [ ] `build/ClipKnot.app` shows the ClipKnot icon in Finder and Launchpad, and in the dialogs and notifications the app shows.
 - [ ] The first launch of a fresh install shows no Keychain prompt, because the app created the key itself. After a rebuild with a different signature the prompt appears once; "Always allow" stops it for that build.
 - [ ] The menu shows icons on its action items (palette, history, import, pause, ignore, quit) and none on status lines.
 - [ ] "Beim Anmelden starten" toggles and shows a check mark; after a re-login the app starts.
@@ -32,7 +32,7 @@ Record the macOS version, the app version and the date next to each run.
 
 ## 2. Clipboard access (macOS 15.4 and later)
 
-Settings → Privacy & Security → Paste from Other Apps → Clipkeep. Only macOS versions that offer this setting can run this section; if it is missing, note the macOS version and skip the section.
+Settings → Privacy & Security → Paste from Other Apps → ClipKnot. Only macOS versions that offer this setting can run this section; if it is missing, note the macOS version and skip the section.
 
 - [ ] "Allow": copies are recorded, no hint in the menu.
 - [ ] "Ask": the menu shows the hint about the per-read question; copying still works or the hint explains why not.
@@ -139,4 +139,17 @@ Needs the `bw` CLI and a test vault; never use your main vault.
 
 - [ ] After a few minutes of use, sessions and topics are rebuilt without visible lag.
 - [ ] Quitting and relaunching keeps the history; the database file is not readable as plain text.
-- [ ] "Clipkeep beenden" quits cleanly; no stray `bw` process remains.
+- [ ] "ClipKnot beenden" quits cleanly; no stray `bw` process remains.
+
+## 10. Upgrade from Clipkeep
+
+Needs a Mac that still has Clipkeep 0.2.0 installed, or can install it. Never launch a ClipKnot build against real data before the migration build: it would create an empty `ClipKnot/` folder and a new key, and the migration would then treat the upgrade as already done. The old data is never changed, so a run can be repeated after removing `~/Library/Application Support/ClipKnot/` and the ClipKnot Keychain items.
+
+- [ ] Install Clipkeep 0.2.0 and create history entries, a snippet and a parked secret (copy a token). Quit Clipkeep.
+- [ ] Start ClipKnot. History, snippets and the parked secret are all there; the old `Clipkeep/` folder is unchanged.
+- [ ] Write down which system prompts appeared (Keychain password, Accessibility, Automation, notifications, launch at login) and that none appears on the second launch.
+- [ ] Remove `~/Library/Application Support/ClipKnot/` and the ClipKnot Keychain items, start Clipkeep, then start ClipKnot while Clipkeep still runs. The menu asks to quit Clipkeep first and nothing is copied. After quitting Clipkeep, restarting ClipKnot migrates.
+- [ ] Key mismatch: remove `~/Library/Application Support/ClipKnot/`, add a generic password in Keychain Access with service `li.wuermli.clipknot`, account `database-key` and any password, then start ClipKnot. The menu says the old database cannot be opened with the stored key. Delete that Keychain item (not the folder) and restart ClipKnot: the history opens.
+- [ ] Key missing: on a Mac or test user without the old Keychain key, the menu shows the message about the missing key, and nothing is copied or installed.
+- [ ] The menu text of the longest of these messages is not cut off.
+- [ ] Only if Bitwarden is in use: notes that Clipkeep created are still found, and a second transfer does not duplicate them.
