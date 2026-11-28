@@ -102,6 +102,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                             "Capture limits not loaded: \(String(describing: error), privacy: .public)"
                         )
                     })
+                let historyRetention = HistoryRetention.loadOrDefault(
+                    settings: SettingsStore(database: database), database: database,
+                    onError: { error in
+                        Self.logger.error(
+                            "Retention setting not loaded: \(String(describing: error), privacy: .public)"
+                        )
+                    })
                 let snippetStore = SnippetStore(database: database)
                 let snippetPromoter = SnippetPromoter(database: database, store: snippetStore)
                 let snippetCapture = SnippetCapture(
@@ -127,10 +134,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     })
                 let watcher = ClipboardWatcher(poller: poller)
                 watcher.start()
-                await MaintenanceScheduler.start(database: database)
+                await MaintenanceScheduler.start(
+                    database: database, historyRetention: historyRetention)
                 await self?.captureStarted(
                     watcher, control: control, snippetControl: snippetControl,
                     pasteControl: pasteControl, captureLimits: captureLimits,
+                    historyRetention: historyRetention,
                     bitwarden: bitwarden, secrets: parker,
                     search: PaletteSearch(database: database), snippets: snippetStore,
                     snippetPromoter: snippetPromoter,
@@ -179,7 +188,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func captureStarted(
         _ watcher: ClipboardWatcher, control: CaptureControl,
         snippetControl: SnippetCaptureControl, pasteControl: PasteControl,
-        captureLimits: CaptureLimits, bitwarden: BitwardenSync,
+        captureLimits: CaptureLimits, historyRetention: HistoryRetention, bitwarden: BitwardenSync,
         secrets: SecretParker, search: PaletteSearch, snippets: SnippetStore,
         snippetPromoter: SnippetPromoter, appearance: AppearanceStore,
         history: HistoryWindowController,
@@ -193,6 +202,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItemController?.attach(snippetControl: snippetControl)
         statusItemController?.attach(pasteControl: pasteControl)
         statusItemController?.attach(captureLimits: captureLimits)
+        statusItemController?.attach(historyRetention: historyRetention)
         statusItemController?.attach(snippetPromoter: snippetPromoter)
         statusItemController?.attach(bitwarden: bitwarden)
         statusItemController?.attach(secrets: secrets)
