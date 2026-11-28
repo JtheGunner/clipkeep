@@ -174,7 +174,7 @@ import Testing
     }
 }
 
-/// Migration 17 on a database copied from a Clipkeep installation.
+/// Migration 18 on a database copied from a Clipkeep installation.
 @Suite struct LegacyImportSourceMigrationTests {
     private let base = Date(timeIntervalSince1970: 1_800_000_000)
     private let safari = CopyContext(appBundleID: "com.apple.Safari", appName: "Safari")
@@ -202,14 +202,14 @@ import Testing
         }
     }
 
-    /// A Clipkeep database at the schema just before migration 17, closed again when this returns.
+    /// A Clipkeep database at the schema just before migration 18, closed again when this returns.
     private func writeLegacyDatabase(_ fixture: Fixture) throws {
         try FileManager.default.createDirectory(
             at: fixture.legacyDirectory, withIntermediateDirectories: true)
         let database = try Database(
             path: fixture.legacyDirectory.appendingPathComponent(LegacyNames.databaseFile).path,
             key: fixture.key)
-        try Migrator(migrations: Array(Schema.migrations.prefix(16))).migrate(database)
+        try Migrator(migrations: Array(Schema.migrations.prefix(17))).migrate(database)
         let store = ContentStore(database: database)
         let imported = try store.record(
             text: "imported text", copiedAt: base, context: legacyImport)
@@ -258,7 +258,7 @@ import Testing
         #expect(try fixture.legacyFiles() == legacyBefore)
     }
 
-    /// Clipkeep 0.2.0 stopped at schema version 13, so its copies also pass through 14 to 16.
+    /// Clipkeep 0.2.0 stopped at schema version 13, so its copies also pass through 14 to 17.
     @Test func rewritesImportsFromTheLastReleasedClipkeepSchema() throws {
         let temp = try TemporaryDatabase()
         defer { temp.remove() }

@@ -1,8 +1,9 @@
 public enum Schema {
-    public static let latestVersion = 17
+    public static let latestVersion = 18
     public static let migrations = [
         version1, version2, version3, version4, version5, version6, version7, version8, version9,
         version10, version11, version12, version13, version14, version15, version16, version17,
+        version18,
     ]
     public static let migrator = Migrator(migrations: migrations)
 
@@ -481,8 +482,8 @@ public enum Schema {
         ])
 
     /// Entries imported by Clipkeep carry its import id; they move to the ClipKnot one (see
-    /// `LegacyImportSourceMigration`). Versions 14 to 16 were already taken when the rename landed,
+    /// `LegacyImportSourceMigration`). Versions 14 to 17 were already taken when the rename landed,
     /// so it runs last.
-    private static let version17 = Migration(
-        version: 17, statements: [], step: LegacyImportSourceMigration.run)
+    private static let version18 = Migration(
+        version: 18, statements: [], step: LegacyImportSourceMigration.run)
 }
