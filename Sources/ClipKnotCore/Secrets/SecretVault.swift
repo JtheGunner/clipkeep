@@ -24,19 +24,25 @@ public protocol SecretVault: Sendable {
 ///
 /// Earlier versions kept one item per secret under `legacyService`. They are moved into the
 /// consolidated item the first time the vault is used and removed afterwards.
+///
+/// After a rename, `previousService` names the service the app used before. When this vault
+/// has no consolidated item yet, the previous one is copied over on first use. The previous
+/// item is never changed or deleted.
 public final class KeychainSecretVault: SecretVault, @unchecked Sendable {
     public static let defaultService = AppInfo.bundleIdentifier + ".parked-secrets"
     private static let account = "all-secrets"
 
     private let legacyService: String
     private let service: String
+    private let previousConsolidatedService: String?
     private let lock = NSLock()
     private var cache: [String: String]?
     private var itemExists = false
 
-    public init(service legacyService: String = defaultService) {
+    public init(service legacyService: String = defaultService, previousService: String? = nil) {
         self.legacyService = legacyService
         self.service = legacyService + ".v2"
+        self.previousConsolidatedService = previousService.map { $0 + ".v2" }
     }
 
     public func store(_ secret: String, key: String) throws {
@@ -78,6 +84,10 @@ public final class KeychainSecretVault: SecretVault, @unchecked Sendable {
     private func loaded() throws -> [String: String] {
         if let cache { return cache }
         var secrets = try loadConsolidated()
+        if !itemExists, let carriedOver = loadPreviousConsolidated(), !carriedOver.isEmpty {
+            try save(carriedOver)
+            secrets = carriedOver
+        }
         let legacy = migrateLegacy(into: &secrets)
         if !legacy.isEmpty {
             try save(secrets)
@@ -103,6 +113,22 @@ public final class KeychainSecretVault: SecretVault, @unchecked Sendable {
         else { throw SecretVaultError.corruptValue }
         itemExists = true
         return secrets
+    }
+
+    /// The consolidated item of the previous service, or nil when there is none or it cannot be
+    /// used right now (for example the user denied access). Nothing is cached for nil, so the
+    /// next launch tries again.
+    private func loadPreviousConsolidated() -> [String: String]? {
+        guard let previousConsolidatedService else { return nil }
+        var query = consolidatedQuery
+        query[kSecAttrService as String] = previousConsolidatedService
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+            let data = result as? Data
+        else { return nil }
+        return try? JSONDecoder().decode([String: String].self, from: data)
     }
 
     private func save(_ secrets: [String: String]) throws {
