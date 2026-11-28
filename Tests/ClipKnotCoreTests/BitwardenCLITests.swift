@@ -272,6 +272,46 @@ private final class MemoryVault: SecretVault, @unchecked Sendable {
         #expect(stored.count == 1)
     }
 
+    // MARK: - Marker field
+
+    /// Plants a note in the fake vault with the given marker fields and lists the folder.
+    private func listedMarkers(fields: [(name: String, value: String)]) async throws -> [String?] {
+        let fake = try FakeBitwardenCLI()
+        defer { fake.remove() }
+        try FileManager.default.createDirectory(
+            at: fake.storedItems, withIntermediateDirectories: true)
+        let item: [String: Any] = [
+            "id": "item-0", "type": 2, "notes": "value",
+            "fields": fields.map { ["name": $0.name, "value": $0.value, "type": 0] },
+        ]
+        try JSONSerialization.data(withJSONObject: item)
+            .write(to: fake.storedItems.appendingPathComponent("0.json"))
+        let notes = try await fake.client.notes(
+            inFolder: "folder-1", session: FakeBitwardenCLI.sessionKey)
+        return notes.map(\.clipknotID)
+    }
+
+    @Test func aNoteMarkedByClipKnotIsRecognised() async throws {
+        let markers = try await listedMarkers(fields: [("clipknot-id", "new-key")])
+        #expect(markers == ["new-key"])
+    }
+
+    @Test func aNoteMarkedByClipkeepIsStillRecognised() async throws {
+        let markers = try await listedMarkers(fields: [("clipkeep-id", "legacy-key")])
+        #expect(markers == ["legacy-key"])
+    }
+
+    @Test func theClipKnotMarkerWinsOverTheLegacyOne() async throws {
+        let markers = try await listedMarkers(
+            fields: [("clipkeep-id", "legacy-key"), ("clipknot-id", "new-key")])
+        #expect(markers == ["new-key"])
+    }
+
+    @Test func aNoteWithoutAMarkerIsNotRecognised() async throws {
+        let markers = try await listedMarkers(fields: [("other", "x")])
+        #expect(markers == [nil])
+    }
+
     // MARK: - Error classification
 
     @Test(arguments: [

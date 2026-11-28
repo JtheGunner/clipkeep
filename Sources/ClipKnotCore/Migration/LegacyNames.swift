@@ -6,4 +6,6 @@ public enum LegacyNames {
     public static let supportDirectory = "Clipkeep"
     public static let databaseFile = "clipkeep.db"
     public static let bundleIdentifier = "li.wuermli.clipkeep"
+    /// The custom field Clipkeep put on the Bitwarden notes it wrote.
+    public static let bitwardenMarkerField = "clipkeep-id"
 }

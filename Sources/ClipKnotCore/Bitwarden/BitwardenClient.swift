@@ -207,9 +207,14 @@ public struct BitwardenCLIClient: BitwardenClient {
         let fields: [Field]?
 
         var note: BitwardenNote {
-            BitwardenNote(
-                id: id, notes: notes,
-                clipknotID: fields?.first { $0.name == BitwardenCLIClient.markerFieldName }?.value)
+            BitwardenNote(id: id, notes: notes, clipknotID: markerValue)
+        }
+
+        /// The new marker wins; notes written before the rename carry the legacy one.
+        private var markerValue: String? {
+            let current = fields?.first { $0.name == BitwardenCLIClient.markerFieldName }
+            let legacy = fields?.first { $0.name == LegacyNames.bitwardenMarkerField }
+            return (current ?? legacy)?.value
         }
     }
 
