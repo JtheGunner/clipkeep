@@ -134,6 +134,7 @@ public struct PaletteRow: Sendable, Equatable {
         case .color: "Farbe"
         case .phone: "Telefonnummer"
         case .secret: "Secret"
+        case .image: "Bild"
         case nil: "Text"
         }
     }

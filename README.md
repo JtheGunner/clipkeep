@@ -35,6 +35,7 @@ Everything stays on your Mac. There is no cloud, no account and no AI at runtime
 | 📌 | Pasteboards | Named groups of history entries that no automatic cleanup removes. Create, rename and delete them in the menu, add an entry from the history window, give it a shortcut (conflicts are reported) and type the shortcut or `@Name` in the palette; pinned entries are listed first in the palette, and both palette and history window can filter by pasteboard |
 | 🧩 | Templates | Global templates with fields (`{{name}}`, `{{name:date}}`, `{{name:clipboard}}`, `{{name:choice:a\|b\|c}}`), managed from the menu and found in the palette (<kbd>Tab</kbd> cycles history, snippets, templates, queue); <kbd>Return</kbd> opens a form for the fields and pastes the result, cancelling pastes nothing. Templates never enter the history or secret handling |
 | 🗓️ | History window | Days, sessions and topics, entry detail, copy / pin / star / delete with undo |
+| 🖼️ | Images | Copied PNG and TIFF images are kept as «Bild» entries in the history and the palette (a label such as "Bild PNG, 12 KB", no preview yet); the same image copied again counts as a duplicate, and images over the size limit (default 10 MB, «Erfassung» › «Maximale Bildgrösse») are skipped |
 | 🔐 | Secret handling | Detected secrets are moved to the Keychain; the history keeps only a placeholder |
 | 🎨 | Appearance | «Erscheinungsbild …» in the menu sets light, dark or system, accent colour (tints the type icons in the palette and history window only), text size and row density; the palette, history window, snippet explorer and import window follow at once, «Zurücksetzen» restores the defaults |
 | ⏸️ | Control | Pause capture, ignore apps, add content rules, set trimming and minimum / maximum length |
@@ -105,6 +106,7 @@ Maintainers: see [`docs/releasing.md`](docs/releasing.md) for how a release is b
 - **Encrypted history.** The database is SQLCipher-encrypted at `~/Library/Application Support/Clipkeep/clipkeep.db`. Its key is stored in the macOS Keychain.
 - **Secrets are parked.** Passwords, tokens and keys that Clipkeep recognises are stored in the Keychain; the database only holds a placeholder and a fingerprint for duplicate detection.
 - **Optional Bitwarden transfer.** If the `bw` command-line client is installed, a parked secret can be handed to your Bitwarden vault. If it is missing and Homebrew is available, the Bitwarden menu offers to install it.
+- **Images are encrypted too, but not scanned.** Image bytes are stored in the same encrypted database. The secret detector reads text only, so a screenshot that shows a password or token is stored as it is; pause capture or ignore the app for sensitive work.
 - **Content is never logged.** Error logs contain error descriptions only.
 
 > [!NOTE]

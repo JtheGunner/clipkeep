@@ -24,10 +24,25 @@ public struct SystemPasteboard: PasteboardReading, @unchecked Sendable {
         let urls = readURLs(fileURLsOnly: false).filter { !$0.isFileURL }.map(\.absoluteString)
         let filePaths = readURLs(fileURLsOnly: true).map(\.path)
         let colorHex = types.contains(PasteboardSnapshot.colorType) ? readColorHex() : nil
+        let hasOtherContent = text?.isEmpty == false || !urls.isEmpty || !filePaths.isEmpty
+        let image = hasOtherContent || colorHex != nil ? nil : readImage(types: types)
         guard pasteboard.changeCount == before else { return nil }
         return PasteboardSnapshot(
             changeCount: before, types: types, text: text, urls: urls, filePaths: filePaths,
-            colorHex: colorHex)
+            colorHex: colorHex, image: image)
+    }
+
+    /// PNG is preferred; many apps offer TIFF only.
+    private func readImage(types: Set<String>) -> PasteboardImage? {
+        let candidates: [(NSPasteboard.PasteboardType, PasteboardImage.Format)] = [
+            (.png, .png), (.tiff, .tiff),
+        ]
+        for (type, format) in candidates where types.contains(type.rawValue) {
+            if let data = pasteboard.data(forType: type), !data.isEmpty {
+                return PasteboardImage(data: data, format: format)
+            }
+        }
+        return nil
     }
 
     private func readColorHex() -> String? {
