@@ -1,6 +1,6 @@
 # 📏 Evaluation harness
 
-Measures how well Clipkeep finds things and groups sessions, so tuning is driven by numbers.
+Measures how well ClipKnot finds things and groups sessions, so tuning is driven by numbers.
 
 ```bash
 ./scripts/eval.sh                  # synthetic corpus, compared with baseline.json
@@ -71,7 +71,7 @@ name one with `--baseline`.
 ## ✂️ Evaluating the snippet filter
 
 ```bash
-swift run clipkeep-eval --snippets --report ~/Desktop/snippet-report.txt
+swift run clipknot-eval --snippets --report ~/Desktop/snippet-report.txt
 ```
 
 Runs the snippet anonymiser and filter over your real clipboard history (deleted entries and

@@ -7,9 +7,9 @@ Menu and dialog labels are quoted as they appear in the app (German).
 
 ## How to run
 
-1. Build the bundle: `./scripts/bundle-app.sh`, then `open build/Clipkeep.app`.
+1. Build the bundle: `./scripts/bundle-app.sh`, then `open build/ClipKnot.app`.
 2. Use a test Mac user or accept that the history will contain your test copies.
-3. For permission checks, reset the app's grants first: `tccutil reset All li.wuermli.clipkeep`.
+3. For permission checks, reset the app's grants first: `tccutil reset All li.wuermli.clipknot`.
 4. Tick each box; write down any deviation as its own issue and link it here.
 
 A bundle signed ad hoc (the default of `bundle-app.sh`) gets a new signature with every build.
@@ -21,8 +21,8 @@ Record the macOS version, the app version and the date next to each run.
 ## 1. First launch and permissions
 
 - [ ] The menu bar icon appears and the app has no Dock icon.
-- [ ] The menu bar icon is the Clipkeep logo and reads well in a light and a dark menu bar (it is a template image, so macOS tints it).
-- [ ] `build/Clipkeep.app` shows the Clipkeep icon in Finder and Launchpad, and in the dialogs and notifications the app shows.
+- [ ] The menu bar icon is the ClipKnot logo and reads well in a light and a dark menu bar (it is a template image, so macOS tints it).
+- [ ] `build/ClipKnot.app` shows the ClipKnot icon in Finder and Launchpad, and in the dialogs and notifications the app shows.
 - [ ] The first launch of a fresh install shows no Keychain prompt, because the app created the key itself. After a rebuild with a different signature the prompt appears once; "Always allow" stops it for that build.
 - [ ] The menu shows icons on its action items (palette, history, import, pause, ignore, quit) and none on status lines.
 - [ ] "Beim Anmelden starten" toggles and shows a check mark; after a re-login the app starts.
@@ -32,7 +32,7 @@ Record the macOS version, the app version and the date next to each run.
 
 ## 2. Clipboard access (macOS 15.4 and later)
 
-Settings → Privacy & Security → Paste from Other Apps → Clipkeep. Only macOS versions that offer this setting can run this section; if it is missing, note the macOS version and skip the section.
+Settings → Privacy & Security → Paste from Other Apps → ClipKnot. Only macOS versions that offer this setting can run this section; if it is missing, note the macOS version and skip the section.
 
 - [ ] "Allow": copies are recorded, no hint in the menu.
 - [ ] "Ask": the menu shows the hint about the per-read question; copying still works or the hint explains why not.
@@ -78,7 +78,7 @@ Settings → Privacy & Security → Paste from Other Apps → Clipkeep. Only mac
 
 ## 5b. Pasting from the palette
 
-Needs the Accessibility permission for the Clipkeep build under test (menu entry "Fenstertitel: Bedienungshilfen erlauben …").
+Needs the Accessibility permission for the ClipKnot build under test (menu entry "Fenstertitel: Bedienungshilfen erlauben …").
 
 - [ ] With the permission granted: open a text editor, put the cursor in a document, press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>V</kbd>, choose an entry with the arrow keys and press <kbd>Return</kbd>. The palette closes and the entry's text appears at the cursor of the editor, which is the front app again.
 - [ ] Same with a mouse click on a row, and from snippet mode (<kbd>⌃</kbd><kbd>⌥</kbd><kbd>S</kbd>).
@@ -86,11 +86,11 @@ Needs the Accessibility permission for the Clipkeep build under test (menu entry
 - [ ] The paste does not appear as a new history entry and does not raise a snippet's count.
 - [ ] "Zwischenablage nach dem Einfügen wiederherstellen" is unchecked by default. Unchecked: after pasting, the pasted text is on the clipboard.
 - [ ] Checked: copy "ALT" in the editor, paste another entry from the palette, then paste with <kbd>⌘</kbd><kbd>V</kbd> a moment later: "ALT" appears, and the history shows no extra entry. The choice survives a restart.
-- [ ] Checked, and the previous clipboard content is a password copied from a password manager (or a Clipkeep secret): after the paste and the restore the clipboard is empty, and <kbd>⌘</kbd><kbd>V</kbd> pastes nothing. The password is never put back as a normal clipboard item.
+- [ ] Checked, and the previous clipboard content is a password copied from a password manager (or a ClipKnot secret): after the paste and the restore the clipboard is empty, and <kbd>⌘</kbd><kbd>V</kbd> pastes nothing. The password is never put back as a normal clipboard item.
 - [ ] Checked, and the previous clipboard content is an API key copied from a plain text editor (no password manager): after the paste and the restore the clipboard is empty.
 - [ ] Checked, and something else is copied within half a second after the paste: that copy stays on the clipboard and is not overwritten.
-- [ ] Without the permission (remove Clipkeep under Privacy & Security → Accessibility): <kbd>Return</kbd> only copies, the palette closes and a short note "Nur kopiert – zum Einfügen Bedienungshilfen im Menü erlauben." appears at the bottom of the screen; <kbd>⌘</kbd><kbd>V</kbd> then pastes the entry by hand.
-- [ ] With only a Clipkeep window in front (for example the history window) when the palette opens, <kbd>Return</kbd> only copies and the note "Nur kopiert – keine andere App im Vordergrund." appears.
+- [ ] Without the permission (remove ClipKnot under Privacy & Security → Accessibility): <kbd>Return</kbd> only copies, the palette closes and a short note "Nur kopiert – zum Einfügen Bedienungshilfen im Menü erlauben." appears at the bottom of the screen; <kbd>⌘</kbd><kbd>V</kbd> then pastes the entry by hand.
+- [ ] With only a ClipKnot window in front (for example the history window) when the palette opens, <kbd>Return</kbd> only copies and the note "Nur kopiert – keine andere App im Vordergrund." appears.
 - [ ] "Nächste Einfügung vorschlagen" is checked by default. Paste entry A and then entry B into one app from the palette on three separate occasions, paste A once more and reopen the palette within half an hour: B stands at the top with the subtitle "Vorschlag: Folge · …", and A itself is not suggested.
 - [ ] Open the palette over an app you often paste the same entry into: that entry shows "Vorschlag: Ziel-App". Typing a query replaces the suggestions with the normal results, and an entry is never listed twice.
 - [ ] Unchecking "Nächste Einfügung vorschlagen" removes every "Vorschlag" row, and pasting from the palette no longer logs anything. The choice survives a restart.
@@ -109,7 +109,7 @@ Needs the Accessibility permission, like section 5b. Uses a web form or a text e
 - [ ] "Warteschlange leeren" empties the queue and the count disappears from the menu title; the sequence mode stays as it was.
 - [ ] A secret (for example an API key) or a copy from a password manager is not appended to the queue in sequence mode.
 - [ ] Without the Accessibility permission <kbd>⌃</kbd><kbd>⌥</kbd><kbd>N</kbd> only copies the first entry ("Nur kopiert – …") and the queue moves on.
-- [ ] After a restart of Clipkeep the queue is empty and the sequence mode is off.
+- [ ] After a restart of ClipKnot the queue is empty and the sequence mode is off.
 
 ## 5a. Snippet explorer and menu
 
@@ -194,7 +194,7 @@ Needs the `bw` CLI and a test vault; never use your main vault.
 - [ ] After the next maintenance pass (about a minute after launch) the old entries are gone from the palette and history window; pinned and starred entries, snippets and entries in the bin remain. "Für immer" deletes nothing.
 - [ ] After a few minutes of use, sessions and topics are rebuilt without visible lag.
 - [ ] Quitting and relaunching keeps the history; the database file is not readable as plain text.
-- [ ] "Clipkeep beenden" quits cleanly; no stray `bw` process remains.
+- [ ] "ClipKnot beenden" quits cleanly; no stray `bw` process remains.
 
 ## 10. Pasteboards
 
@@ -205,3 +205,17 @@ Needs the `bw` CLI and a test vault; never use your main vault.
 - [ ] Typing the shortcut in the palette shows that entry first; Return pastes it. "@Name" and "@Name text" limit the palette to that pasteboard.
 - [ ] Pinned entries are at the top of the palette and say "angeheftet".
 - [ ] The toolbar filter in the history window shows only the entries of the chosen pasteboard, also while searching.
+
+## 11. Upgrade from Clipkeep
+
+Needs a Mac that still has Clipkeep 0.2.0 installed, or can install it. Never launch a ClipKnot build that does not contain the migration (any build before the migration commit on the rename branch) against real data: it would create an empty `ClipKnot/` folder and a new key, and the migration would then treat the upgrade as already done. The old data is never changed, so a run can be repeated after removing `~/Library/Application Support/ClipKnot/` and the ClipKnot Keychain items.
+
+- [ ] Install Clipkeep 0.2.0 and create history entries, a snippet, a parked secret (copy a token) and an import of a small text file. Turn off "Safari-Kontext lesen (private Fenster nicht erkennbar)" and "Beim Anmelden starten". Quit Clipkeep.
+- [ ] Start ClipKnot. History, snippets and the parked secret are all there; the old `Clipkeep/` folder is unchanged. Safari reading is still off, and "Import löschen …" lists the file imported in Clipkeep.
+- [ ] Write down which system prompts appeared (Keychain password, Accessibility, Automation, notifications, launch at login), how many Keychain password prompts appeared, and that none appears on the second launch.
+- [ ] Declined prompt: remove `~/Library/Application Support/ClipKnot/` and the ClipKnot Keychain items, start ClipKnot, allow the Keychain prompt for the database key and decline the one for `li.wuermli.clipkeep.parked-secrets.v2`. The parked secret stays listed as pending, not lost. Quit and start again, allow the prompt: the parked secret can be revealed.
+- [ ] Remove `~/Library/Application Support/ClipKnot/` and the ClipKnot Keychain items, start Clipkeep, then start ClipKnot while Clipkeep still runs. The menu asks to quit Clipkeep first and nothing is copied. After quitting Clipkeep, restarting ClipKnot migrates.
+- [ ] Key mismatch: remove `~/Library/Application Support/ClipKnot/`, add a generic password in Keychain Access with service `li.wuermli.clipknot`, account `database-key` and any password, then start ClipKnot. The menu says the old database cannot be opened with the stored key. Delete that Keychain item (not the folder) and restart ClipKnot: the history opens.
+- [ ] Key missing: on a Mac or test user without the old Keychain key, the menu shows the message about the missing key, and nothing is copied or installed.
+- [ ] The menu text of the longest of these messages is not cut off.
+- [ ] Only if Bitwarden is in use: notes that Clipkeep created are still found, and a second transfer does not duplicate them.

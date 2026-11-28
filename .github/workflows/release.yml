@@ -12,6 +12,7 @@ jobs:
   release:
     runs-on: macos-15
     env:
+      # Name of the signing certificate, not the product name.
       SIGNING_IDENTITY: Clipkeep Local Signing
       # Leaf certificate hash of the signing identity. Releases signed with another certificate
       # would make every user grant the Keychain and privacy permissions again.
@@ -77,7 +78,7 @@ jobs:
 
       - name: Check the signature
         run: |
-          requirement="$(codesign -d -r- build/Clipkeep.app 2>&1)"
+          requirement="$(codesign -d -r- build/ClipKnot.app 2>&1)"
           echo "$requirement"
           if ! grep -qi "certificate leaf = H\"$EXPECTED_CERTIFICATE_HASH\"" <<< "$requirement"; then
             echo "The app is not signed with the expected certificate." >&2
@@ -91,7 +92,7 @@ jobs:
           awk -v header="## [$VERSION]" 'index($0, header) == 1 { found = 1; next }
             /^## \[/ { found = 0 } found' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
           gh release create "$GITHUB_REF_NAME" \
-            "build/Clipkeep-$VERSION.zip" "build/Clipkeep-$VERSION.zip.sha256" \
+            "build/ClipKnot-$VERSION.zip" "build/ClipKnot-$VERSION.zip.sha256" \
             --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag
 
       - name: Open the cask pull request
@@ -99,23 +100,23 @@ jobs:
           GH_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
         run: |
           : "${GH_TOKEN:?secret HOMEBREW_TAP_GITHUB_TOKEN is not set}"
-          checksum="$(cut -d' ' -f1 "build/Clipkeep-$VERSION.zip.sha256")"
+          checksum="$(cut -d' ' -f1 "build/ClipKnot-$VERSION.zip.sha256")"
           git clone "https://x-access-token:$GH_TOKEN@github.com/$TAP_REPOSITORY.git" "$RUNNER_TEMP/tap"
           cd "$RUNNER_TEMP/tap"
-          branch="release/clipkeep-$VERSION"
+          branch="release/clipknot-$VERSION"
           git switch -c "$branch"
-          cask_file=Casks/clipkeep.rb
+          cask_file=Casks/clipknot.rb
           perl -pi -e "s/^(\s*version )\".*\"/\$1\"$VERSION\"/; s/^(\s*sha256 )\".*\"/\$1\"$checksum\"/" "$cask_file"
           git diff --exit-code "$cask_file" && { echo "The cask already is at $VERSION." >&2; exit 1; }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "feat: update clipkeep cask to $VERSION"
+          git commit -am "feat: update clipknot cask to $VERSION"
           git push -u origin "$branch"
           gh pr create --repo "$TAP_REPOSITORY" --base main --head "$branch" \
-            --title "Update clipkeep cask to $VERSION" \
+            --title "Update clipknot cask to $VERSION" \
             --body "Release: https://github.com/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME
 
-          Sets \`version\` and \`sha256\` for \`Clipkeep-$VERSION.zip\`."
+          Sets \`version\` and \`sha256\` for \`ClipKnot-$VERSION.zip\`."
 
       - name: Remove the signing keychain
         if: always()

@@ -1,0 +1,525 @@
+import AppKit
+import ClipKnotCore
+import os
+
+/// What the palette searches.
+enum PaletteMode {
+    case history
+    case snippets
+    case templates
+    /// The paste queue, in paste order.
+    case queue
+}
+
+/// A panel that can take keyboard input without making ClipKnot the active app.
+private final class PalettePanel: NSPanel {
+    /// Offered each key equivalent first; returns whether it handled the key.
+    var onKeyEquivalent: (@MainActor (NSEvent) -> Bool)?
+
+    override var canBecomeKey: Bool { true }
+
+    /// Key equivalents reach the window before the field editor, so a handled Command+Delete
+    /// never deletes query text. Unhandled, it falls through to the field as usual.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if onKeyEquivalent?(event) == true { return true }
+        return super.performKeyEquivalent(with: event)
+    }
+}
+
+/// The floating search palette: type to search, arrows to choose, Return to paste, Esc to close,
+/// Tab to switch between history, snippets and the paste queue, Command+Return to queue an
+/// entry, Command+Delete to delete a snippet or remove a queued entry.
+@MainActor
+final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataSource,
+    NSTableViewDelegate, NSWindowDelegate
+{
+    private nonisolated static let logger = Logger(
+        subsystem: AppInfo.bundleIdentifier, category: "palette")
+    private static let width = Metrics.Window.paletteWidth
+    private var rowHeight: CGFloat { Theme.rowHeight(Metrics.Row.palette) }
+    private static let visibleRows: CGFloat = 8
+
+    private let history: any PaletteSource
+    private let snippets: any PaletteSource
+    private let templates: any PaletteSource
+    private let queueRows: any PaletteSource
+    private let queue: PasteQueue
+    private let deleteSnippet: (Int64) throws -> Void
+    private let pasteCoordinator: PasteCoordinator
+    private let pasteControl: PasteControl
+    private let suggestions: PasteSuggestions?
+    private let notice = NoticeHUD()
+    /// The app that was in front when the palette opened; Return pastes into it.
+    private var pasteTarget: PasteTarget?
+    private let panel: PalettePanel
+    private let field = NSSearchField()
+    private let table = NSTableView()
+    private var appearanceObserver: NSObjectProtocol?
+    private var rows: [PaletteRow] = []
+    private(set) var mode: PaletteMode = .history
+
+    init(
+        history: any PaletteSource, snippets: any PaletteSource, templates: any PaletteSource,
+        queue: PasteQueue,
+        deleteSnippet: @escaping (Int64) throws -> Void,
+        pasteControl: PasteControl, suggestions: PasteSuggestions? = nil,
+        pasteCoordinator: PasteCoordinator = PasteCoordinator(
+            writer: OwnCopyWriter(), system: SystemPaste())
+    ) {
+        self.history = history
+        self.snippets = snippets
+        self.templates = templates
+        self.queue = queue
+        queueRows = PasteQueueSource(queue: queue)
+        self.deleteSnippet = deleteSnippet
+        self.pasteControl = pasteControl
+        self.suggestions = suggestions
+        self.pasteCoordinator = pasteCoordinator
+        panel = PalettePanel(
+            contentRect: NSRect(x: 0, y: 0, width: Self.width, height: 400),
+            styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView],
+            backing: .buffered, defer: true)
+        super.init()
+        buildPanel()
+        appearanceObserver = Theme.observe { [weak self] in self?.applyAppearance() }
+    }
+
+    /// Restyles the open or hidden palette after the user changed the look.
+    private func applyAppearance() {
+        field.font = Typography.paletteInput
+        table.rowHeight = rowHeight
+        table.reloadData()
+        resizePanel()
+    }
+
+    private func buildPanel() {
+        panel.level = .floating
+        panel.isFloatingPanel = true
+        panel.hidesOnDeactivate = false
+        panel.isReleasedWhenClosed = false
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.delegate = self
+        panel.onKeyEquivalent = { [weak self] event in self?.handleKeyEquivalent(event) ?? false }
+
+        let background = NSVisualEffectView()
+        background.material = .popover
+        background.state = .active
+        background.wantsLayer = true
+        background.layer?.cornerRadius = Metrics.Radius.panel
+        background.layer?.masksToBounds = true
+
+        field.placeholderString = Self.placeholder(for: mode)
+        field.font = Typography.paletteInput
+        field.focusRingType = .none
+        field.delegate = self
+        field.translatesAutoresizingMaskIntoConstraints = false
+
+        let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("entry"))
+        column.width = Self.width - 2 * (Metrics.Space.xs + Metrics.Space.s)
+        table.addTableColumn(column)
+        table.headerView = nil
+        table.rowHeight = rowHeight
+        table.backgroundColor = .clear
+        table.dataSource = self
+        table.delegate = self
+        table.target = self
+        table.action = #selector(rowClicked)
+        table.selectionHighlightStyle = .regular
+        table.style = .inset
+        // Keyboard focus stays in the search field, so Esc and Return always reach it.
+        table.refusesFirstResponder = true
+
+        let scroll = NSScrollView()
+        scroll.documentView = table
+        scroll.hasVerticalScroller = true
+        scroll.drawsBackground = false
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+
+        background.addSubview(field)
+        background.addSubview(scroll)
+        NSLayoutConstraint.activate([
+            field.topAnchor.constraint(equalTo: background.topAnchor, constant: Metrics.Space.l),
+            field.leadingAnchor.constraint(
+                equalTo: background.leadingAnchor, constant: Metrics.Space.l),
+            field.trailingAnchor.constraint(
+                equalTo: background.trailingAnchor, constant: -Metrics.Space.l),
+            scroll.topAnchor.constraint(equalTo: field.bottomAnchor, constant: Metrics.Space.s),
+            scroll.leadingAnchor.constraint(
+                equalTo: background.leadingAnchor, constant: Metrics.Space.xs),
+            scroll.trailingAnchor.constraint(
+                equalTo: background.trailingAnchor, constant: -Metrics.Space.xs),
+            scroll.bottomAnchor.constraint(
+                equalTo: background.bottomAnchor, constant: -Metrics.Space.s),
+        ])
+        panel.contentView = background
+    }
+
+    var isVisible: Bool { panel.isVisible }
+
+    /// Hides the palette when it is open in `mode`; otherwise shows it in `mode`.
+    func toggle(mode: PaletteMode) {
+        if isVisible && self.mode == mode {
+            hide()
+        } else {
+            show(mode: mode)
+        }
+    }
+
+    func show(mode: PaletteMode = .history) {
+        if !isVisible { pasteTarget = Self.frontmostForeignTarget() }
+        setMode(mode)
+        field.stringValue = ""
+        reload(query: "")
+        position()
+        panel.makeKeyAndOrderFront(nil)
+        panel.makeFirstResponder(field)
+    }
+
+    func hide() {
+        panel.orderOut(nil)
+    }
+
+    /// Upper third of the screen the mouse is on.
+    private func position() {
+        let mouse = NSEvent.mouseLocation
+        let screen =
+            NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
+        guard let area = screen?.visibleFrame else { return }
+        resizePanel()
+        let size = panel.frame.size
+        panel.setFrameOrigin(
+            NSPoint(x: area.midX - size.width / 2, y: area.maxY - size.height - area.height * 0.18))
+    }
+
+    private func resizePanel() {
+        let shown = min(CGFloat(max(rows.count, 1)), Self.visibleRows)
+        let height =
+            Metrics.Space.l + Theme.controlHeight(Metrics.Control.paletteField) + Metrics.Space.s
+            + shown * rowHeight + Metrics.Space.s
+        var frame = panel.frame
+        frame.origin.y += frame.height - height
+        frame.size = NSSize(width: Self.width, height: height)
+        panel.setFrame(frame, display: true)
+    }
+
+    private static func placeholder(for mode: PaletteMode) -> String {
+        switch mode {
+        case .history: "Zwischenablage durchsuchen … (@Pasteboard filtert)"
+        case .snippets: "Snippets durchsuchen …"
+        case .templates: "Templates durchsuchen …"
+        case .queue: "Warteschlange (⌥↑ ⌥↓ umordnen, ⌘⌫ entfernen)"
+        }
+    }
+
+    private func setMode(_ mode: PaletteMode) {
+        self.mode = mode
+        field.placeholderString = Self.placeholder(for: mode)
+    }
+
+    /// Cycles history, snippets, templates and queue. The query stays, so the same words search the
+    /// next source (the queue ignores it).
+    private func switchMode() {
+        switch mode {
+        case .history: setMode(.snippets)
+        case .snippets: setMode(.templates)
+        case .templates: setMode(.queue)
+        case .queue: setMode(.history)
+        }
+        reload(query: field.stringValue)
+    }
+
+    // MARK: - Searching
+
+    /// Runs on the main thread: the query is a few milliseconds, and an answer that is always
+    /// current means Return can never copy a row of an older query.
+    private func reload(query: String, selecting index: Int = 0) {
+        let now = Date()
+        let source: any PaletteSource =
+            switch mode {
+            case .history: history
+            case .snippets: snippets
+            case .templates: templates
+            case .queue: queueRows
+            }
+        do {
+            rows = try source.rows(for: query, now: now)
+        } catch {
+            Self.logger.error("Search failed: \(String(describing: error), privacy: .public)")
+            rows = []
+        }
+        if mode == .history, query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            let suggested = suggestedRows(now: now)
+            let suggestedIDs = Set(suggested.map(\.contentID))
+            rows = suggested + rows.filter { !suggestedIDs.contains($0.contentID) }
+        }
+        table.reloadData()
+        if !rows.isEmpty {
+            table.selectRowIndexes([min(index, rows.count - 1)], byExtendingSelection: false)
+        }
+        if panel.isVisible { resizePanel() }
+    }
+
+    /// The entries to paste next, shown above the list when the palette opens. A failure only
+    /// costs the suggestions, never the list.
+    private func suggestedRows(now: Date) -> [PaletteRow] {
+        guard let suggestions else { return [] }
+        do {
+            return try suggestions.rows(targetBundleID: pasteTarget?.bundleID, now: now)
+        } catch {
+            Self.logger.error(
+                "Suggestions failed: \(String(describing: error), privacy: .public)")
+            return []
+        }
+    }
+
+    func controlTextDidChange(_ notification: Notification) {
+        reload(query: field.stringValue)
+    }
+
+    // MARK: - Keyboard
+
+    func control(
+        _ control: NSControl, textView: NSTextView, doCommandBy selector: Selector
+    ) -> Bool {
+        switch selector {
+        case #selector(NSResponder.moveDown(_:)): moveSelection(by: 1)
+        case #selector(NSResponder.moveUp(_:)): moveSelection(by: -1)
+        case #selector(NSResponder.insertNewline(_:)): chooseSelected()
+        case #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)): chooseFilter()
+        case #selector(NSResponder.cancelOperation(_:)): hide()
+        case #selector(NSResponder.insertTab(_:)), #selector(NSResponder.insertBacktab(_:)):
+            switchMode()
+        default: return false
+        }
+        return true
+    }
+
+    private func moveSelection(by offset: Int) {
+        guard !rows.isEmpty else { return }
+        let next = min(max(table.selectedRow + offset, 0), rows.count - 1)
+        table.selectRowIndexes([next], byExtendingSelection: false)
+        table.scrollRowToVisible(next)
+    }
+
+    private func chooseSelected(filter: TextFilter? = nil) {
+        let index = table.selectedRow
+        guard rows.indices.contains(index) else { return }
+        let row = rows[index]
+        let text = filter?.apply(to: row.text) ?? row.text
+        let target = pasteTarget
+        let restorePrevious = pasteControl.restoresClipboard
+        let loggedID = mode == .history ? rows[index].contentID : nil
+        let isTemplate = mode == .templates
+        hide()
+        guard isTemplate else {
+            paste(text, into: target, restorePrevious: restorePrevious, loggedID: loggedID)
+            return
+        }
+        // The palette is gone; the form opens on the next turn of the run loop. Cancelling the
+        // form pastes nothing and leaves the clipboard alone.
+        DispatchQueue.main.async { [weak self] in
+            let fields = TemplateParser.fields(of: row.text)
+            var values: [String: String] = [:]
+            if !fields.isEmpty {
+                guard
+                    let filled = TemplateFormController.ask(templateName: row.title, fields: fields)
+                else { return }
+                values = filled
+            }
+            self?.paste(
+                TemplateParser.render(row.text, values: values), into: target,
+                restorePrevious: restorePrevious)
+        }
+    }
+
+    /// `loggedID` is the history entry to record in the paste log for the suggestions, if any.
+    private func paste(
+        _ text: String, into target: PasteTarget?, restorePrevious: Bool, loggedID: Int64? = nil
+    ) {
+        Task { [pasteCoordinator, notice, suggestions] in
+            let outcome = await pasteCoordinator.paste(
+                text, into: target, restorePrevious: restorePrevious)
+            if let message = Self.notice(for: outcome) { notice.show(message) }
+            if outcome != .copyFailed, let loggedID {
+                do {
+                    try suggestions?.recordPaste(
+                        contentID: loggedID, targetBundleID: target?.bundleID)
+                } catch {
+                    Self.logger.error(
+                        "Logging the paste failed: \(String(describing: error), privacy: .public)")
+                }
+            }
+        }
+    }
+
+    /// Option+Return: lets the user pick a filter, then pastes the selected entry transformed.
+    /// The entry itself is not changed.
+    private func chooseFilter() {
+        guard rows.indices.contains(table.selectedRow) else { return }
+        guard mode != .templates else {
+            notice.show("Filter gelten nicht für Templates.")
+            return
+        }
+        let menu = NSMenu(title: "Einfügen mit Filter …")
+        for filter in TextFilter.allCases {
+            let item = NSMenuItem(
+                title: filter.title, action: #selector(filterPicked(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = filter.rawValue
+            menu.addItem(item)
+        }
+        let row = table.rect(ofRow: table.selectedRow)
+        menu.popUp(positioning: nil, at: NSPoint(x: row.minX, y: row.maxY), in: table)
+    }
+
+    @objc private func filterPicked(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let filter = TextFilter(rawValue: raw)
+        else { return }
+        chooseSelected(filter: filter)
+    }
+
+    /// The front app, unless it is ClipKnot itself: pasting there would land in its own window.
+    static func frontmostForeignTarget() -> PasteTarget? {
+        guard let app = NSWorkspace.shared.frontmostApplication,
+            app.processIdentifier != ProcessInfo.processInfo.processIdentifier
+        else { return nil }
+        return PasteTarget(processID: app.processIdentifier, bundleID: app.bundleIdentifier)
+    }
+
+    /// The hint shown when an entry was not pasted; nil after a successful paste.
+    static func notice(for outcome: PasteOutcome) -> String? {
+        switch outcome {
+        case .pasted: nil
+        case .copiedOnly(.accessibilityMissing):
+            "Nur kopiert – zum Einfügen Bedienungshilfen im Menü erlauben."
+        case .copiedOnly(.noTargetApp): "Nur kopiert – keine andere App im Vordergrund."
+        case .copiedOnly(.focusNotReturned):
+            "Nur kopiert – die vorherige App ließ sich nicht aktivieren."
+        case .copyFailed: "Kopieren fehlgeschlagen."
+        }
+    }
+
+    /// Command+Delete in snippet mode; in history mode it stays a text edit of the query.
+    private func handleKeyEquivalent(_ event: NSEvent) -> Bool {
+        // `isARepeat` is only valid for key events.
+        guard event.type == .keyDown else { return false }
+        switch PaletteQueueShortcut.decision(
+            keyCode: Int(event.keyCode), modifiers: event.modifierFlags,
+            isRepeat: event.isARepeat, inQueueView: mode == .queue)
+        {
+        case .notShortcut: break
+        case .consume: return true
+        case .addToQueue:
+            addSelectedToQueue()
+            return true
+        case .moveUp:
+            moveQueueEntry(by: -1)
+            return true
+        case .moveDown:
+            moveQueueEntry(by: 1)
+            return true
+        case .removeFromQueue:
+            removeQueueEntry()
+            return true
+        }
+        switch PaletteDeleteShortcut.decision(
+            keyCode: Int(event.keyCode), modifiers: event.modifierFlags,
+            isRepeat: event.isARepeat, inSnippetMode: mode == .snippets)
+        {
+        case .notShortcut: return false
+        case .consume: return true
+        case .delete:
+            deleteSelectedSnippet()
+            return true
+        }
+    }
+
+    /// Command+Return: the palette stays open, so several entries can be queued in a row.
+    private func addSelectedToQueue() {
+        let index = table.selectedRow
+        guard rows.indices.contains(index) else { return }
+        guard mode != .templates else {
+            notice.show("Templates lassen sich nicht in die Warteschlange legen.")
+            return
+        }
+        if queue.append(rows[index].text) {
+            notice.show("In die Warteschlange gelegt (\(queue.count)).")
+        } else {
+            notice.show("Die Warteschlange ist voll (\(PasteQueue.maximumEntries) Einträge).")
+        }
+    }
+
+    private func moveQueueEntry(by offset: Int) {
+        guard let moved = queue.move(at: table.selectedRow, by: offset) else { return }
+        reload(query: field.stringValue, selecting: moved)
+        table.scrollRowToVisible(moved)
+    }
+
+    private func removeQueueEntry() {
+        let index = table.selectedRow
+        queue.remove(at: index)
+        reload(query: field.stringValue, selecting: index)
+    }
+
+    private func deleteSelectedSnippet() {
+        let index = table.selectedRow
+        guard rows.indices.contains(index) else { return }
+        do {
+            try deleteSnippet(rows[index].contentID)
+        } catch {
+            Self.logger.error(
+                "Deleting a snippet failed: \(String(describing: error), privacy: .public)")
+        }
+        reload(query: field.stringValue, selecting: index)
+    }
+
+    @objc private func rowClicked() {
+        let clicked = table.clickedRow
+        guard rows.indices.contains(clicked) else { return }
+        table.selectRowIndexes([clicked], byExtendingSelection: false)
+        chooseSelected()
+    }
+
+    func windowDidResignKey(_ notification: Notification) {
+        hide()
+    }
+
+    // MARK: - Table
+
+    func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
+
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
+        IconAwareRowView()
+    }
+
+    func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int)
+        -> NSView?
+    {
+        let row = rows[row]
+        let title = NSTextField(labelWithString: row.title)
+        title.font = Typography.paletteTitle
+        title.lineBreakMode = .byTruncatingTail
+        let subtitle = NSTextField(labelWithString: row.subtitle)
+        subtitle.font = Typography.caption
+        subtitle.textColor = .secondaryLabelColor
+        subtitle.lineBreakMode = .byTruncatingTail
+        let stack = NSStackView(views: [title, subtitle])
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = Metrics.Space.xxs
+        stack.edgeInsets = NSEdgeInsets(
+            top: Metrics.Space.xs, left: Metrics.Space.xs, bottom: Metrics.Space.xs,
+            right: Metrics.Space.s)
+        let icon = Symbols.typeIcon(row.symbolName, named: row.typeName)
+        let line = NSStackView(views: [icon, stack])
+        line.orientation = .horizontal
+        line.alignment = .centerY
+        line.spacing = Metrics.Space.s
+        line.edgeInsets = NSEdgeInsets(
+            top: 0, left: Metrics.Space.s, bottom: 0, right: 0)
+        return line
+    }
+}

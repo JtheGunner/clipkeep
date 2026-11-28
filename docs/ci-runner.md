@@ -1,6 +1,6 @@
 # CI runners
 
-Clipkeep's workflows run on GitHub-hosted runners and on local self-hosted runners. This page says
+ClipKnot's workflows run on GitHub-hosted runners and on local self-hosted runners. This page says
 which job runs where and how the local runners are set up.
 
 ## Which job runs where
@@ -9,7 +9,7 @@ which job runs where and how the local runners are set up.
 | --- | --- | --- | --- |
 | [`ci.yml`](../.github/workflows/ci.yml) | Local macOS runners | `macos-15` (GitHub-hosted): fork pull requests and pushes to `main` | Builds and tests the Swift package, so it needs macOS. |
 | [`docs-drift.yml`](../.github/workflows/docs-drift.yml) | Local Linux runner | `ubuntu-latest` (GitHub-hosted): fork pull requests | Needs only Go and git. |
-| [`release.yml`](../.github/workflows/release.yml) | `macos-15` (GitHub-hosted), always | | Signs the app with the release identity and publishes it. It uses the signing secrets and runs on a clean runner for every release. |
+| [`release.yml`](../.github/workflows/release.yml) | `macos-15` (GitHub-hosted), always | | Signs `ClipKnot.app` with the release identity and publishes it. It uses the signing secrets and runs on a clean runner for every release. |
 
 ## Local runners
 

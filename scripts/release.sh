@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Builds a distributable build/Clipkeep-<version>.zip with one command.
+# Builds a distributable build/ClipKnot-<version>.zip with one command.
 #
 #   VERSION=1.0.0 CODESIGN_IDENTITY="Developer ID Application: Name (TEAMID)" \
-#   NOTARY_PROFILE=clipkeep-notary ./scripts/release.sh
+#   NOTARY_PROFILE=clipknot-notary ./scripts/release.sh
 #
 # NOTARY_PROFILE names a keychain profile created once with
 #   xcrun notarytool store-credentials <name> --apple-id <id> --team-id <team>
@@ -10,14 +10,14 @@
 # warn on other Macs (see "Installation" in the README).
 # Without NOTARY_PROFILE the app is signed but not notarised.
 # SKIP_TESTS=1 skips the test run, for a caller that has tested the commit already (the release workflow).
-# Next to the zip it writes build/Clipkeep-<version>.zip.sha256 (the checksum the Homebrew cask needs).
+# Next to the zip it writes build/ClipKnot-<version>.zip.sha256 (the checksum the Homebrew cask needs).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 export VERSION="${VERSION:?set VERSION, e.g. VERSION=1.0.0}"
 identity="${CODESIGN_IDENTITY:--}"
-app="build/Clipkeep.app"
-zip="build/Clipkeep-$VERSION.zip"
+app="build/ClipKnot.app"
+zip="build/ClipKnot-$VERSION.zip"
 checksum="$zip.sha256"
 
 if [[ -z "${SKIP_TESTS:-}" ]]; then
@@ -31,7 +31,7 @@ if [[ -n "${NOTARY_PROFILE:-}" ]]; then
     echo "Notarisation needs CODESIGN_IDENTITY (a Developer ID certificate)." >&2
     exit 1
   fi
-  submit="build/Clipkeep-notarize.zip"
+  submit="build/ClipKnot-notarize.zip"
   ditto -c -k --keepParent "$app" "$submit"
   xcrun notarytool submit "$submit" --keychain-profile "$NOTARY_PROFILE" --wait
   rm -f "$submit"
