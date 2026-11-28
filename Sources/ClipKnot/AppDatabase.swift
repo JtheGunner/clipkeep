@@ -1,14 +1,31 @@
+import AppKit
 import ClipKnotCore
 import Foundation
 
 /// Opens the encrypted history database in Application Support. The key lives in the Keychain.
 enum AppDatabase {
-    static func open(keyStore: any DatabaseKeyStore = KeychainDatabaseKeyStore()) throws -> Database
+    /// Runs the Clipkeep migration first. A migration error is thrown before any key is loaded or
+    /// created, so a failed migration is retried on the next launch instead of being replaced by
+    /// an empty database with a fresh key.
+    static func open(keyStore: KeychainDatabaseKeyStore = KeychainDatabaseKeyStore()) throws
+        -> Database
     {
-        let directory = try FileManager.default.url(
+        let supportRoot = try FileManager.default.url(
             for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil,
-            create: true
-        ).appendingPathComponent(AppInfo.supportDirectoryName, isDirectory: true)
+            create: true)
+        try LegacyMigration(
+            supportRoot: supportRoot,
+            legacyKeyStore: KeychainDatabaseKeyStore(service: LegacyNames.bundleIdentifier),
+            currentKeyStore: keyStore,
+            isLegacyAppRunning: {
+                !NSRunningApplication.runningApplications(
+                    withBundleIdentifier: LegacyNames.bundleIdentifier
+                ).isEmpty
+            }
+        ).run()
+
+        let directory = supportRoot.appendingPathComponent(
+            AppInfo.supportDirectoryName, isDirectory: true)
         try FileManager.default.createDirectory(
             at: directory, withIntermediateDirectories: true,
             attributes: [.posixPermissions: 0o700])

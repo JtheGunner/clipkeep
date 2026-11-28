@@ -52,7 +52,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let store = ContentStore(database: database)
                 // One instance for every parker: it caches the Keychain item, so a second
                 // instance would overwrite what the first one stored.
-                let vault = KeychainSecretVault()
+                let vault = KeychainSecretVault(
+                    previousService: LegacyNames.bundleIdentifier + ".parked-secrets")
                 let parker = SecretParker(
                     database: database, store: store, vault: vault,
                     onError: { error in
@@ -144,7 +145,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             } catch {
                 Self.logger.error(
                     "Capture disabled: \(String(describing: error), privacy: .public)")
-                await self?.captureFailed()
+                await self?.captureFailed(error)
             }
         }
     }
@@ -201,8 +202,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItemController?.attach(snippetExplorer: explorer)
     }
 
-    private func captureFailed() {
-        statusItemController?.showCaptureProblem(
-            "Aufzeichnung inaktiv: Datenbank oder Einstellungen nicht lesbar")
+    private func captureFailed(_ error: Error) {
+        statusItemController?.showCaptureProblem(CaptureProblem.menuText(for: error))
     }
 }
