@@ -203,7 +203,9 @@ public struct CapturePipeline: Sendable {
         if snippets != nil, control.isPaused || control.pauseGeneration != pauseGeneration {
             return .skipped(.paused)
         }
-        snippets?.capture(text: text, context: source, at: copiedAt)
+        snippets?.capture(
+            text: text, context: source, at: copiedAt,
+            shouldStore: { !control.isPaused && control.pauseGeneration == pauseGeneration })
         if detector.containsSecret(in: text), !(secretSink?.isException(text) ?? false) {
             if control.isPaused || control.pauseGeneration != pauseGeneration {
                 return .skipped(.paused)
