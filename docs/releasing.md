@@ -4,6 +4,18 @@ ClipKnot ships as a zip attached to a GitHub release. The Homebrew cask in
 [`JtheGunner/homebrew-tap`](https://github.com/JtheGunner/homebrew-tap) downloads that zip, so the
 release asset must be publicly downloadable without a login.
 
+## Before the first release under the name ClipKnot
+
+Do these in order. The workflow publishes the GitHub release before it edits the cask, so a tag
+pushed too early leaves a public release without a cask pull request.
+
+1. Rename the GitHub repository to `clipknot`.
+2. In `JtheGunner/homebrew-tap`, add `Casks/clipknot.rb` (the content of the existing cask with the
+   new name and download URL) and mark `Casks/clipkeep.rb` as deprecated with `clipknot` as the
+   replacement.
+3. Set or check the repository secrets (see below).
+4. Only then push the version tag.
+
 ## Publishing a version
 
 A tag `vX.Y.Z` on `main` starts the [Release workflow](../.github/workflows/release.yml). It builds
@@ -30,8 +42,10 @@ Set these in the repository settings under Secrets and variables → Actions.
 | `HOMEBREW_TAP_GITHUB_TOKEN` | A token that can push branches and open pull requests in `JtheGunner/homebrew-tap` (fine-grained, only that repository, Contents and Pull requests: read and write) |
 
 Every release must be signed with the same certificate: the Keychain approval and the
-Accessibility and Automation grants are bound to it, so a different identity makes every user grant
-them again. The workflow checks the certificate hash and fails otherwise.
+Accessibility and Automation grants are bound to the signing certificate and the bundle identifier.
+They survive updates of a release signed with the same certificate, but have to be granted again
+after the certificate or the bundle identifier changes. The workflow checks the certificate hash and
+fails otherwise.
 
 To export the identity, open Keychain Access, select the certificate `Clipkeep Local Signing`
 together with its private key (login keychain, category "My Certificates"), choose File → Export
