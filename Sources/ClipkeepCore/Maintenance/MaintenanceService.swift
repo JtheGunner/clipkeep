@@ -8,6 +8,7 @@ public struct MaintenanceReport: Sendable, Equatable {
     public var tierChanges = 0
     public var purged = 0
     public var retained = 0
+    public var expired = 0
     public var indexed = 0
     public var failures: [String] = []
 }
@@ -23,10 +24,16 @@ public struct MaintenanceService: Sendable {
 
     private let database: Database
     private let ranking: RankingConfiguration
+    private let historyRetention: HistoryRetention?
 
-    public init(database: Database, ranking: RankingConfiguration = .default) {
+    /// `historyRetention` is the user's "Aufbewahrung" choice; without it nothing ages out.
+    public init(
+        database: Database, ranking: RankingConfiguration = .default,
+        historyRetention: HistoryRetention? = nil
+    ) {
         self.database = database
         self.ranking = ranking
+        self.historyRetention = historyRetention
     }
 
     public func run(now: Date = Date()) -> MaintenanceReport {
@@ -41,6 +48,10 @@ public struct MaintenanceService: Sendable {
         }
         step("retention", &report) {
             $0.retained = try rankingService.applyRetention(now: now)
+        }
+        step("expiry", &report) {
+            guard let days = historyRetention?.activeDays else { return }
+            $0.expired = try rankingService.deleteExpired(olderThanDays: days, now: now)
         }
         step("sessions", &report) {
             $0.sessionsRebuilt = try sessions.rebuildIfNeeded()
