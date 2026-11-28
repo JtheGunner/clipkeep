@@ -119,6 +119,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     bitwarden: bitwarden, secrets: parker,
                     search: PaletteSearch(database: database), snippets: snippetStore,
                     snippetPromoter: snippetPromoter,
+                    appearance: AppearanceStore(settings: SettingsStore(database: database)),
                     history: HistoryWindowController(
                         browser: HistoryBrowser(database: database),
                         search: SearchService(database: database),
@@ -164,12 +165,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _ watcher: ClipboardWatcher, control: CaptureControl,
         snippetControl: SnippetCaptureControl, bitwarden: BitwardenSync,
         secrets: SecretParker, search: PaletteSearch, snippets: SnippetStore,
-        snippetPromoter: SnippetPromoter, history: HistoryWindowController,
+        snippetPromoter: SnippetPromoter, appearance: AppearanceStore,
+        history: HistoryWindowController,
         importer: ImportWindowController
     ) {
+        Theme.configure(store: appearance)
         self.watcher = watcher
         self.bitwarden = bitwarden
         statusItemController?.attach(control: control)
+        statusItemController?.attach(appearance: AppearanceWindowController())
         statusItemController?.attach(snippetControl: snippetControl)
         statusItemController?.attach(snippetPromoter: snippetPromoter)
         statusItemController?.attach(bitwarden: bitwarden)

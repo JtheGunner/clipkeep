@@ -128,6 +128,7 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSOutlineViewDa
     private let tableScroll = NSScrollView()
     private let contentView = NSTextView()
     private let infoView = NSTextView()
+    private var appearanceObserver: NSObjectProtocol?
     private let copyButton = NSButton(title: "Kopieren", target: nil, action: nil)
     private let pinButton = NSButton(title: "Anheften", target: nil, action: nil)
     private let starButton = NSButton(title: "Markieren", target: nil, action: nil)
@@ -185,6 +186,22 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSOutlineViewDa
             backing: .buffered, defer: true)
         super.init()
         buildWindow()
+        appearanceObserver = Theme.observe { [weak self] in self?.applyAppearance() }
+    }
+
+    /// Restyles the open or hidden window after the user changed the look. Only the visible rows
+    /// are redrawn, so the expansion and selection of the sidebar stay as they are.
+    private func applyAppearance() {
+        headerLabel.font = Typography.detail
+        contentView.font = Typography.mono
+        infoView.font = Typography.detail
+        table.rowHeight = Theme.rowHeight(Metrics.Row.entry)
+        table.reloadData(
+            forRowIndexes: IndexSet(0..<table.numberOfRows), columnIndexes: [0])
+        table.noteHeightOfRows(withIndexesChanged: IndexSet(0..<table.numberOfRows))
+        outline.reloadData(
+            forRowIndexes: IndexSet(0..<outline.numberOfRows), columnIndexes: [0])
+        outline.noteHeightOfRows(withIndexesChanged: IndexSet(0..<outline.numberOfRows))
     }
 
     // MARK: - Showing
@@ -409,7 +426,7 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSOutlineViewDa
         column.resizingMask = .autoresizingMask
         table.addTableColumn(column)
         table.headerView = nil
-        table.rowHeight = Metrics.Row.entry
+        table.rowHeight = Theme.rowHeight(Metrics.Row.entry)
         table.style = .fullWidth
         table.intercellSpacing = .zero
         table.dataSource = self
@@ -800,7 +817,8 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSOutlineViewDa
     }
 
     func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat {
-        item is SessionNode || item is TopicNode ? Metrics.Row.session : Metrics.Row.day
+        Theme.rowHeight(
+            item is SessionNode || item is TopicNode ? Metrics.Row.session : Metrics.Row.day)
     }
 
     func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any)

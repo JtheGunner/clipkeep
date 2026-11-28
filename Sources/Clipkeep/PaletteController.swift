@@ -32,7 +32,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     private nonisolated static let logger = Logger(
         subsystem: AppInfo.bundleIdentifier, category: "palette")
     private static let width = Metrics.Window.paletteWidth
-    private static let rowHeight = Metrics.Row.palette
+    private var rowHeight: CGFloat { Theme.rowHeight(Metrics.Row.palette) }
     private static let visibleRows: CGFloat = 8
 
     private let history: any PaletteSource
@@ -42,6 +42,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     private let panel: PalettePanel
     private let field = NSSearchField()
     private let table = NSTableView()
+    private var appearanceObserver: NSObjectProtocol?
     private var rows: [PaletteRow] = []
     private(set) var mode: PaletteMode = .history
 
@@ -60,6 +61,15 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
             backing: .buffered, defer: true)
         super.init()
         buildPanel()
+        appearanceObserver = Theme.observe { [weak self] in self?.applyAppearance() }
+    }
+
+    /// Restyles the open or hidden palette after the user changed the look.
+    private func applyAppearance() {
+        field.font = Typography.paletteInput
+        table.rowHeight = rowHeight
+        table.reloadData()
+        resizePanel()
     }
 
     private func buildPanel() {
@@ -91,7 +101,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         column.width = Self.width - 2 * (Metrics.Space.xs + Metrics.Space.s)
         table.addTableColumn(column)
         table.headerView = nil
-        table.rowHeight = Self.rowHeight
+        table.rowHeight = rowHeight
         table.backgroundColor = .clear
         table.dataSource = self
         table.delegate = self
@@ -166,8 +176,8 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     private func resizePanel() {
         let shown = min(CGFloat(max(rows.count, 1)), Self.visibleRows)
         let height =
-            Metrics.Space.l + Metrics.Control.paletteField + Metrics.Space.s
-            + shown * Self.rowHeight + Metrics.Space.s
+            Metrics.Space.l + Theme.controlHeight(Metrics.Control.paletteField) + Metrics.Space.s
+            + shown * rowHeight + Metrics.Space.s
         var frame = panel.frame
         frame.origin.y += frame.height - height
         frame.size = NSSize(width: Self.width, height: height)
