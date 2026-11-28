@@ -2,11 +2,11 @@
 
 <h1>
     <p>
-        <img src="assets/logo/png/clipkeep-icon-512.png" width="180" alt="Clipkeep logo">
+        <img src="assets/logo/png/clipknot-icon-512.png" width="180" alt="ClipKnot logo">
     </p>
 </h1>
 
-# Clipkeep
+# ClipKnot
 
 **A private, local clipboard history for macOS — searchable, grouped by session, secrets kept out of sight.**
 
@@ -23,7 +23,7 @@
 
 ## ✨ What it is
 
-Clipkeep lives in the menu bar and remembers what you copy. Copies are grouped into work sessions and topics, so you can find "that snippet from yesterday's Kubernetes debugging" instead of scrolling a flat list.
+ClipKnot lives in the menu bar and remembers what you copy. Copies are grouped into work sessions and topics, so you can find "that snippet from yesterday's Kubernetes debugging" instead of scrolling a flat list.
 
 Everything stays on your Mac. There is no cloud, no account and no AI at runtime.
 
@@ -46,8 +46,8 @@ Requirements: macOS 14 or newer and the Xcode Command Line Tools (full Xcode is 
 
 ```bash
 swift build                 # debug build
-./scripts/bundle-app.sh     # release build, assembled as build/Clipkeep.app
-open build/Clipkeep.app
+./scripts/bundle-app.sh     # release build, assembled as build/ClipKnot.app
+open build/ClipKnot.app
 ```
 
 A bundle is required for "launch at login". See [Installation](#-installation) for how the app is signed and installed.
@@ -65,46 +65,73 @@ To build a distributable zip and its SHA-256 checksum, run `VERSION=1.0.0 ./scri
 
 ## 📦 Installation
 
-Clipkeep is not notarised (there is no Apple Developer ID yet), so macOS shows a Gatekeeper warning the first time you open a downloaded copy. Two ways to install it:
+ClipKnot is not notarised (there is no Apple Developer ID yet), so macOS shows a Gatekeeper warning the first time you open a downloaded copy. Two ways to install it:
 
 ### Download
 
-1. Download `Clipkeep-<version>.zip` from the [latest release](https://github.com/JtheGunner/clipkeep/releases/latest) and unzip it.
-2. Move `Clipkeep.app` to `/Applications`.
+1. Download `ClipKnot-<version>.zip` from the [latest release](https://github.com/JtheGunner/clipknot/releases/latest) and unzip it.
+2. Move `ClipKnot.app` to `/Applications`.
 3. Right-click the app and choose **Open**, then confirm **Open** in the warning dialog. You only need to do this once. If macOS offers no **Open** button, go to System Settings → Privacy & Security and choose **Open Anyway**.
 4. Grant the permissions the app asks for (see [Permissions](#-permissions)).
 
 ### Homebrew
 
 ```sh
-brew install --cask JtheGunner/tap/clipkeep
+brew install --cask JtheGunner/tap/clipknot
 ```
 
-The cask prints the same Gatekeeper note after the install. Remove the app with `brew uninstall --cask clipkeep`.
+The cask prints the same Gatekeeper note after the install. Remove the app with `brew uninstall --cask clipknot`. The cask `clipknot` replaces the old cask `clipkeep`; if you installed the old one, see [Upgrading from Clipkeep](#-upgrading-from-clipkeep).
 
 > [!NOTE]
-> Releases are signed with a self-signed certificate, which macOS does not trust on other Macs. That is why the first launch needs **Open**. The Keychain approval and the Accessibility and Automation grants are bound to that certificate, so they survive updates of later releases. They have to be granted again if a release is ever signed with another identity.
+> Releases are signed with a self-signed certificate, which macOS does not trust on other Macs. That is why the first launch needs **Open**. The Keychain approval and the Accessibility and Automation grants are bound to the signing certificate and the bundle identifier, so they survive updates signed with the same certificate. They have to be granted again if a release is ever signed with another identity or the bundle identifier changes, as it did once with the rename to ClipKnot.
 
 ### From source
 
 1. **Create a signing certificate once:** `./scripts/create-signing-identity.sh`. It makes a self-signed code-signing certificate in your login keychain and asks for your login password to trust it.
-2. **Build and install:** `./scripts/bundle-app.sh`, then copy `build/Clipkeep.app` to `/Applications`. A bundle built on your own Mac has no quarantine flag, so Gatekeeper does not warn.
+2. **Build and install:** `./scripts/bundle-app.sh`, then copy `build/ClipKnot.app` to `/Applications`. A bundle built on your own Mac has no quarantine flag, so Gatekeeper does not warn.
 3. **Rebuild freely:** `bundle-app.sh` signs with that certificate automatically, so the Keychain approval and the privacy grants survive a rebuild. Without the certificate the bundle is signed ad hoc, and macOS asks again after every build.
 
 Maintainers: see [`docs/releasing.md`](docs/releasing.md) for how a release is built and published.
 
 ---
 
+## ⬆️ Upgrading from Clipkeep
+
+ClipKnot was called Clipkeep in earlier releases. On the first launch it copies your data over:
+
+- the history database (`~/Library/Application Support/Clipkeep/` including its write-ahead log files) to `~/Library/Application Support/ClipKnot/clipknot.db`,
+- the database key and the Keychain item with the parked secrets, to their new service names.
+
+The old data is never deleted or changed, so Clipkeep keeps working and the copy can be repeated. Remove the old app and its data yourself once you are happy with ClipKnot.
+
+1. **Quit Clipkeep first.** While it is running, ClipKnot refuses to migrate and the menu asks you to quit Clipkeep and start ClipKnot again.
+2. **Start ClipKnot.** The bundle identifier changed to `li.wuermli.clipknot`, so macOS asks for your Keychain password once, and the Accessibility, Automation, notification and launch-at-login approvals have to be granted again.
+3. **Homebrew:** run `brew uninstall --cask clipkeep` and `brew install --cask JtheGunner/tap/clipknot`. The cask `clipkeep` is replaced by `clipknot`.
+
+Bitwarden notes that Clipkeep created are still recognised.
+
+If the migration cannot finish, the menu shows a message and nothing is copied or installed:
+
+| | Message says | Cause and fix |
+|---|---|---|
+| 🔑 | The old database cannot be opened with the key stored for ClipKnot | A key for ClipKnot already exists but does not match the old database. In Keychain Access delete the item with service `li.wuermli.clipknot` and account `database-key`, then restart ClipKnot. |
+| 🚚 | The key of the old database is missing from this Mac's Keychain | Typical after moving to a new Mac: the encrypted history cannot be opened without its key. Restore the key from the old Mac's Keychain, or start fresh by removing the old data. |
+
+> [!NOTE]
+> Parked secrets move to the new Keychain item the first time ClipKnot parks a secret. If the old item cannot be read in that launch, for example because you denied the Keychain prompt, the old secrets are not carried over later and stay in the old item.
+
+---
+
 ## 🔒 Privacy
 
-- **Local only.** Clipkeep makes no network connections and uses no AI model.
-- **Encrypted history.** The database is SQLCipher-encrypted at `~/Library/Application Support/Clipkeep/clipkeep.db`. Its key is stored in the macOS Keychain.
-- **Secrets are parked.** Passwords, tokens and keys that Clipkeep recognises are stored in the Keychain; the database only holds a placeholder and a fingerprint for duplicate detection.
+- **Local only.** ClipKnot makes no network connections and uses no AI model.
+- **Encrypted history.** The database is SQLCipher-encrypted at `~/Library/Application Support/ClipKnot/clipknot.db`. Its key is stored in the macOS Keychain.
+- **Secrets are parked.** Passwords, tokens and keys that ClipKnot recognises are stored in the Keychain; the database only holds a placeholder and a fingerprint for duplicate detection.
 - **Optional Bitwarden transfer.** If the `bw` command-line client is installed, a parked secret can be handed to your Bitwarden vault. If it is missing and Homebrew is available, the Bitwarden menu offers to install it.
 - **Content is never logged.** Error logs contain error descriptions only.
 
 > [!NOTE]
-> Clipkeep records everything you copy that it does not recognise as a secret. Use "pause" and the ignore rules for sensitive workflows.
+> ClipKnot records everything you copy that it does not recognise as a secret. Use "pause" and the ignore rules for sensitive workflows.
 
 ---
 
@@ -137,9 +164,9 @@ The code is split into a testable library and thin app targets:
 
 | | Target | Role |
 |---|---|---|
-| 📦 | `ClipkeepCore` | Capture, storage, sessions, topics, ranking, search, import, export, evaluation |
-| 🖥️ | `Clipkeep` | AppKit menu-bar app (`LSUIElement`) |
-| 📏 | `clipkeep-eval` | Command-line evaluation harness |
+| 📦 | `ClipKnotCore` | Capture, storage, sessions, topics, ranking, search, import, export, evaluation |
+| 🖥️ | `ClipKnot` | AppKit menu-bar app (`LSUIElement`) |
+| 📏 | `clipknot-eval` | Command-line evaluation harness |
 
 ---
 
