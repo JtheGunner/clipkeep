@@ -97,15 +97,18 @@ Maintainers: see [`docs/releasing.md`](docs/releasing.md) for how a release is b
 
 ## ⬆️ Upgrading from Clipkeep
 
-ClipKnot was called Clipkeep in earlier releases. On the first launch it copies the history database (`~/Library/Application Support/Clipkeep/` including its write-ahead log files) to `~/Library/Application Support/ClipKnot/clipknot.db` and the database key to its new Keychain service name. The parked secrets are carried over to the new Keychain item the first time ClipKnot uses them.
+ClipKnot was called Clipkeep in earlier releases. On the first launch it copies the history database (`~/Library/Application Support/Clipkeep/` including its write-ahead log files) to `~/Library/Application Support/ClipKnot/clipknot.db` and the database key to its new Keychain service name. The parked secrets are carried over to the new Keychain item the first time ClipKnot uses them. Preferences kept outside the database, such as whether Safari addresses are read, are carried over too; window sizes and positions are not.
 
-The old data is never deleted or changed, so Clipkeep keeps working. The data migration runs again only if the ClipKnot folder and its Keychain items are removed. Remove the old app and its data yourself once you are happy with ClipKnot.
+The old data is never deleted or changed, so Clipkeep keeps working. Each step runs again whenever its target is missing: the database is copied again if `~/Library/Application Support/ClipKnot/` (or the `clipknot.db` in it) is removed, which replaces everything recorded in ClipKnot since the upgrade with the old Clipkeep history; the key and the parked secrets are copied again only if their ClipKnot Keychain items are removed. Remove the old app and its data yourself once you are happy with ClipKnot.
 
-1. **Quit Clipkeep first.** While it is running, ClipKnot refuses to migrate and the menu asks you to quit Clipkeep and start ClipKnot again.
-2. **Start ClipKnot.** The bundle identifier changed to `li.wuermli.clipknot`, so macOS asks for your Keychain password once, and the Accessibility, Automation, notification and launch-at-login approvals have to be granted again.
-3. **Homebrew:** run `brew uninstall --cask clipkeep` and `brew install --cask JtheGunner/tap/clipknot`. The cask `clipkeep` is replaced by `clipknot`.
+1. **Quit Clipkeep first** and turn off its "Beim Anmelden starten". While Clipkeep is running, ClipKnot refuses to migrate and the menu asks you to quit Clipkeep and start ClipKnot again. If Clipkeep still starts at login, both apps record from then on, and Clipkeep keeps writing to the old database and Keychain item, which ClipKnot no longer reads.
+2. **Start ClipKnot.** The bundle identifier changed to `li.wuermli.clipknot`. The database key and the parked secrets are separate Keychain items, each approved for Clipkeep only, so macOS may ask for your Keychain password more than once. The Accessibility, Automation, notification and launch-at-login approvals have to be granted again.
+3. **Homebrew:** once ClipKnot shows your history, run `brew uninstall --cask clipkeep` and `brew install --cask JtheGunner/tap/clipknot`. The cask `clipkeep` is replaced by `clipknot`.
 
-Bitwarden notes that Clipkeep created are still recognised.
+> [!WARNING]
+> Do not run `brew uninstall --zap --cask clipkeep` before ClipKnot has migrated. The zap removes `~/Library/Application Support/Clipkeep/`, which is where the migration copies from.
+
+Bitwarden notes that Clipkeep created are still recognised, and files imported in Clipkeep can still be removed with "Import löschen …" in the menu.
 
 If the migration cannot finish, the menu shows a message and nothing is copied or installed:
 
@@ -115,7 +118,7 @@ If the migration cannot finish, the menu shows a message and nothing is copied o
 | 🚚 | The key of the old database is missing from this Mac's Keychain | Typical after moving to a new Mac: the key does not travel with Migration Assistant or a backup restore, and without it the old history cannot be opened. The only way to continue is to start fresh: remove the folder `~/Library/Application Support/Clipkeep/`. This discards the old history for good. ClipKnot never deletes it on its own, and the message keeps appearing until the folder is removed or the key is available again. |
 
 > [!NOTE]
-> Parked secrets are carried over the first time ClipKnot uses them. If the old Keychain item cannot be read at that first use, for example because you declined the Keychain prompt, and ClipKnot then stores a new secret, the new item is created and the old one is not consulted again: the old secrets stay in the old Keychain item. If that first use is only a read, it is retried on the next launch.
+> Parked secrets are carried over the first time ClipKnot uses them. If the old Keychain item cannot be read, for example because you declined the Keychain prompt or the keychain is locked, ClipKnot changes nothing: the parked secrets count as unavailable, a newly copied secret is dropped instead of parked (it is never stored as plain text), and the carry-over is tried again the next time ClipKnot needs the parked secrets, at the latest on the next launch. macOS may ask for the password again then.
 
 ---
 

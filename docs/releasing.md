@@ -10,8 +10,12 @@ Do these in order. The workflow publishes the GitHub release before it edits the
 pushed too early leaves a public release without a cask pull request.
 
 1. Rename the GitHub repository to `clipknot`.
-2. In `JtheGunner/homebrew-tap`, add `Casks/clipknot.rb` (the content of `Casks/clipkeep.rb` with the
-   new name and download URL) and mark `Casks/clipkeep.rb` as deprecated by adding
+2. In `JtheGunner/homebrew-tap`, add `Casks/clipknot.rb`, based on `Casks/clipkeep.rb` with every
+   name updated: the cask token, `name "ClipKnot"`, the download `url` (`ClipKnot-<version>.zip`
+   in the renamed repository), `homepage`, `app "ClipKnot.app"`, the `zap trash` paths
+   (`~/Library/Application Support/ClipKnot`, `~/Library/Preferences/li.wuermli.clipknot.plist`
+   and any other entry, mapped to the new names) and the `caveats` text. Then mark
+   `Casks/clipkeep.rb` as deprecated by adding
    `deprecate! date: "YYYY-MM-DD", because: "renamed to clipknot"` to it. Name `clipknot` as the
    replacement in the reason text; do not rely on a `replacement` keyword for casks.
 3. Set or check the repository secrets (see below).
