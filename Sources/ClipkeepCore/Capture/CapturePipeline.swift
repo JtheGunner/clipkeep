@@ -35,11 +35,14 @@ public struct CaptureConfiguration: Sendable, Equatable {
     public var blockedBundleIDs: Set<String>
     public var minimumLength: Int
     public var maximumLength: Int
+    /// Whether whitespace around a copy is removed before it is stored and hashed.
+    public var trimsWhitespace: Bool
 
     public init(
         blockedBundleIDs: Set<String> = defaultBlockedBundleIDs, minimumLength: Int = 2,
-        maximumLength: Int = 1_000_000
+        maximumLength: Int = 1_000_000, trimsWhitespace: Bool = true
     ) {
+        self.trimsWhitespace = trimsWhitespace
         self.blockedBundleIDs = blockedBundleIDs
         self.minimumLength = max(minimumLength, 1)
         self.maximumLength = max(maximumLength, self.minimumLength)
@@ -115,9 +118,10 @@ public enum CaptureStages {
         return paths.isEmpty ? nil : paths
     }
 
-    /// Unifies line endings to `\n` and trims surrounding whitespace.
-    public static func normalize(_ text: String) -> String {
-        normalizeLineBreaks(text).trimmingCharacters(in: .whitespacesAndNewlines)
+    /// Unifies line endings to `\n` and, unless switched off, trims surrounding whitespace.
+    public static func normalize(_ text: String, trimsWhitespace: Bool = true) -> String {
+        let unified = normalizeLineBreaks(text)
+        return trimsWhitespace ? unified.trimmingCharacters(in: .whitespacesAndNewlines) : unified
     }
 
     /// All line break variants become `\n`.
@@ -145,6 +149,7 @@ public enum CaptureStages {
 public struct CapturePipeline: Sendable {
     private let store: ContentStore
     private let configuration: CaptureConfiguration
+    private let limits: CaptureLimits?
     private let detector: SecretDetector
     private let secretSink: (any SecretSink)?
     private let contextDetails: (any ContextDetailProviding)?
@@ -156,8 +161,10 @@ public struct CapturePipeline: Sendable {
         store: ContentStore, configuration: CaptureConfiguration = CaptureConfiguration(),
         detector: SecretDetector = SecretDetector(), secretSink: (any SecretSink)? = nil,
         contextDetails: (any ContextDetailProviding)? = nil,
-        control: CaptureControl = CaptureControl(), snippets: SnippetCapture? = nil
+        control: CaptureControl = CaptureControl(), snippets: SnippetCapture? = nil,
+        limits: CaptureLimits? = nil
     ) {
+        self.limits = limits
         self.snippets = snippets
         self.contextDetails = contextDetails
         self.control = control
@@ -181,7 +188,7 @@ public struct CapturePipeline: Sendable {
     ) throws -> CaptureOutcome {
         let pauseGeneration = control.pauseGeneration
         if control.isPaused { return .skipped(.paused) }
-        var effective = configuration
+        var effective = limits?.applied(to: configuration) ?? configuration
         effective.blockedBundleIDs.formUnion(control.rules.apps)
         for candidate in sources {
             if let reason = CaptureStages.skipReason(
@@ -193,10 +200,15 @@ public struct CapturePipeline: Sendable {
         let source = sources.first ?? CopyContext()
         guard let raw = CaptureStages.content(of: snapshot) else { return .skipped(.noText) }
         // Cheap bound before any copy of a possibly huge string is made.
-        if raw.utf16.count > configuration.maximumLength * 4 { return .skipped(.tooLong) }
-        let text = CaptureStages.normalize(raw)
-        if let reason = CaptureStages.lengthSkip(of: text, configuration: configuration) {
-            return .skipped(reason)
+        if raw.utf16.count > effective.maximumLength * 4 { return .skipped(.tooLong) }
+        let text = CaptureStages.normalize(raw, trimsWhitespace: effective.trimsWhitespace)
+        if let reason = CaptureStages.lengthSkip(of: text, configuration: effective) {
+            // A secret outside the length limits is still a secret, not a silent drop.
+            guard reason != .empty, detector.containsSecret(in: text),
+                !(secretSink?.isException(text) ?? false)
+            else { return .skipped(reason) }
+            if control.matchesPattern(text) { return .skipped(.ignoredByRule) }
+            return parkSecret(text, source: source, at: copiedAt, pauseGeneration: pauseGeneration)
         }
         if control.matchesPattern(text) { return .skipped(.ignoredByRule) }
         // After every do-not-record rule, before the secret skip: a snippet with a secret in it
@@ -208,11 +220,7 @@ public struct CapturePipeline: Sendable {
             text: text, context: source, at: copiedAt,
             shouldStore: { !control.isPaused && control.pauseGeneration == pauseGeneration })
         if detector.containsSecret(in: text), !(secretSink?.isException(text) ?? false) {
-            if control.isPaused || control.pauseGeneration != pauseGeneration {
-                return .skipped(.paused)
-            }
-            secretSink?.handle(secret: text, context: source, copiedAt: copiedAt)
-            return .skipped(.secret)
+            return parkSecret(text, source: source, at: copiedAt, pauseGeneration: pauseGeneration)
         }
         // Details are read last, so skipped copies never cost an accessibility or Apple Event call.
         // After an app switch inside the poll window the current window may belong to another app.
@@ -228,5 +236,16 @@ public struct CapturePipeline: Sendable {
                 && ContentClassifier.classify(text) == .text ? .color : nil
         return .recorded(
             try store.record(text: text, copiedAt: copiedAt, context: context, kind: kind))
+    }
+
+    /// Hands a detected secret to the sink unless capture was paused meanwhile.
+    private func parkSecret(
+        _ text: String, source: CopyContext, at copiedAt: Date, pauseGeneration: Int
+    ) -> CaptureOutcome {
+        if control.isPaused || control.pauseGeneration != pauseGeneration {
+            return .skipped(.paused)
+        }
+        secretSink?.handle(secret: text, context: source, copiedAt: copiedAt)
+        return .skipped(.secret)
     }
 }

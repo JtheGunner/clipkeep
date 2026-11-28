@@ -6,9 +6,11 @@ public struct OwnCopyWriter: @unchecked Sendable {
     public static let markerType = "li.wuermli.clipkeep.OwnCopy"
 
     private let pasteboard: NSPasteboard
+    private let detector: SecretDetector
 
-    public init(pasteboard: NSPasteboard = .general) {
+    public init(pasteboard: NSPasteboard = .general, detector: SecretDetector = SecretDetector()) {
         self.pasteboard = pasteboard
+        self.detector = detector
     }
 
     @discardableResult
@@ -35,11 +37,19 @@ public struct OwnCopyWriter: @unchecked Sendable {
     /// Remembers every type of every item currently on the pasteboard. A pasteboard holding
     /// concealed or transient content (a password manager's copy, a Clipkeep secret) is not
     /// backed up at all: restoring it would expose the secret as a normal item and defeat its
-    /// expiry. The backup is then empty, so a restore leaves an empty pasteboard.
+    /// expiry. The same goes for text the capture pipeline's secret detector flags, even without
+    /// a marker. The backup is then empty, so a restore leaves an empty pasteboard. A secret
+    /// recognisable only by its source app (an ignored app) is not detected here.
     public func backup() -> ClipboardBackup {
         let current = pasteboard.pasteboardItems ?? []
         let carriesSecret = current.contains { item in
-            item.types.contains { Self.noBackupTypes.contains($0.rawValue) }
+            item.types.contains { type in
+                if Self.noBackupTypes.contains(type.rawValue) { return true }
+                guard let data = item.data(forType: type),
+                    let text = String(data: data, encoding: .utf8)
+                else { return false }
+                return detector.containsSecret(in: text)
+            }
         }
         guard !carriesSecret else { return ClipboardBackup(items: []) }
         let items = current.map { item in

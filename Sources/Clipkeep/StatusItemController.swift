@@ -30,6 +30,10 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private var isBackfillingSnippets = false
     private let ignoreAppItem = NSMenuItem()
     private let ignoredAppsItem = NSMenuItem()
+    private let captureLimitsItem = NSMenuItem()
+    private var captureLimits: CaptureLimits?
+    private static let minimumLengthPresets = [1, 2, 5, 10]
+    private static let maximumLengthPresets = [10_000, 100_000, 1_000_000]
     private let bitwardenItem = NSMenuItem()
     private let bitwardenStatusItem = NSMenuItem()
     private let bitwardenUnlockItem = NSMenuItem()
@@ -144,6 +148,10 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         ignoredAppsItem.submenu = NSMenu()
         ignoredAppsItem.isHidden = true
         menu.addItem(ignoredAppsItem)
+        captureLimitsItem.title = "Erfassung"
+        captureLimitsItem.submenu = NSMenu()
+        captureLimitsItem.isEnabled = false
+        menu.addItem(captureLimitsItem)
         menu.addItem(.separator())
 
         paletteItem.image = Symbols.image("magnifyingglass", nil)
@@ -255,6 +263,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         captureItem.isHidden = fatalProblem == nil
         refreshPasteboardAccess()
         refreshIgnoredApps()
+        refreshCaptureLimits()
         updateIcon()
         let status = systemContext.permissionStatus
         accessibilityItem.title =
@@ -296,6 +305,80 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     func attach(pasteControl: PasteControl) {
         self.pasteControl = pasteControl
         restoreClipboardItem.isEnabled = true
+    }
+
+    /// Enables the capture limit items once the database is open.
+    func attach(captureLimits: CaptureLimits) {
+        self.captureLimits = captureLimits
+        captureLimitsItem.isEnabled = true
+    }
+
+    /// Rebuilds the "Erfassung" submenu so it shows the current choices.
+    private func refreshCaptureLimits() {
+        guard let captureLimits else { return }
+        let submenu = NSMenu()
+        submenu.autoenablesItems = false
+        let trim = NSMenuItem(
+            title: "Leerraum am Rand trimmen", action: #selector(toggleTrimWhitespace),
+            keyEquivalent: "")
+        trim.target = self
+        trim.state = captureLimits.trimsWhitespace ? .on : .off
+        submenu.addItem(trim)
+        submenu.addItem(.separator())
+        submenu.addItem(
+            lengthMenuItem(
+                title: "Mindestlänge", presets: Self.minimumLengthPresets,
+                current: captureLimits.minimumLength, action: #selector(chooseMinimumLength(_:))))
+        submenu.addItem(
+            lengthMenuItem(
+                title: "Maximallänge", presets: Self.maximumLengthPresets,
+                current: captureLimits.maximumLength, action: #selector(chooseMaximumLength(_:))))
+        captureLimitsItem.submenu = submenu
+    }
+
+    private func lengthMenuItem(title: String, presets: [Int], current: Int, action: Selector)
+        -> NSMenuItem
+    {
+        let parent = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        let submenu = NSMenu()
+        submenu.autoenablesItems = false
+        for value in presets {
+            let item = NSMenuItem(
+                title: "\(value.formatted()) Zeichen", action: action, keyEquivalent: "")
+            item.target = self
+            item.representedObject = value
+            item.state = value == current ? .on : .off
+            submenu.addItem(item)
+        }
+        parent.submenu = submenu
+        return parent
+    }
+
+    @objc private func toggleTrimWhitespace() {
+        guard let captureLimits else { return }
+        do {
+            try captureLimits.setTrimsWhitespace(!captureLimits.trimsWhitespace)
+        } catch {
+            showSaveProblem()
+        }
+    }
+
+    @objc private func chooseMinimumLength(_ sender: NSMenuItem) {
+        guard let captureLimits, let value = sender.representedObject as? Int else { return }
+        do {
+            try captureLimits.setMinimumLength(value)
+        } catch {
+            showSaveProblem()
+        }
+    }
+
+    @objc private func chooseMaximumLength(_ sender: NSMenuItem) {
+        guard let captureLimits, let value = sender.representedObject as? Int else { return }
+        do {
+            try captureLimits.setMaximumLength(value)
+        } catch {
+            showSaveProblem()
+        }
     }
 
     @objc private func toggleRestoreClipboard() {

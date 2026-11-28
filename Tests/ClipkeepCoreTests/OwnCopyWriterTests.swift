@@ -91,6 +91,32 @@ import Testing
         #expect(result.text == nil)
     }
 
+    /// Assembled at runtime so no secret-shaped literal sits in the repository.
+    private static let unmarkedToken = "gh" + "p_" + String(repeating: "aB3dE5fG7", count: 4)
+
+    @Test func aSecretWithoutAnyMarkerIsNeverRestored() {
+        #expect(SecretDetector().containsSecret(in: Self.unmarkedToken))
+        let result = restoredString {
+            $0.declareTypes([.string], owner: nil)
+            $0.setString(Self.unmarkedToken, forType: .string)
+        }
+        #expect(result.restored)
+        #expect(result.text == nil)
+    }
+
+    @Test func aFlaggedStringAmongOrdinaryItemsEmptiesTheWholeBackup() {
+        let pasteboard = makePasteboard()
+        defer { pasteboard.releaseGlobally() }
+        let plain = NSPasteboardItem()
+        plain.setString("plain", forType: .string)
+        let secret = NSPasteboardItem()
+        secret.setString(Self.unmarkedToken, forType: .string)
+        pasteboard.clearContents()
+        pasteboard.writeObjects([plain, secret])
+
+        #expect(OwnCopyWriter(pasteboard: pasteboard).backup().isEmpty)
+    }
+
     @Test func aClipkeepSecretIsNeverRestored() {
         let result = restoredString {
             _ = OwnCopyWriter(pasteboard: $0).copySecret("hunter2", clearAfter: 3_600)
