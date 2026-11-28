@@ -2,8 +2,8 @@ extension Schema {
     /// Sticky notes. Deliberately separate from `contents` and `copy_events`: no history search,
     /// export, duplicate detection or retention cleanup reads or deletes these rows. The content is
     /// RTF data; the whole database is encrypted, so the notes are encrypted at rest as well.
-    static let version14 = Migration(
-        version: 14,
+    static let version15 = Migration(
+        version: 15,
         statements: [
             """
             CREATE TABLE notes (

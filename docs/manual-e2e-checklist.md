@@ -70,7 +70,7 @@ Settings → Privacy & Security → Paste from Other Apps → Clipkeep. Only mac
 - [ ] Typing searches the history, arrow keys choose an entry, Escape closes the palette.
 - [ ] When another app owns the shortcut the menu reads "Kurzbefehl ⌃⌥V ist belegt" and "Suchpalette öffnen" still works.
 - [ ] <kbd>⌃</kbd><kbd>⌥</kbd><kbd>S</kbd> opens the palette from any app directly in snippet mode, with the placeholder "Snippets durchsuchen …". Pressing it again closes the palette; pressing <kbd>⌃</kbd><kbd>⌥</kbd><kbd>V</kbd> instead switches to the history.
-- [ ] With the palette open, <kbd>Tab</kbd> cycles history, snippets and the paste queue (section 5c) and keeps the typed query.
+- [ ] With the palette open, <kbd>Tab</kbd> cycles history, snippets, templates and the paste queue (section 5c) and keeps the typed query.
 - [ ] Snippet rows show the first line as title and "age · Shell/SQL/YAML · count×" below it; an empty query lists the most recently copied snippets first. With no snippets the list is empty and nothing breaks.
 - [ ] <kbd>Return</kbd> on a snippet pastes it (see section 5b) and closes the palette; the paste does not appear as a new history entry and does not raise the snippet's count.
 - [ ] In snippet mode <kbd>⌘</kbd><kbd>⌫</kbd> removes the selected snippet without touching the query, and copying the same text again does not bring it back. In history mode <kbd>⌘</kbd><kbd>⌫</kbd> still deletes the query text.
@@ -102,7 +102,7 @@ Needs the Accessibility permission, like section 5b. Uses a web form or a text e
 - [ ] A fourth press says "Die Warteschlange ist leer." and pastes nothing.
 - [ ] The pasted texts do not appear as new history entries and are not appended to the queue again.
 - [ ] In the palette (<kbd>⌃</kbd><kbd>⌥</kbd><kbd>V</kbd>) <kbd>⌘</kbd><kbd>Return</kbd> on an entry adds it to the queue, keeps the palette open and shows "In die Warteschlange gelegt (n)." It works in snippet mode too.
-- [ ] <kbd>Tab</kbd> cycles history, snippets and the queue. In the queue view the entries are listed in paste order ("Nr. 1 · als Nächstes", "Nr. 2", …); <kbd>⌥</kbd><kbd>↑</kbd> / <kbd>⌥</kbd><kbd>↓</kbd> move the selected entry and the next press of <kbd>⌃</kbd><kbd>⌥</kbd><kbd>N</kbd> pastes the new first entry; <kbd>⌘</kbd><kbd>⌫</kbd> removes the selected entry; typing does not filter the list.
+- [ ] <kbd>Tab</kbd> cycles history, snippets, templates and the queue. In the queue view the entries are listed in paste order ("Nr. 1 · als Nächstes", "Nr. 2", …); <kbd>⌥</kbd><kbd>↑</kbd> / <kbd>⌥</kbd><kbd>↓</kbd> move the selected entry and the next press of <kbd>⌃</kbd><kbd>⌥</kbd><kbd>N</kbd> pastes the new first entry; <kbd>⌘</kbd><kbd>⌫</kbd> removes the selected entry; typing does not filter the list.
 - [ ] "Warteschlange leeren" empties the queue and the count disappears from the menu title; the sequence mode stays as it was.
 - [ ] A secret (for example an API key) or a copy from a password manager is not appended to the queue in sequence mode.
 - [ ] Without the Accessibility permission <kbd>⌃</kbd><kbd>⌥</kbd><kbd>N</kbd> only copies the first entry ("Nur kopiert – …") and the queue moves on.

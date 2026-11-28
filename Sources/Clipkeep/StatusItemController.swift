@@ -64,6 +64,9 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let newNoteItem = NSMenuItem()
     private let showNotesItem = NSMenuItem()
     private var notes: NotesController?
+    private let templateManagerItem = NSMenuItem()
+    private let templatePaletteItem = NSMenuItem()
+    private var templateManager: TemplateManagerWindowController?
     private let historyItem = NSMenuItem()
     private let importItem = NSMenuItem()
     private let removeImportItem = NSMenuItem()
@@ -127,6 +130,18 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         snippetExplorerItem.action = #selector(openSnippetExplorer)
         snippetExplorerItem.isEnabled = false
         menu.addItem(snippetExplorerItem)
+
+        templatePaletteItem.title = "Template-Suche öffnen"
+        templatePaletteItem.target = self
+        templatePaletteItem.action = #selector(openTemplatePalette)
+        templatePaletteItem.isEnabled = false
+        menu.addItem(templatePaletteItem)
+
+        templateManagerItem.title = "Templates verwalten …"
+        templateManagerItem.target = self
+        templateManagerItem.action = #selector(openTemplateManager)
+        templateManagerItem.isEnabled = false
+        menu.addItem(templateManagerItem)
         snippetCaptureItem.title = "Snippets automatisch erfassen"
         snippetCaptureItem.target = self
         snippetCaptureItem.action = #selector(toggleSnippetCapture)
@@ -189,6 +204,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         snippetPaletteItem.image = Symbols.image("text.magnifyingglass", nil)
         historyItem.image = Symbols.image("clock", nil)
         snippetExplorerItem.image = Symbols.image("curlybraces", nil)
+        templateManagerItem.image = Symbols.image("doc.text", nil)
         importItem.image = Symbols.image("square.and.arrow.down", nil)
         removeImportItem.image = Symbols.image("trash", nil)
         ignoreAppItem.image = Symbols.image("nosign", nil)
@@ -631,6 +647,20 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     @objc private func showAllNotes() {
         DispatchQueue.main.async { [notes] in notes?.showAll() }
+    }
+
+    func attach(templateManager: TemplateManagerWindowController) {
+        self.templateManager = templateManager
+        templateManagerItem.isEnabled = true
+        templatePaletteItem.isEnabled = palette != nil
+    }
+
+    @objc private func openTemplateManager() {
+        DispatchQueue.main.async { [templateManager] in templateManager?.show() }
+    }
+
+    @objc private func openTemplatePalette() {
+        DispatchQueue.main.async { [palette] in palette?.show(mode: .templates) }
     }
 
     @objc private func openSnippetPalette() {
