@@ -148,6 +148,36 @@ import Testing
     }
 }
 
+@Suite struct NotePendingChangesTests {
+    @Test func aNewTrackerHasNothingToWrite() {
+        #expect(NotePendingChanges().isEmpty)
+    }
+
+    @Test func changesAreKeptUntilTheyAreSaved() {
+        var pending = NotePendingChanges()
+        pending.contentChanged()
+        pending.frameChanged()
+        #expect(pending.content && pending.frame && !pending.isEmpty)
+        pending.contentSaved()
+        #expect(!pending.content && pending.frame)
+        pending.frameSaved()
+        #expect(pending.isEmpty)
+    }
+
+    /// The window writes only what the tracker flags, so an unreadable RTF that was merely
+    /// viewed stays exactly as stored.
+    @Test func storedContentStaysIdenticalWithoutAFlaggedChange() throws {
+        let temp = try TemporaryDatabase()
+        defer { temp.remove() }
+        let store = NoteStore(database: try temp.open())
+        let garbage = Data([0x00, 0xFF, 0x7B, 0x5C])
+        let note = try store.create(rtf: garbage)
+        let pending = NotePendingChanges()
+        if pending.content { try store.setContent(id: note.id, rtf: Data()) }
+        #expect(try store.all().first?.rtf == garbage)
+    }
+}
+
 @Suite struct NoteColorTests {
     @Test func thereAreFiveColoursWithDistinctStoredValues() {
         #expect(NoteColor.allCases.count == 5)

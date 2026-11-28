@@ -74,6 +74,8 @@ final class NotePanelController: NSObject, NSWindowDelegate, NSTextViewDelegate 
     private let textView = NoteTextView()
     private let backgroundView = NSView()
     private var saveTask: Task<Void, Never>?
+    /// What changed since the last write; nothing is written for a note that was only viewed.
+    private var pending = NotePendingChanges()
     private var isLoading = true
     /// Called when the note was closed or deleted, so the owner can forget this window.
     var onClosed: ((Int64) -> Void)?
@@ -110,8 +112,7 @@ final class NotePanelController: NSObject, NSWindowDelegate, NSTextViewDelegate 
     func flush() {
         saveTask?.cancel()
         saveTask = nil
-        saveContent()
-        saveFrame()
+        writePending()
     }
 
     // MARK: - Setup
@@ -427,6 +428,7 @@ final class NotePanelController: NSObject, NSWindowDelegate, NSTextViewDelegate 
 
     func textDidChange(_ notification: Notification) {
         guard !isLoading else { return }
+        pending.contentChanged()
         scheduleSave()
     }
 
@@ -461,8 +463,13 @@ final class NotePanelController: NSObject, NSWindowDelegate, NSTextViewDelegate 
         saveTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(Self.saveDelay))
             guard !Task.isCancelled else { return }
-            self?.saveContent()
+            self?.writePending()
         }
+    }
+
+    private func writePending() {
+        if pending.content { saveContent() }
+        if pending.frame { saveFrame() }
     }
 
     private func saveContent() {
@@ -476,6 +483,7 @@ final class NotePanelController: NSObject, NSWindowDelegate, NSTextViewDelegate 
         do {
             try store.setContent(id: note.id, rtf: data)
             note.rtf = data
+            pending.contentSaved()
         } catch NoteError.tooLarge {
             Self.logger.error("A note is too large to save")
         } catch {
@@ -491,14 +499,22 @@ final class NotePanelController: NSObject, NSWindowDelegate, NSTextViewDelegate 
                 id: note.id,
                 NoteFrame(
                     x: frame.origin.x, y: frame.origin.y, width: frame.width, height: frame.height))
+            pending.frameSaved()
         } catch {
             Self.logger.error(
                 "Saving the note position failed: \(String(describing: error), privacy: .public)")
         }
     }
 
-    func windowDidMove(_ notification: Notification) { saveFrame() }
-    func windowDidEndLiveResize(_ notification: Notification) { saveFrame() }
+    func windowDidMove(_ notification: Notification) { frameChanged() }
+    func windowDidResize(_ notification: Notification) { frameChanged() }
+
+    /// Moving and resizing fire many events; the write is debounced like the text.
+    private func frameChanged() {
+        guard !isLoading else { return }
+        pending.frameChanged()
+        scheduleSave()
+    }
 
     /// The close button hides the note; it stays stored and comes back with «Alle Notizen anzeigen».
     func windowWillClose(_ notification: Notification) {
