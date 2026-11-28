@@ -44,6 +44,17 @@ public struct PaletteRow: Sendable, Equatable {
         subtitle = parts.joined(separator: " · ")
     }
 
+    /// A row of the paste queue: `contentID` is the position (0 pastes next).
+    public init(queuedText: String, position: Int) {
+        contentID = Int64(position)
+        typeName = "Warteschlange"
+        symbolName = HistoryRow.symbolName(for: ContentKind.text.rawValue)
+        text = queuedText
+        title = Self.title(of: queuedText)
+        isPinned = false
+        subtitle = position == 0 ? "Nr. 1 · als Nächstes" : "Nr. \(position + 1)"
+    }
+
     /// A snippet row: `contentID` is the snippet id, the subtitle reads
     /// `age · language · count× · N Varianten` (the variants only when several texts merged).
     public init(snippet: Snippet, now: Date = Date(), calendar: Calendar = .current) {
@@ -58,6 +69,19 @@ public struct PaletteRow: Sendable, Equatable {
         if snippet.copyCount > 1 { parts.append("\(snippet.copyCount)×") }
         if snippet.variantCount > 1 { parts.append("\(snippet.variantCount) Varianten") }
         subtitle = parts.joined(separator: " · ")
+    }
+
+    /// A template row: `contentID` is the template id and `text` the unfilled body.
+    public init(template: Template) {
+        contentID = template.id
+        typeName = "Template"
+        symbolName = "doc.text"
+        text = template.body
+        title = template.name
+        isPinned = false
+        let count = template.fields.count
+        subtitle =
+            count == 0 ? "Template" : "Template · \(count) \(count == 1 ? "Feld" : "Felder")"
     }
 
     static func languageName(_ language: SnippetLanguage) -> String {

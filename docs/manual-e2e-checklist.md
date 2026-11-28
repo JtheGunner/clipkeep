@@ -70,7 +70,7 @@ Settings → Privacy & Security → Paste from Other Apps → Clipkeep. Only mac
 - [ ] Typing searches the history, arrow keys choose an entry, Escape closes the palette.
 - [ ] When another app owns the shortcut the menu reads "Kurzbefehl ⌃⌥V ist belegt" and "Suchpalette öffnen" still works.
 - [ ] <kbd>⌃</kbd><kbd>⌥</kbd><kbd>S</kbd> opens the palette from any app directly in snippet mode, with the placeholder "Snippets durchsuchen …". Pressing it again closes the palette; pressing <kbd>⌃</kbd><kbd>⌥</kbd><kbd>V</kbd> instead switches to the history.
-- [ ] With the palette open, <kbd>Tab</kbd> switches between history and snippets and keeps the typed query.
+- [ ] With the palette open, <kbd>Tab</kbd> cycles history, snippets, templates and the paste queue (section 5c) and keeps the typed query.
 - [ ] Snippet rows show the first line as title and "age · Shell/SQL/YAML · count×" below it; an empty query lists the most recently copied snippets first. With no snippets the list is empty and nothing breaks.
 - [ ] <kbd>Return</kbd> on a snippet pastes it (see section 5b) and closes the palette; the paste does not appear as a new history entry and does not raise the snippet's count.
 - [ ] In snippet mode <kbd>⌘</kbd><kbd>⌫</kbd> removes the selected snippet without touching the query, and copying the same text again does not bring it back. In history mode <kbd>⌘</kbd><kbd>⌫</kbd> still deletes the query text.
@@ -91,6 +91,22 @@ Needs the Accessibility permission for the Clipkeep build under test (menu entry
 - [ ] Checked, and something else is copied within half a second after the paste: that copy stays on the clipboard and is not overwritten.
 - [ ] Without the permission (remove Clipkeep under Privacy & Security → Accessibility): <kbd>Return</kbd> only copies, the palette closes and a short note "Nur kopiert – zum Einfügen Bedienungshilfen im Menü erlauben." appears at the bottom of the screen; <kbd>⌘</kbd><kbd>V</kbd> then pastes the entry by hand.
 - [ ] With only a Clipkeep window in front (for example the history window) when the palette opens, <kbd>Return</kbd> only copies and the note "Nur kopiert – keine andere App im Vordergrund." appears.
+
+## 5c. Paste queue
+
+Needs the Accessibility permission, like section 5b. Uses a web form or a text editor with several fields or lines.
+
+- [ ] The menu item "Warteschlange" has no count while the queue is empty and lists "Sequenz-Modus", "Nächsten Eintrag einfügen (⌃⌥N)", "Warteschlange anzeigen …" and "Warteschlange leeren" (the last two entries are greyed out when there is nothing to paste or clear).
+- [ ] With "Sequenz-Modus" checked, copy three different texts: the menu title reads "Warteschlange (3)". With it unchecked, a further copy does not change the count.
+- [ ] Place the cursor in the first form field and press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>N</kbd>: the first copied text is pasted and a note says "Eingefügt – noch 2 in der Warteschlange." Click into the next field and press it again: the second text follows, then the third with "Eingefügt – die Warteschlange ist leer."
+- [ ] A fourth press says "Die Warteschlange ist leer." and pastes nothing.
+- [ ] The pasted texts do not appear as new history entries and are not appended to the queue again.
+- [ ] In the palette (<kbd>⌃</kbd><kbd>⌥</kbd><kbd>V</kbd>) <kbd>⌘</kbd><kbd>Return</kbd> on an entry adds it to the queue, keeps the palette open and shows "In die Warteschlange gelegt (n)." It works in snippet mode too.
+- [ ] <kbd>Tab</kbd> cycles history, snippets, templates and the queue. In the queue view the entries are listed in paste order ("Nr. 1 · als Nächstes", "Nr. 2", …); <kbd>⌥</kbd><kbd>↑</kbd> / <kbd>⌥</kbd><kbd>↓</kbd> move the selected entry and the next press of <kbd>⌃</kbd><kbd>⌥</kbd><kbd>N</kbd> pastes the new first entry; <kbd>⌘</kbd><kbd>⌫</kbd> removes the selected entry; typing does not filter the list.
+- [ ] "Warteschlange leeren" empties the queue and the count disappears from the menu title; the sequence mode stays as it was.
+- [ ] A secret (for example an API key) or a copy from a password manager is not appended to the queue in sequence mode.
+- [ ] Without the Accessibility permission <kbd>⌃</kbd><kbd>⌥</kbd><kbd>N</kbd> only copies the first entry ("Nur kopiert – …") and the queue moves on.
+- [ ] After a restart of Clipkeep the queue is empty and the sequence mode is off.
 
 ## 5a. Snippet explorer and menu
 
@@ -157,6 +173,8 @@ Needs the `bw` CLI and a test vault; never use your main vault.
 
 ## 9. Upkeep and quit
 
+- [ ] "Aufbewahrung" offers "Für immer" (checked by default), "30 Tage", "90 Tage" and "365 Tage". Choosing a period when entries older than that exist (not pinned or starred) shows an alert with their number; "Abbrechen" keeps "Für immer", "Bereinigen" checks the period. Choosing the same period again later asks nothing; choosing a period when nothing would be deleted asks nothing. The choice survives a restart.
+- [ ] After the next maintenance pass (about a minute after launch) the old entries are gone from the palette and history window; pinned and starred entries, snippets and entries in the bin remain. "Für immer" deletes nothing.
 - [ ] After a few minutes of use, sessions and topics are rebuilt without visible lag.
 - [ ] Quitting and relaunching keeps the history; the database file is not readable as plain text.
 - [ ] "Clipkeep beenden" quits cleanly; no stray `bw` process remains.

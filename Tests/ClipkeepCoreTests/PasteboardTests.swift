@@ -236,6 +236,24 @@ import Testing
         #expect(!remaining.contains(loose))
     }
 
+    @Test func theChosenRetentionPeriodNeverDeletesPasteboardEntries() throws {
+        let temp = try TemporaryDatabase()
+        defer { temp.remove() }
+        let database = try temp.open()
+        let store = ContentStore(database: database)
+        let old = now.addingTimeInterval(-400 * 86_400)
+        let grouped = try store.record(text: "old but grouped", copiedAt: old).contentID
+        _ = try store.record(text: "old and loose", copiedAt: old)
+        let pasteboards = PasteboardStore(database: database)
+        let board = try pasteboards.create(name: "Keep")
+        try pasteboards.add(contentID: grouped, to: board.id)
+        let ranking = RankingService(database: database)
+
+        #expect(try ranking.countExpired(olderThanDays: 30, now: now) == 1)
+        #expect(try ranking.deleteExpired(olderThanDays: 30, now: now) == 1)
+        #expect(try pasteboards.entries(in: board.id).map(\.contentID) == [grouped])
+    }
+
     @Test func purgingDeletedItemsSkipsPasteboardEntries() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }

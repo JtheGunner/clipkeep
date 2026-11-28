@@ -10,6 +10,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let launchAtLogin: LaunchAtLoginController
     private let launchAtLoginItem = NSMenuItem()
+    private let appearanceItem = NSMenuItem()
+    private var appearanceWindow: AppearanceWindowController?
     private let errorItem = NSMenuItem()
     private let captureItem = NSMenuItem()
     private let pasteboardAccess: any PasteboardAccessProvider
@@ -23,12 +25,20 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private var snippetControl: SnippetCaptureControl?
     private let restoreClipboardItem = NSMenuItem()
     private var pasteControl: PasteControl?
+    private let queueItem = NSMenuItem()
+    private let sequenceModeItem = NSMenuItem()
+    private let pasteNextItem = NSMenuItem()
+    private let showQueueItem = NSMenuItem()
+    private let clearQueueItem = NSMenuItem()
+    private var queueController: PasteQueueController?
     private let snippetBackfillItem = NSMenuItem()
     private var snippetPromoter: SnippetPromoter?
     private var isBackfillingSnippets = false
     private let ignoreAppItem = NSMenuItem()
     private let ignoredAppsItem = NSMenuItem()
     private let captureLimitsItem = NSMenuItem()
+    private let retentionItem = NSMenuItem()
+    private var historyRetention: HistoryRetention?
     private var captureLimits: CaptureLimits?
     private static let minimumLengthPresets = [1, 2, 5, 10]
     private static let maximumLengthPresets = [10_000, 100_000, 1_000_000]
@@ -51,6 +61,9 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let snippetPaletteItem = NSMenuItem()
     private let snippetExplorerItem = NSMenuItem()
     private var snippetExplorer: SnippetExplorerWindowController?
+    private let templateManagerItem = NSMenuItem()
+    private let templatePaletteItem = NSMenuItem()
+    private var templateManager: TemplateManagerWindowController?
     private let historyItem = NSMenuItem()
     private let importItem = NSMenuItem()
     private let removeImportItem = NSMenuItem()
@@ -99,6 +112,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         restoreClipboardItem.action = #selector(toggleRestoreClipboard)
         restoreClipboardItem.isEnabled = false
         menu.addItem(restoreClipboardItem)
+        makeQueueMenu()
+        menu.addItem(queueItem)
         // The clipboard history and the snippet collection are separate features.
         menu.addItem(.separator())
 
@@ -113,6 +128,18 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         snippetExplorerItem.action = #selector(openSnippetExplorer)
         snippetExplorerItem.isEnabled = false
         menu.addItem(snippetExplorerItem)
+
+        templatePaletteItem.title = "Template-Suche öffnen"
+        templatePaletteItem.target = self
+        templatePaletteItem.action = #selector(openTemplatePalette)
+        templatePaletteItem.isEnabled = false
+        menu.addItem(templatePaletteItem)
+
+        templateManagerItem.title = "Templates verwalten …"
+        templateManagerItem.target = self
+        templateManagerItem.action = #selector(openTemplateManager)
+        templateManagerItem.isEnabled = false
+        menu.addItem(templateManagerItem)
         snippetCaptureItem.title = "Snippets automatisch erfassen"
         snippetCaptureItem.target = self
         snippetCaptureItem.action = #selector(toggleSnippetCapture)
@@ -151,15 +178,27 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         captureLimitsItem.submenu = NSMenu()
         captureLimitsItem.isEnabled = false
         menu.addItem(captureLimitsItem)
+        retentionItem.title = "Aufbewahrung"
+        retentionItem.submenu = NSMenu()
+        retentionItem.isEnabled = false
+        menu.addItem(retentionItem)
         menu.addItem(.separator())
 
         paletteItem.image = Symbols.image("magnifyingglass", nil)
         snippetPaletteItem.image = Symbols.image("text.magnifyingglass", nil)
         historyItem.image = Symbols.image("clock", nil)
         snippetExplorerItem.image = Symbols.image("curlybraces", nil)
+        templateManagerItem.image = Symbols.image("doc.text", nil)
         importItem.image = Symbols.image("square.and.arrow.down", nil)
         removeImportItem.image = Symbols.image("trash", nil)
         ignoreAppItem.image = Symbols.image("nosign", nil)
+
+        appearanceItem.title = "Erscheinungsbild …"
+        appearanceItem.image = Symbols.image("paintbrush", nil)
+        appearanceItem.target = self
+        appearanceItem.action = #selector(openAppearance)
+        appearanceItem.isEnabled = false
+        menu.addItem(appearanceItem)
 
         launchAtLoginItem.title = "Beim Anmelden starten"
         launchAtLoginItem.target = self
@@ -239,7 +278,73 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         return menu
     }
 
+    private func makeQueueMenu() {
+        let submenu = NSMenu()
+        submenu.autoenablesItems = false
+        sequenceModeItem.title = "Sequenz-Modus (neue Kopien anhängen)"
+        sequenceModeItem.target = self
+        sequenceModeItem.action = #selector(toggleSequenceMode)
+        pasteNextItem.title = "Nächsten Eintrag einfügen"
+        pasteNextItem.target = self
+        pasteNextItem.action = #selector(pasteNextQueued)
+        showQueueItem.title = "Warteschlange anzeigen …"
+        showQueueItem.target = self
+        showQueueItem.action = #selector(showQueue)
+        clearQueueItem.title = "Warteschlange leeren"
+        clearQueueItem.target = self
+        clearQueueItem.action = #selector(clearQueue)
+        for item in [sequenceModeItem, pasteNextItem, showQueueItem, clearQueueItem] {
+            item.isEnabled = false
+            submenu.addItem(item)
+        }
+        queueItem.title = "Warteschlange"
+        queueItem.submenu = submenu
+        queueItem.isEnabled = false
+    }
+
+    /// Shows the number of queued entries in the title and enables what applies right now.
+    private func refreshQueue() {
+        guard let queue = queueController?.queue else { return }
+        let count = queue.count
+        queueItem.title = count == 0 ? "Warteschlange" : "Warteschlange (\(count))"
+        sequenceModeItem.state = queue.isSequenceMode ? .on : .off
+        pasteNextItem.isEnabled = count > 0
+        showQueueItem.isEnabled = palette != nil
+        clearQueueItem.isEnabled = count > 0
+    }
+
+    /// Enables the queue items once the palette and its shortcut exist.
+    func attach(queueController: PasteQueueController, hotKeyRegistered: Bool) {
+        self.queueController = queueController
+        pasteNextItem.title =
+            hotKeyRegistered
+            ? "Nächsten Eintrag einfügen (⌃⌥N)"
+            : "Nächsten Eintrag einfügen (Kurzbefehl ⌃⌥N ist belegt)"
+        queueItem.isEnabled = true
+        sequenceModeItem.isEnabled = true
+        refreshQueue()
+    }
+
+    @objc private func toggleSequenceMode() {
+        guard let queue = queueController?.queue else { return }
+        queue.setSequenceMode(!queue.isSequenceMode)
+    }
+
+    @objc private func pasteNextQueued() {
+        // The menu is still closing; the app that was in front gets the paste afterwards.
+        DispatchQueue.main.async { [queueController] in queueController?.pasteNext() }
+    }
+
+    @objc private func showQueue() {
+        DispatchQueue.main.async { [palette] in palette?.show(mode: .queue) }
+    }
+
+    @objc private func clearQueue() {
+        queueController?.clear()
+    }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
+        refreshQueue()
         refreshBitwarden()
         refreshExceptions()
         launchAtLoginItem.state = launchAtLogin.isEnabled ? .on : .off
@@ -256,6 +361,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         refreshPasteboardAccess()
         refreshIgnoredApps()
         refreshCaptureLimits()
+        refreshRetention()
         updateIcon()
         let status = systemContext.permissionStatus
         accessibilityItem.title =
@@ -326,6 +432,60 @@ final class StatusItemController: NSObject, NSMenuDelegate {
                 title: "Maximallänge", presets: Self.maximumLengthPresets,
                 current: captureLimits.maximumLength, action: #selector(chooseMaximumLength(_:))))
         captureLimitsItem.submenu = submenu
+    }
+
+    /// Enables the retention menu once the database is open.
+    func attach(historyRetention: HistoryRetention) {
+        self.historyRetention = historyRetention
+        retentionItem.isEnabled = true
+    }
+
+    private static let retentionTitles: [(RetentionPeriod, String)] = [
+        (.forever, "Für immer"), (.days30, "30 Tage"), (.days90, "90 Tage"),
+        (.days365, "365 Tage"),
+    ]
+
+    /// Rebuilds the "Aufbewahrung" submenu so it shows the current choice.
+    private func refreshRetention() {
+        guard let historyRetention else { return }
+        let submenu = NSMenu()
+        submenu.autoenablesItems = false
+        for (period, title) in Self.retentionTitles {
+            let item = NSMenuItem(
+                title: title, action: #selector(chooseRetention(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = period.rawValue
+            item.state = period == historyRetention.period ? .on : .off
+            submenu.addItem(item)
+        }
+        retentionItem.submenu = submenu
+    }
+
+    /// Saves the period; a period that would delete entries is confirmed with their number first.
+    @objc private func chooseRetention(_ sender: NSMenuItem) {
+        guard let historyRetention,
+            let period = (sender.representedObject as? String).flatMap(RetentionPeriod.init)
+        else { return }
+        do {
+            switch try historyRetention.choose(period) {
+            case .applied:
+                return
+            case .needsConfirmation(let affected):
+                let title = Self.retentionTitles.first { $0.0 == period }?.1 ?? period.rawValue
+                let alert = NSAlert()
+                alert.messageText = "Verlauf nach \(title) bereinigen?"
+                alert.informativeText =
+                    "\(affected) Einträge, die älter sind und weder favorisiert noch angeheftet sind, werden beim nächsten Wartungslauf unwiderruflich gelöscht. Snippets bleiben erhalten. Diese Rückfrage kommt für diese Frist nur einmal."
+                alert.alertStyle = .warning
+                alert.addButton(withTitle: "Bereinigen")
+                alert.addButton(withTitle: "Abbrechen")
+                NSApp.activate(ignoringOtherApps: true)
+                guard alert.runModal() == .alertFirstButtonReturn else { return }
+                try historyRetention.confirm(period)
+            }
+        } catch {
+            showSaveProblem()
+        }
     }
 
     private func lengthMenuItem(title: String, presets: [Int], current: Int, action: Selector)
@@ -457,6 +617,20 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         snippetExplorerItem.isEnabled = true
     }
 
+    func attach(templateManager: TemplateManagerWindowController) {
+        self.templateManager = templateManager
+        templateManagerItem.isEnabled = true
+        templatePaletteItem.isEnabled = palette != nil
+    }
+
+    @objc private func openTemplateManager() {
+        DispatchQueue.main.async { [templateManager] in templateManager?.show() }
+    }
+
+    @objc private func openTemplatePalette() {
+        DispatchQueue.main.async { [palette] in palette?.show(mode: .templates) }
+    }
+
     @objc private func openSnippetPalette() {
         // The menu is still closing; the panel opens right after.
         DispatchQueue.main.async { [palette] in palette?.show(mode: .snippets) }
@@ -464,6 +638,17 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     @objc private func openSnippetExplorer() {
         DispatchQueue.main.async { [snippetExplorer] in snippetExplorer?.show() }
+    }
+
+    /// Enables the appearance settings once the look is loaded from the database, so a change is
+    /// saved.
+    func attach(appearance: AppearanceWindowController) {
+        appearanceWindow = appearance
+        appearanceItem.isEnabled = true
+    }
+
+    @objc private func openAppearance() {
+        DispatchQueue.main.async { [appearanceWindow] in appearanceWindow?.show() }
     }
 
     func attach(history: HistoryWindowController) {
