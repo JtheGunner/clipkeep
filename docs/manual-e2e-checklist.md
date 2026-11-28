@@ -83,6 +83,7 @@ Needs the Accessibility permission for the Clipkeep build under test (menu entry
 - [ ] "Zwischenablage nach dem Einfügen wiederherstellen" is unchecked by default. Unchecked: after pasting, the pasted text is on the clipboard.
 - [ ] Checked: copy "ALT" in the editor, paste another entry from the palette, then paste with <kbd>⌘</kbd><kbd>V</kbd> a moment later: "ALT" appears, and the history shows no extra entry. The choice survives a restart.
 - [ ] Checked, and the previous clipboard content is a password copied from a password manager (or a Clipkeep secret): after the paste and the restore the clipboard is empty, and <kbd>⌘</kbd><kbd>V</kbd> pastes nothing. The password is never put back as a normal clipboard item.
+- [ ] Checked, and the previous clipboard content is an API key copied from a plain text editor (no password manager): after the paste and the restore the clipboard is empty.
 - [ ] Checked, and something else is copied within half a second after the paste: that copy stays on the clipboard and is not overwritten.
 - [ ] Without the permission (remove Clipkeep under Privacy & Security → Accessibility): <kbd>Return</kbd> only copies, the palette closes and a short note "Nur kopiert – zum Einfügen Bedienungshilfen im Menü erlauben." appears at the bottom of the screen; <kbd>⌘</kbd><kbd>V</kbd> then pastes the entry by hand.
 - [ ] With only a Clipkeep window in front (for example the history window) when the palette opens, <kbd>Return</kbd> only copies and the note "Nur kopiert – keine andere App im Vordergrund." appears.
