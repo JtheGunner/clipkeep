@@ -1,10 +1,17 @@
 public enum Schema {
-    public static let latestVersion = 13
+    public static let latestVersion = 16
     public static let migrations = [
         version1, version2, version3, version4, version5, version6, version7, version8, version9,
-        version10, version11, version12, version13,
+        version10, version11, version12, version13, version16,
     ]
     public static let migrator = Migrator(migrations: migrations)
+
+    /// Copied images: the encoded bytes (PNG or TIFF) go into `contents.image_data`, so they are
+    /// encrypted with the rest of the database. Text entries keep it NULL. Versions 14 and 15 are
+    /// taken by other changes.
+    private static let version16 = Migration(
+        version: 16,
+        statements: ["ALTER TABLE contents ADD COLUMN image_data BLOB"])
 
     private static let version1 = Migration(
         version: 1,

@@ -32,6 +32,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private var captureLimits: CaptureLimits?
     private static let minimumLengthPresets = [1, 2, 5, 10]
     private static let maximumLengthPresets = [10_000, 100_000, 1_000_000]
+    private static let maximumImageMegabytePresets = [1, 5, 10, 50]
     private let bitwardenItem = NSMenuItem()
     private let bitwardenStatusItem = NSMenuItem()
     private let bitwardenUnlockItem = NSMenuItem()
@@ -324,7 +325,35 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             lengthMenuItem(
                 title: "Maximallänge", presets: Self.maximumLengthPresets,
                 current: captureLimits.maximumLength, action: #selector(chooseMaximumLength(_:))))
+        submenu.addItem(imageSizeMenuItem(current: captureLimits.maximumImageBytes))
         captureLimitsItem.submenu = submenu
+    }
+
+    private func imageSizeMenuItem(current: Int) -> NSMenuItem {
+        let parent = NSMenuItem(title: "Maximale Bildgrösse", action: nil, keyEquivalent: "")
+        let submenu = NSMenu()
+        submenu.autoenablesItems = false
+        for megabytes in Self.maximumImageMegabytePresets {
+            let bytes = megabytes * 1_000_000
+            let item = NSMenuItem(
+                title: "\(megabytes) MB", action: #selector(chooseMaximumImageSize(_:)),
+                keyEquivalent: "")
+            item.target = self
+            item.representedObject = bytes
+            item.state = bytes == current ? .on : .off
+            submenu.addItem(item)
+        }
+        parent.submenu = submenu
+        return parent
+    }
+
+    @objc private func chooseMaximumImageSize(_ sender: NSMenuItem) {
+        guard let captureLimits, let value = sender.representedObject as? Int else { return }
+        do {
+            try captureLimits.setMaximumImageBytes(value)
+        } catch {
+            showSaveProblem()
+        }
     }
 
     private func lengthMenuItem(title: String, presets: [Int], current: Int, action: Selector)

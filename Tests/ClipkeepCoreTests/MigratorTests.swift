@@ -118,8 +118,7 @@ import Testing
                 """,
                 [.text(text), .text(ContentHashing.exactHash(text)), .text(SearchText.fold(text))])
         }
-        let real = try #require(Schema.migrations.last)
-        #expect(real.version == 13)
+        let real = try #require(Schema.migrations.first { $0.version == 13 })
         let broken = Migration(
             version: 13, statements: real.statements,
             step: { connection in
