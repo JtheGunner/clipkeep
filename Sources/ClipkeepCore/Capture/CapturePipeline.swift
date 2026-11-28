@@ -110,6 +110,7 @@ public enum CaptureStages {
                 && (text == names.joined(separator: "\n") || names.contains(text))
             return isFileNameText ? paths : text
         }
+        if let colorHex = snapshot.colorHex { return colorHex }
         if !snapshot.urls.isEmpty { return snapshot.urls.joined(separator: "\n") }
         return paths.isEmpty ? nil : paths
     }
@@ -219,6 +220,11 @@ public struct CapturePipeline: Sendable {
         if control.isPaused || control.pauseGeneration != pauseGeneration {
             return .skipped(.paused)
         }
-        return .recorded(try store.record(text: text, copiedAt: copiedAt, context: context))
+        // A color on the pasteboard makes the copy a color unless the text is more specific.
+        let kind: ContentKind? =
+            snapshot.types.contains(PasteboardSnapshot.colorType)
+                && ContentClassifier.classify(text) == .text ? .color : nil
+        return .recorded(
+            try store.record(text: text, copiedAt: copiedAt, context: context, kind: kind))
     }
 }

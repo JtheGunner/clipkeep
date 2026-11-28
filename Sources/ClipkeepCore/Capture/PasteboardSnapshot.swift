@@ -10,11 +10,17 @@ public struct PasteboardSnapshot: Sendable, Equatable {
     public let urls: [String]
     /// File system paths of `public.file-url` items.
     public let filePaths: [String]
+    /// A color on the pasteboard (an NSColor) as a `#RRGGBB` or `#RRGGBBAA` string.
+    public let colorHex: String?
+
+    /// Pasteboard type identifier of an NSColor.
+    public static let colorType = "com.apple.cocoa.pasteboard.color"
 
     public init(
         changeCount: Int, types: Set<String> = [], text: String? = nil, urls: [String] = [],
-        filePaths: [String] = []
+        filePaths: [String] = [], colorHex: String? = nil
     ) {
+        self.colorHex = colorHex
         self.changeCount = changeCount
         self.types = types
         self.text = text
