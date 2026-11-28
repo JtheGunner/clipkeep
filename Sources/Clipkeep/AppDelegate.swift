@@ -95,6 +95,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                             "Paste setting not loaded: \(String(describing: error), privacy: .public)"
                         )
                     })
+                let captureLimits = CaptureLimits.loadOrDefault(
+                    settings: SettingsStore(database: database),
+                    onError: { error in
+                        Self.logger.error(
+                            "Capture limits not loaded: \(String(describing: error), privacy: .public)"
+                        )
+                    })
                 let snippetStore = SnippetStore(database: database)
                 let snippetPromoter = SnippetPromoter(database: database, store: snippetStore)
                 let snippetCapture = SnippetCapture(
@@ -112,7 +119,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         contextDetails: ContextReader(
                             environment: systemContext.environment,
                             readsSafari: { StatusItemController.readsSafari }),
-                        control: control, snippets: snippetCapture),
+                        control: control, snippets: snippetCapture, limits: captureLimits),
                     onError: { error in
                         // Never log copied content, only the error.
                         Self.logger.error(
@@ -123,7 +130,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 await MaintenanceScheduler.start(database: database)
                 await self?.captureStarted(
                     watcher, control: control, snippetControl: snippetControl,
-                    pasteControl: pasteControl,
+                    pasteControl: pasteControl, captureLimits: captureLimits,
                     bitwarden: bitwarden, secrets: parker,
                     search: PaletteSearch(database: database), snippets: snippetStore,
                     snippetPromoter: snippetPromoter,
@@ -171,7 +178,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func captureStarted(
         _ watcher: ClipboardWatcher, control: CaptureControl,
         snippetControl: SnippetCaptureControl, pasteControl: PasteControl,
-        bitwarden: BitwardenSync,
+        captureLimits: CaptureLimits, bitwarden: BitwardenSync,
         secrets: SecretParker, search: PaletteSearch, snippets: SnippetStore,
         snippetPromoter: SnippetPromoter, history: HistoryWindowController,
         importer: ImportWindowController
@@ -181,6 +188,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItemController?.attach(control: control)
         statusItemController?.attach(snippetControl: snippetControl)
         statusItemController?.attach(pasteControl: pasteControl)
+        statusItemController?.attach(captureLimits: captureLimits)
         statusItemController?.attach(snippetPromoter: snippetPromoter)
         statusItemController?.attach(bitwarden: bitwarden)
         statusItemController?.attach(secrets: secrets)
