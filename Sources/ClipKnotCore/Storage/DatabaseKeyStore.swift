@@ -63,6 +63,21 @@ public struct KeychainDatabaseKeyStore: DatabaseKeyStore {
         return key
     }
 
+    /// Stores an existing key, for the one-time migration from the legacy Keychain service.
+    /// Fails when an item already exists, so a present key is never overwritten.
+    public func store(_ key: Data) throws {
+        guard key.count == 32 else { throw KeyStoreError.corruptKey }
+        let status = SecItemAdd(addAttributes(for: key) as CFDictionary, nil)
+        guard status == errSecSuccess else { throw KeyStoreError.keychain(status) }
+    }
+
+    private func addAttributes(for key: Data) -> [String: Any] {
+        var attributes = baseQuery
+        attributes[kSecValueData as String] = key
+        attributes[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        return attributes
+    }
+
     private func create() throws -> Data {
         var bytes = [UInt8](repeating: 0, count: 32)
         let randomStatus = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
@@ -71,10 +86,7 @@ public struct KeychainDatabaseKeyStore: DatabaseKeyStore {
         }
         let key = Data(bytes)
 
-        var attributes = baseQuery
-        attributes[kSecValueData as String] = key
-        attributes[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-        let status = SecItemAdd(attributes as CFDictionary, nil)
+        let status = SecItemAdd(addAttributes(for: key) as CFDictionary, nil)
         if status == errSecDuplicateItem, let existing = try load() {
             // Another process created the key between our lookup and insert; use theirs.
             return existing
