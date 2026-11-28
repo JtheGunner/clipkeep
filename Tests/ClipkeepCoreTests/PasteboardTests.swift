@@ -45,12 +45,19 @@ import Testing
         let database = try temp.open(migrated: false)
         let older = Schema.migrations.filter { $0.version < 15 }
         try Migrator(migrations: older).migrate(database)
-        let kept = try ContentStore(database: database).record(text: "kept note", copiedAt: now)
+        // Written with plain SQL: the content store already expects the newest schema.
+        try database.write {
+            try $0.execute(
+                "INSERT INTO contents (hash, normalized_hash, text, kind, first_seen_at) "
+                    + "VALUES ('kept', 'kept', 'kept note', 'text', 0)")
+        }
+        let keptID = try #require(
+            try database.read { try $0.query("SELECT id FROM contents") { $0.int(0) } }.first)
 
         try Schema.migrator.migrate(database)
 
         let board = try PasteboardStore(database: database).create(name: "Work", now: now)
-        try PasteboardStore(database: database).add(contentID: kept.contentID, to: board.id)
+        try PasteboardStore(database: database).add(contentID: keptID, to: board.id)
         #expect(
             try PasteboardStore(database: database).entries(in: board.id).map(\.text) == [
                 "kept note"

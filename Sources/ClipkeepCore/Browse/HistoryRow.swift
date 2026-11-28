@@ -53,6 +53,7 @@ public struct HistoryRow: Sendable, Equatable {
         case .color: "paintpalette"
         case .phone: "phone"
         case .secret: "lock"
+        case .image: "photo"
         }
     }
 

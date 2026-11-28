@@ -59,6 +59,39 @@ public struct ContentStore: Sendable {
             entities = EntityExtractor.extract(from: text)
             fingerprint = SimHash.fingerprint(foldedText: searchText)
         }
+
+        /// An image is identified by its bytes alone; its label takes no part in duplicate
+        /// detection, entity extraction or classification.
+        init(imageLabel: String, hash: String) {
+            normalizedHash = hash
+            searchText = SearchText.fold(imageLabel)
+            kind = .image
+            entities = []
+            fingerprint = nil
+        }
+    }
+
+    /// Stores a copied image once per distinct byte sequence; copying the same image again only
+    /// adds an event. The bytes go into the encrypted database. The text of the entry is a short
+    /// label such as "Bild PNG, 12 KB (3fa9c1d2)", which search finds.
+    public func recordImage(
+        _ image: PasteboardImage, copiedAt: Date = Date(), context: CopyContext = CopyContext()
+    ) throws -> RecordedCopy {
+        let hash = ContentHashing.imageHash(image.data)
+        let label = ContentHashing.imageLabel(
+            format: image.format.rawValue, byteCount: image.data.count, hash: hash)
+        return try store(
+            hash: hash, text: label, image: image.data, copiedAt: copiedAt, context: context,
+            kind: .image, inTransaction: nil)
+    }
+
+    /// The encoded bytes of an image entry, or nil for a text entry or an unknown ID.
+    public func imageData(contentID: Int64) throws -> Data? {
+        try database.read { connection in
+            try connection.query(
+                "SELECT image_data FROM contents WHERE id = ?", [.int(contentID)]
+            ) { $0.optionalBlob(0) }.first ?? nil
+        }
     }
 
     /// - Parameters:
@@ -70,12 +103,23 @@ public struct ContentStore: Sendable {
         kind: ContentKind? = nil,
         inTransaction: ((Connection, RecordedCopy) throws -> Void)? = nil
     ) throws -> RecordedCopy {
-        let hash = ContentHashing.exactHash(text)
+        try store(
+            hash: ContentHashing.exactHash(text), text: text, image: nil, copiedAt: copiedAt,
+            context: context, kind: kind, inTransaction: inTransaction)
+    }
+
+    private func store(
+        hash: String, text: String, image: Data?, copiedAt: Date, context: CopyContext,
+        kind: ContentKind?, inTransaction: ((Connection, RecordedCopy) throws -> Void)?
+    ) throws -> RecordedCopy {
+        func analyse() -> Analysis {
+            image == nil ? Analysis(text: text) : Analysis(imageLabel: text, hash: hash)
+        }
         let isKnown = try database.read { connection in
             try !connection.query("SELECT 1 FROM contents WHERE hash = ?", [.text(hash)]) { _ in 1 }
                 .isEmpty
         }
-        let prepared = isKnown ? nil : Analysis(text: text)
+        let prepared = isKnown ? nil : analyse()
 
         return try database.write { connection in
             let existing = try connection.query(
@@ -99,22 +143,28 @@ public struct ContentStore: Sendable {
                 }
             } else {
                 // The content vanished between the lookup and the write (a deletion); analyse now.
-                let analysis = prepared ?? Analysis(text: text)
+                let analysis = prepared ?? analyse()
+                // An image gets fingerprint 0 (no bands), so the backfill never picks it up.
+                let fingerprint: SQLValue =
+                    image != nil
+                    ? .int(0) : analysis.fingerprint.map { .int(Int64(bitPattern: $0)) } ?? .null
                 try connection.execute(
                     """
                     INSERT INTO contents
                         (hash, normalized_hash, text, search_text, kind, first_seen_at, last_copied_at,
-                         simhash)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                         simhash, image_data)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     [
                         .text(hash), .text(analysis.normalizedHash), .text(text),
                         .text(analysis.searchText), .text((kind ?? analysis.kind).rawValue),
-                        SQLValue(copiedAt), SQLValue(copiedAt),
-                        analysis.fingerprint.map { .int(Int64(bitPattern: $0)) } ?? .null,
+                        SQLValue(copiedAt), SQLValue(copiedAt), fingerprint,
+                        image.map { .blob($0) } ?? .null,
                     ])
                 contentID = connection.lastInsertRowID
-                try linkDuplicates(of: contentID, analysis: analysis, in: connection)
+                if image == nil {
+                    try linkDuplicates(of: contentID, analysis: analysis, in: connection)
+                }
                 for entity in analysis.entities {
                     try connection.execute(
                         "INSERT OR IGNORE INTO entities (content_id, kind, value) VALUES (?, ?, ?)",

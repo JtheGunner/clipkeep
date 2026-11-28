@@ -22,6 +22,12 @@ public struct Row {
         return Data(bytes: pointer, count: Int(sqlite3_column_bytes(statement, column)))
     }
 
+    /// The bytes of a BLOB column, or nil when it is NULL.
+    public func optionalBlob(_ column: Int32) -> Data? {
+        guard let pointer = sqlite3_column_blob(statement, column) else { return nil }
+        return Data(bytes: pointer, count: Int(sqlite3_column_bytes(statement, column)))
+    }
+
     public func optionalText(_ column: Int32) -> String? {
         isNull(column) ? nil : text(column)
     }
