@@ -10,6 +10,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let launchAtLogin: LaunchAtLoginController
     private let launchAtLoginItem = NSMenuItem()
+    private let appearanceItem = NSMenuItem()
+    private var appearanceWindow: AppearanceWindowController?
     private let errorItem = NSMenuItem()
     private let captureItem = NSMenuItem()
     private let pasteboardAccess: any PasteboardAccessProvider
@@ -159,6 +161,13 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         importItem.image = Symbols.image("square.and.arrow.down", nil)
         removeImportItem.image = Symbols.image("trash", nil)
         ignoreAppItem.image = Symbols.image("nosign", nil)
+
+        appearanceItem.title = "Erscheinungsbild …"
+        appearanceItem.image = Symbols.image("paintbrush", nil)
+        appearanceItem.target = self
+        appearanceItem.action = #selector(openAppearance)
+        appearanceItem.isEnabled = false
+        menu.addItem(appearanceItem)
 
         launchAtLoginItem.title = "Beim Anmelden starten"
         launchAtLoginItem.target = self
@@ -463,6 +472,17 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     @objc private func openSnippetExplorer() {
         DispatchQueue.main.async { [snippetExplorer] in snippetExplorer?.show() }
+    }
+
+    /// Enables the appearance settings once the look is loaded from the database, so a change is
+    /// saved.
+    func attach(appearance: AppearanceWindowController) {
+        appearanceWindow = appearance
+        appearanceItem.isEnabled = true
+    }
+
+    @objc private func openAppearance() {
+        DispatchQueue.main.async { [appearanceWindow] in appearanceWindow?.show() }
     }
 
     func attach(history: HistoryWindowController) {
