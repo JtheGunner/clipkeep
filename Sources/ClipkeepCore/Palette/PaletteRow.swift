@@ -28,6 +28,16 @@ public struct PaletteRow: Sendable, Equatable {
         subtitle = parts.joined(separator: " · ")
     }
 
+    /// A row of the paste queue: `contentID` is the position (0 pastes next).
+    public init(queuedText: String, position: Int) {
+        contentID = Int64(position)
+        typeName = "Warteschlange"
+        symbolName = HistoryRow.symbolName(for: ContentKind.text.rawValue)
+        text = queuedText
+        title = Self.title(of: queuedText)
+        subtitle = position == 0 ? "Nr. 1 · als Nächstes" : "Nr. \(position + 1)"
+    }
+
     /// A snippet row: `contentID` is the snippet id, the subtitle reads
     /// `age · language · count× · N Varianten` (the variants only when several texts merged).
     public init(snippet: Snippet, now: Date = Date(), calendar: Calendar = .current) {
