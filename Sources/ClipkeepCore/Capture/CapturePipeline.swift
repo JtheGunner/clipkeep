@@ -2,6 +2,7 @@ import Foundation
 
 public struct CaptureConfiguration: Sendable, Equatable {
     /// Bundle identifiers of apps whose copies are never stored (password managers).
+    public static let defaultMaximumImageBytes = 10_000_000
     public static let defaultBlockedBundleIDs: Set<String> = [
         "com.bitwarden.desktop", "com.1password.1password", "com.1password.1password7",
         "com.agilebits.onepassword7", "com.agilebits.onepassword-osx", "org.keepassxc.keepassxc",
@@ -37,11 +38,15 @@ public struct CaptureConfiguration: Sendable, Equatable {
     public var maximumLength: Int
     /// Whether whitespace around a copy is removed before it is stored and hashed.
     public var trimsWhitespace: Bool
+    /// Largest image, in bytes, that is kept; a bigger one is skipped.
+    public var maximumImageBytes: Int
 
     public init(
         blockedBundleIDs: Set<String> = defaultBlockedBundleIDs, minimumLength: Int = 2,
-        maximumLength: Int = 1_000_000, trimsWhitespace: Bool = true
+        maximumLength: Int = 1_000_000, trimsWhitespace: Bool = true,
+        maximumImageBytes: Int = defaultMaximumImageBytes
     ) {
+        self.maximumImageBytes = max(maximumImageBytes, 1)
         self.trimsWhitespace = trimsWhitespace
         self.blockedBundleIDs = blockedBundleIDs
         self.minimumLength = max(minimumLength, 1)
@@ -56,6 +61,7 @@ public enum SkipReason: String, Sendable, Equatable {
     case blockedApp
     case paused, ignoredByRule
     case noText, empty, tooShort, tooLong
+    case imageTooLarge
     case secret
 }
 
@@ -145,7 +151,9 @@ public enum CaptureStages {
     }
 }
 
-/// Turns one pasteboard snapshot into at most one stored copy.
+/// Turns one pasteboard snapshot into at most one stored copy. `onRecorded` receives the text of
+/// every copy that was stored, for example to feed the paste queue; skipped copies and secrets
+/// never reach it.
 public struct CapturePipeline: Sendable {
     private let store: ContentStore
     private let configuration: CaptureConfiguration
@@ -154,6 +162,7 @@ public struct CapturePipeline: Sendable {
     private let secretSink: (any SecretSink)?
     private let contextDetails: (any ContextDetailProviding)?
     private let snippets: SnippetCapture?
+    private let onRecorded: (@Sendable (String) -> Void)?
     /// Pause state and ignore rules this pipeline obeys.
     public let control: CaptureControl
 
@@ -162,8 +171,9 @@ public struct CapturePipeline: Sendable {
         detector: SecretDetector = SecretDetector(), secretSink: (any SecretSink)? = nil,
         contextDetails: (any ContextDetailProviding)? = nil,
         control: CaptureControl = CaptureControl(), snippets: SnippetCapture? = nil,
-        limits: CaptureLimits? = nil
+        limits: CaptureLimits? = nil, onRecorded: (@Sendable (String) -> Void)? = nil
     ) {
+        self.onRecorded = onRecorded
         self.limits = limits
         self.snippets = snippets
         self.contextDetails = contextDetails
@@ -198,7 +208,12 @@ public struct CapturePipeline: Sendable {
             }
         }
         let source = sources.first ?? CopyContext()
-        guard let raw = CaptureStages.content(of: snapshot) else { return .skipped(.noText) }
+        guard let raw = CaptureStages.content(of: snapshot) else {
+            guard let image = snapshot.image else { return .skipped(.noText) }
+            return try processImage(
+                image, source: source, hasSingleSource: sources.count == 1, at: copiedAt,
+                pauseGeneration: pauseGeneration, maximumBytes: effective.maximumImageBytes)
+        }
         // Cheap bound before any copy of a possibly huge string is made.
         if raw.utf16.count > effective.maximumLength * 4 { return .skipped(.tooLong) }
         let text = CaptureStages.normalize(raw, trimsWhitespace: effective.trimsWhitespace)
@@ -234,8 +249,24 @@ public struct CapturePipeline: Sendable {
         let kind: ContentKind? =
             snapshot.types.contains(PasteboardSnapshot.colorType)
                 && ContentClassifier.classify(text) == .text ? .color : nil
-        return .recorded(
-            try store.record(text: text, copiedAt: copiedAt, context: context, kind: kind))
+        let recorded = try store.record(
+            text: text, copiedAt: copiedAt, context: context, kind: kind)
+        onRecorded?(text)
+        return .recorded(recorded)
+    }
+
+    /// Stores a copied image. The secret detector and the text based ignore rules do not apply to
+    /// images; the pause, the blocked apps and the size limit do.
+    private func processImage(
+        _ image: PasteboardImage, source: CopyContext, hasSingleSource: Bool, at copiedAt: Date,
+        pauseGeneration: Int, maximumBytes: Int
+    ) throws -> CaptureOutcome {
+        if image.data.count > maximumBytes { return .skipped(.imageTooLarge) }
+        let context = hasSingleSource ? (contextDetails?.details(for: source) ?? source) : source
+        if control.isPaused || control.pauseGeneration != pauseGeneration {
+            return .skipped(.paused)
+        }
+        return .recorded(try store.recordImage(image, copiedAt: copiedAt, context: context))
     }
 
     /// Hands a detected secret to the sink unless capture was paused meanwhile.

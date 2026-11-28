@@ -56,6 +56,12 @@ public struct SearchService: Sendable {
             parameters.append(.text(excluded))
         }
 
+        if let pasteboardID = filter.pasteboardID {
+            conditions.append(
+                "c.id IN (SELECT content_id FROM pasteboard_items WHERE pasteboard_id = ?)")
+            parameters.append(.int(pasteboardID))
+        }
+
         var eventConditions: [String] = []
         if let appBundleID = filter.appBundleID {
             eventConditions.append("e.app_bundle_id = ?")
@@ -86,9 +92,10 @@ public struct SearchService: Sendable {
 
         if !conditions.isEmpty { inner += "\nWHERE " + conditions.joined(separator: " AND ") }
         let order =
-            indexed.isEmpty && filter.listingOrder == .importance
-            ? "importance DESC, last_copied_at DESC, id DESC"
-            : "score, last_copied_at DESC, id DESC"
+            (filter.pinnedFirst ? "pinned DESC, " : "")
+            + (indexed.isEmpty && filter.listingOrder == .importance
+                ? "importance DESC, last_copied_at DESC, id DESC"
+                : "score, last_copied_at DESC, id DESC")
         inner += "\nORDER BY \(order)\nLIMIT ?"
         parameters.append(.int(Int64(filter.limit)))
 

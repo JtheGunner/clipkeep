@@ -15,8 +15,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var history: HistoryWindowController?
     private var snippetExplorer: SnippetExplorerWindowController?
     private var importer: ImportWindowController?
+    private var templateManager: TemplateManagerWindowController?
     private var paletteHotKey: GlobalHotKey?
     private var snippetHotKey: GlobalHotKey?
+    private var queueHotKey: GlobalHotKey?
+    private var queueController: PasteQueueController?
+    /// Lives as long as the app: copies are appended to it while sequence mode is on.
+    private let pasteQueue = PasteQueue()
     private let systemContext = SystemContext()
     private let secretNotifier = SecretNotifier()
 
@@ -45,6 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let tracker = FrontmostApplicationTracker()
         let systemContext = self.systemContext
         let notifier = secretNotifier
+        let pasteQueue = self.pasteQueue
         Task.detached(priority: .utility) { [weak self] in
             do {
                 let database = try AppDatabase.open()
@@ -102,6 +108,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                             "Capture limits not loaded: \(String(describing: error), privacy: .public)"
                         )
                     })
+                let historyRetention = HistoryRetention.loadOrDefault(
+                    settings: SettingsStore(database: database), database: database,
+                    onError: { error in
+                        Self.logger.error(
+                            "Retention setting not loaded: \(String(describing: error), privacy: .public)"
+                        )
+                    })
                 let snippetStore = SnippetStore(database: database)
                 let snippetPromoter = SnippetPromoter(database: database, store: snippetStore)
                 let snippetCapture = SnippetCapture(
@@ -119,7 +132,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         contextDetails: ContextReader(
                             environment: systemContext.environment,
                             readsSafari: { StatusItemController.readsSafari }),
-                        control: control, snippets: snippetCapture, limits: captureLimits),
+                        control: control, snippets: snippetCapture, limits: captureLimits,
+                        onRecorded: { pasteQueue.appendCopy($0) }),
                     onError: { error in
                         // Never log copied content, only the error.
                         Self.logger.error(
@@ -127,22 +141,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     })
                 let watcher = ClipboardWatcher(poller: poller)
                 watcher.start()
-                await MaintenanceScheduler.start(database: database)
+                await MaintenanceScheduler.start(
+                    database: database, historyRetention: historyRetention)
                 await self?.captureStarted(
                     watcher, control: control, snippetControl: snippetControl,
                     pasteControl: pasteControl, captureLimits: captureLimits,
+                    historyRetention: historyRetention,
                     bitwarden: bitwarden, secrets: parker,
                     search: PaletteSearch(database: database),
                     suggestions: PasteSuggestions(database: database, control: pasteControl),
                     snippets: snippetStore,
+                    templates: TemplateStore(database: database),
                     snippetPromoter: snippetPromoter,
+                    pasteboards: PasteboardStore(database: database),
+                    appearance: AppearanceStore(settings: SettingsStore(database: database)),
                     history: HistoryWindowController(
                         browser: HistoryBrowser(database: database),
                         search: SearchService(database: database),
                         actions: ItemActions(database: database),
                         exporter: MarkdownExporter(database: database),
                         topics: TopicService(database: database), secrets: parker,
-                        bitwarden: bitwarden, promoter: snippetPromoter),
+                        bitwarden: bitwarden, promoter: snippetPromoter,
+                        pasteboards: PasteboardStore(database: database)),
                     importer: ImportWindowController(
                         remover: ImportRemover(database: database),
                         importer: TextImporter(
@@ -180,27 +200,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func captureStarted(
         _ watcher: ClipboardWatcher, control: CaptureControl,
         snippetControl: SnippetCaptureControl, pasteControl: PasteControl,
-        captureLimits: CaptureLimits, bitwarden: BitwardenSync,
+        captureLimits: CaptureLimits, historyRetention: HistoryRetention, bitwarden: BitwardenSync,
         secrets: SecretParker, search: PaletteSearch, suggestions: PasteSuggestions,
         snippets: SnippetStore,
-        snippetPromoter: SnippetPromoter, history: HistoryWindowController,
+        templates: TemplateStore,
+        snippetPromoter: SnippetPromoter, pasteboards: PasteboardStore,
+        appearance: AppearanceStore, history: HistoryWindowController,
         importer: ImportWindowController
     ) {
+        Theme.configure(store: appearance)
         self.watcher = watcher
         self.bitwarden = bitwarden
         statusItemController?.attach(control: control)
+        statusItemController?.attach(appearance: AppearanceWindowController())
         statusItemController?.attach(snippetControl: snippetControl)
         statusItemController?.attach(pasteControl: pasteControl)
         statusItemController?.attach(captureLimits: captureLimits)
+        statusItemController?.attach(historyRetention: historyRetention)
         statusItemController?.attach(snippetPromoter: snippetPromoter)
         statusItemController?.attach(bitwarden: bitwarden)
         statusItemController?.attach(secrets: secrets)
         self.history = history
         statusItemController?.attach(history: history)
+        statusItemController?.attach(pasteboards: PasteboardMenuController(store: pasteboards))
         self.importer = importer
         statusItemController?.attach(importer: importer)
         let palette = PaletteController(
             history: search, snippets: SnippetPaletteSearch(store: snippets),
+            templates: TemplatePaletteSearch(store: templates), queue: pasteQueue,
             deleteSnippet: { id in _ = try snippets.delete(id: id) },
             pasteControl: pasteControl,
             suggestions: suggestions)
@@ -216,12 +243,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if snippetHotKey == nil {
             Self.logger.error("The snippet hotkey Control+Option+S could not be registered")
         }
+        let queueController = PasteQueueController(queue: pasteQueue, pasteControl: pasteControl)
+        self.queueController = queueController
+        // Control + Option + N.
+        queueHotKey = GlobalHotKey(
+            identifier: 3, keyCode: kVK_ANSI_N, modifiers: controlKey | optionKey,
+            action: { [weak queueController] in queueController?.pasteNext() })
+        if queueHotKey == nil {
+            Self.logger.error("The queue hotkey Control+Option+N could not be registered")
+        }
+        statusItemController?.attach(
+            queueController: queueController, hotKeyRegistered: queueHotKey != nil)
         statusItemController?.attach(
             palette: palette, hotKeyRegistered: paletteHotKey != nil,
             snippetHotKeyRegistered: snippetHotKey != nil)
         let explorer = SnippetExplorerWindowController(store: snippets)
         snippetExplorer = explorer
         statusItemController?.attach(snippetExplorer: explorer)
+        let templateManager = TemplateManagerWindowController(store: templates)
+        self.templateManager = templateManager
+        statusItemController?.attach(templateManager: templateManager)
     }
 
     private func captureFailed() {
