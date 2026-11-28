@@ -6,6 +6,8 @@ import os
 enum PaletteMode {
     case history
     case snippets
+    /// The paste queue, in paste order.
+    case queue
 }
 
 /// A panel that can take keyboard input without making Clipkeep the active app.
@@ -24,7 +26,8 @@ private final class PalettePanel: NSPanel {
 }
 
 /// The floating search palette: type to search, arrows to choose, Return to paste, Esc to close,
-/// Tab to switch between history and snippets, Command+Delete to delete a snippet.
+/// Tab to switch between history, snippets and the paste queue, Command+Return to queue an
+/// entry, Command+Delete to delete a snippet or remove a queued entry.
 @MainActor
 final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataSource,
     NSTableViewDelegate, NSWindowDelegate
@@ -37,6 +40,8 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
 
     private let history: any PaletteSource
     private let snippets: any PaletteSource
+    private let queueRows: any PaletteSource
+    private let queue: PasteQueue
     private let deleteSnippet: (Int64) throws -> Void
     private let pasteCoordinator: PasteCoordinator
     private let pasteControl: PasteControl
@@ -50,7 +55,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     private(set) var mode: PaletteMode = .history
 
     init(
-        history: any PaletteSource, snippets: any PaletteSource,
+        history: any PaletteSource, snippets: any PaletteSource, queue: PasteQueue,
         deleteSnippet: @escaping (Int64) throws -> Void,
         pasteControl: PasteControl,
         pasteCoordinator: PasteCoordinator = PasteCoordinator(
@@ -58,6 +63,8 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     ) {
         self.history = history
         self.snippets = snippets
+        self.queue = queue
+        queueRows = PasteQueueSource(queue: queue)
         self.deleteSnippet = deleteSnippet
         self.pasteControl = pasteControl
         self.pasteCoordinator = pasteCoordinator
@@ -186,6 +193,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         switch mode {
         case .history: "Zwischenablage durchsuchen …"
         case .snippets: "Snippets durchsuchen …"
+        case .queue: "Warteschlange (⌥↑ ⌥↓ umordnen, ⌘⌫ entfernen)"
         }
     }
 
@@ -194,9 +202,14 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         field.placeholderString = Self.placeholder(for: mode)
     }
 
-    /// Keeps the query, so the same words search the other source.
+    /// Cycles history, snippets and queue. The query stays, so the same words search the next
+    /// source (the queue ignores it).
     private func switchMode() {
-        setMode(mode == .history ? .snippets : .history)
+        switch mode {
+        case .history: setMode(.snippets)
+        case .snippets: setMode(.queue)
+        case .queue: setMode(.history)
+        }
         reload(query: field.stringValue)
     }
 
@@ -205,7 +218,12 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     /// Runs on the main thread: the query is a few milliseconds, and an answer that is always
     /// current means Return can never copy a row of an older query.
     private func reload(query: String, selecting index: Int = 0) {
-        let source = mode == .history ? history : snippets
+        let source: any PaletteSource
+        switch mode {
+        case .history: source = history
+        case .snippets: source = snippets
+        case .queue: source = queueRows
+        }
         do {
             rows = try source.rows(for: query, now: Date())
         } catch {
@@ -262,7 +280,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     }
 
     /// The front app, unless it is Clipkeep itself: pasting there would land in its own window.
-    private static func frontmostForeignTarget() -> PasteTarget? {
+    static func frontmostForeignTarget() -> PasteTarget? {
         guard let app = NSWorkspace.shared.frontmostApplication,
             app.processIdentifier != ProcessInfo.processInfo.processIdentifier
         else { return nil }
@@ -270,7 +288,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     }
 
     /// The hint shown when an entry was not pasted; nil after a successful paste.
-    private static func notice(for outcome: PasteOutcome) -> String? {
+    static func notice(for outcome: PasteOutcome) -> String? {
         switch outcome {
         case .pasted: nil
         case .copiedOnly(.accessibilityMissing):
@@ -286,6 +304,25 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     private func handleKeyEquivalent(_ event: NSEvent) -> Bool {
         // `isARepeat` is only valid for key events.
         guard event.type == .keyDown else { return false }
+        switch PaletteQueueShortcut.decision(
+            keyCode: Int(event.keyCode), modifiers: event.modifierFlags,
+            isRepeat: event.isARepeat, inQueueView: mode == .queue)
+        {
+        case .notShortcut: break
+        case .consume: return true
+        case .addToQueue:
+            addSelectedToQueue()
+            return true
+        case .moveUp:
+            moveQueueEntry(by: -1)
+            return true
+        case .moveDown:
+            moveQueueEntry(by: 1)
+            return true
+        case .removeFromQueue:
+            removeQueueEntry()
+            return true
+        }
         switch PaletteDeleteShortcut.decision(
             keyCode: Int(event.keyCode), modifiers: event.modifierFlags,
             isRepeat: event.isARepeat, inSnippetMode: mode == .snippets)
@@ -296,6 +333,29 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
             deleteSelectedSnippet()
             return true
         }
+    }
+
+    /// Command+Return: the palette stays open, so several entries can be queued in a row.
+    private func addSelectedToQueue() {
+        let index = table.selectedRow
+        guard rows.indices.contains(index) else { return }
+        if queue.append(rows[index].text) {
+            notice.show("In die Warteschlange gelegt (\(queue.count)).")
+        } else {
+            notice.show("Die Warteschlange ist voll (\(PasteQueue.maximumEntries) Einträge).")
+        }
+    }
+
+    private func moveQueueEntry(by offset: Int) {
+        guard let moved = queue.move(at: table.selectedRow, by: offset) else { return }
+        reload(query: field.stringValue, selecting: moved)
+        table.scrollRowToVisible(moved)
+    }
+
+    private func removeQueueEntry() {
+        let index = table.selectedRow
+        queue.remove(at: index)
+        reload(query: field.stringValue, selecting: index)
     }
 
     private func deleteSelectedSnippet() {

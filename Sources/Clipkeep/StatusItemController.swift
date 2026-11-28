@@ -23,6 +23,12 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private var snippetControl: SnippetCaptureControl?
     private let restoreClipboardItem = NSMenuItem()
     private var pasteControl: PasteControl?
+    private let queueItem = NSMenuItem()
+    private let sequenceModeItem = NSMenuItem()
+    private let pasteNextItem = NSMenuItem()
+    private let showQueueItem = NSMenuItem()
+    private let clearQueueItem = NSMenuItem()
+    private var queueController: PasteQueueController?
     private let snippetBackfillItem = NSMenuItem()
     private var snippetPromoter: SnippetPromoter?
     private var isBackfillingSnippets = false
@@ -98,6 +104,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         restoreClipboardItem.action = #selector(toggleRestoreClipboard)
         restoreClipboardItem.isEnabled = false
         menu.addItem(restoreClipboardItem)
+        makeQueueMenu()
+        menu.addItem(queueItem)
         // The clipboard history and the snippet collection are separate features.
         menu.addItem(.separator())
 
@@ -238,7 +246,73 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         return menu
     }
 
+    private func makeQueueMenu() {
+        let submenu = NSMenu()
+        submenu.autoenablesItems = false
+        sequenceModeItem.title = "Sequenz-Modus (neue Kopien anhängen)"
+        sequenceModeItem.target = self
+        sequenceModeItem.action = #selector(toggleSequenceMode)
+        pasteNextItem.title = "Nächsten Eintrag einfügen"
+        pasteNextItem.target = self
+        pasteNextItem.action = #selector(pasteNextQueued)
+        showQueueItem.title = "Warteschlange anzeigen …"
+        showQueueItem.target = self
+        showQueueItem.action = #selector(showQueue)
+        clearQueueItem.title = "Warteschlange leeren"
+        clearQueueItem.target = self
+        clearQueueItem.action = #selector(clearQueue)
+        for item in [sequenceModeItem, pasteNextItem, showQueueItem, clearQueueItem] {
+            item.isEnabled = false
+            submenu.addItem(item)
+        }
+        queueItem.title = "Warteschlange"
+        queueItem.submenu = submenu
+        queueItem.isEnabled = false
+    }
+
+    /// Shows the number of queued entries in the title and enables what applies right now.
+    private func refreshQueue() {
+        guard let queue = queueController?.queue else { return }
+        let count = queue.count
+        queueItem.title = count == 0 ? "Warteschlange" : "Warteschlange (\(count))"
+        sequenceModeItem.state = queue.isSequenceMode ? .on : .off
+        pasteNextItem.isEnabled = count > 0
+        showQueueItem.isEnabled = palette != nil
+        clearQueueItem.isEnabled = count > 0
+    }
+
+    /// Enables the queue items once the palette and its shortcut exist.
+    func attach(queueController: PasteQueueController, hotKeyRegistered: Bool) {
+        self.queueController = queueController
+        pasteNextItem.title =
+            hotKeyRegistered
+            ? "Nächsten Eintrag einfügen (⌃⌥N)"
+            : "Nächsten Eintrag einfügen (Kurzbefehl ⌃⌥N ist belegt)"
+        queueItem.isEnabled = true
+        sequenceModeItem.isEnabled = true
+        refreshQueue()
+    }
+
+    @objc private func toggleSequenceMode() {
+        guard let queue = queueController?.queue else { return }
+        queue.setSequenceMode(!queue.isSequenceMode)
+    }
+
+    @objc private func pasteNextQueued() {
+        // The menu is still closing; the app that was in front gets the paste afterwards.
+        DispatchQueue.main.async { [queueController] in queueController?.pasteNext() }
+    }
+
+    @objc private func showQueue() {
+        DispatchQueue.main.async { [palette] in palette?.show(mode: .queue) }
+    }
+
+    @objc private func clearQueue() {
+        queueController?.clear()
+    }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
+        refreshQueue()
         refreshBitwarden()
         refreshExceptions()
         launchAtLoginItem.state = launchAtLogin.isEnabled ? .on : .off

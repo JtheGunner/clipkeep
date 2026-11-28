@@ -17,6 +17,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var importer: ImportWindowController?
     private var paletteHotKey: GlobalHotKey?
     private var snippetHotKey: GlobalHotKey?
+    private var queueHotKey: GlobalHotKey?
+    private var queueController: PasteQueueController?
+    /// Lives as long as the app: copies are appended to it while sequence mode is on.
+    private let pasteQueue = PasteQueue()
     private let systemContext = SystemContext()
     private let secretNotifier = SecretNotifier()
 
@@ -45,6 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let tracker = FrontmostApplicationTracker()
         let systemContext = self.systemContext
         let notifier = secretNotifier
+        let pasteQueue = self.pasteQueue
         Task.detached(priority: .utility) { [weak self] in
             do {
                 let database = try AppDatabase.open()
@@ -119,7 +124,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         contextDetails: ContextReader(
                             environment: systemContext.environment,
                             readsSafari: { StatusItemController.readsSafari }),
-                        control: control, snippets: snippetCapture, limits: captureLimits),
+                        control: control, snippets: snippetCapture, limits: captureLimits,
+                        onRecorded: { pasteQueue.appendCopy($0) }),
                     onError: { error in
                         // Never log copied content, only the error.
                         Self.logger.error(
@@ -197,7 +203,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.importer = importer
         statusItemController?.attach(importer: importer)
         let palette = PaletteController(
-            history: search, snippets: SnippetPaletteSearch(store: snippets),
+            history: search, snippets: SnippetPaletteSearch(store: snippets), queue: pasteQueue,
             deleteSnippet: { id in _ = try snippets.delete(id: id) },
             pasteControl: pasteControl)
         self.palette = palette
@@ -212,6 +218,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if snippetHotKey == nil {
             Self.logger.error("The snippet hotkey Control+Option+S could not be registered")
         }
+        let queueController = PasteQueueController(queue: pasteQueue, pasteControl: pasteControl)
+        self.queueController = queueController
+        // Control + Option + N.
+        queueHotKey = GlobalHotKey(
+            identifier: 3, keyCode: kVK_ANSI_N, modifiers: controlKey | optionKey,
+            action: { [weak queueController] in queueController?.pasteNext() })
+        if queueHotKey == nil {
+            Self.logger.error("The queue hotkey Control+Option+N could not be registered")
+        }
+        statusItemController?.attach(
+            queueController: queueController, hotKeyRegistered: queueHotKey != nil)
         statusItemController?.attach(
             palette: palette, hotKeyRegistered: paletteHotKey != nil,
             snippetHotKeyRegistered: snippetHotKey != nil)
