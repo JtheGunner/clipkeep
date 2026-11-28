@@ -19,14 +19,18 @@ public struct SearchFilter: Sendable, Equatable {
     public var kind: String?
     /// Leaves out this kind, for example parked-secret placeholders.
     public var excludedKind: String?
+    /// Only entries in this pasteboard.
+    public var pasteboardID: Int64?
+    /// Lists pinned entries before all others, each group in the usual order.
+    public var pinnedFirst: Bool
     public var limit: Int
     public var listingOrder: ListingOrder
 
     public init(
         appBundleID: String? = nil, copiedAfter: Date? = nil, copiedBefore: Date? = nil,
         sessionID: Int64? = nil, topicID: Int64? = nil, kind: String? = nil,
-        excludedKind: String? = nil, limit: Int = 50,
-        listingOrder: ListingOrder = .recent
+        excludedKind: String? = nil, pasteboardID: Int64? = nil, pinnedFirst: Bool = false,
+        limit: Int = 50, listingOrder: ListingOrder = .recent
     ) {
         self.appBundleID = appBundleID
         self.copiedAfter = copiedAfter
@@ -35,6 +39,8 @@ public struct SearchFilter: Sendable, Equatable {
         self.topicID = topicID
         self.kind = kind
         self.excludedKind = excludedKind
+        self.pasteboardID = pasteboardID
+        self.pinnedFirst = pinnedFirst
         self.limit = limit
         self.listingOrder = listingOrder
     }

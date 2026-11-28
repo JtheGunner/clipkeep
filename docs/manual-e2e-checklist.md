@@ -178,3 +178,13 @@ Needs the `bw` CLI and a test vault; never use your main vault.
 - [ ] After a few minutes of use, sessions and topics are rebuilt without visible lag.
 - [ ] Quitting and relaunching keeps the history; the database file is not readable as plain text.
 - [ ] "Clipkeep beenden" quits cleanly; no stray `bw` process remains.
+
+## 10. Pasteboards
+
+- [ ] "Pasteboards" > "Neues Pasteboard …" creates one; an empty name or an existing name (any case) is refused with a message.
+- [ ] In the history window, "Pasteboard" on an entry adds it (checkmark) and a second click removes it; "Neues Pasteboard …" there creates one and adds the entry.
+- [ ] The pasteboard submenu renames and deletes it; after deleting, its entries are still in the history.
+- [ ] An entry's "Kürzel festlegen …" sets a shortcut; the same shortcut on another entry is refused and names the pasteboard; "Kürzel entfernen" frees it.
+- [ ] Typing the shortcut in the palette shows that entry first; Return pastes it. "@Name" and "@Name text" limit the palette to that pasteboard.
+- [ ] Pinned entries are at the top of the palette and say "angeheftet".
+- [ ] The toolbar filter in the history window shows only the entries of the chosen pasteboard, also while searching.

@@ -67,7 +67,7 @@ public struct RankingService: Sendable {
     }
 
     /// Deletes contents whose last copy is older than the configured retention, except pinned or
-    /// starred ones and those deleted by the user (left to `ItemActions.purgeDeleted`, so the
+    /// starred ones, those in a pasteboard and those deleted by the user (left to `ItemActions.purgeDeleted`, so the
     /// undo window is never cut short).
     /// Does nothing unless `archiveRetentionDays` is set. The period is re-clamped here so even a
     /// policy mutated after creation can never reach into the hot or warm window. Deletes in
@@ -87,6 +87,7 @@ public struct RankingService: Sendable {
     /// of a custom pasteboard, is excluded by one more `AND` line here.
     private static let expiredCondition = """
         pinned = 0 AND starred = 0 AND deleted_at IS NULL AND last_copied_at < ?
+            AND id NOT IN (SELECT content_id FROM pasteboard_items)
             AND id NOT IN (
                 SELECT content_id FROM parked_secrets
                 WHERE content_id IS NOT NULL AND state IN ('parked', 'transferred'))
