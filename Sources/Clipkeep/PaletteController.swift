@@ -35,7 +35,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     private nonisolated static let logger = Logger(
         subsystem: AppInfo.bundleIdentifier, category: "palette")
     private static let width = Metrics.Window.paletteWidth
-    private static let rowHeight = Metrics.Row.palette
+    private var rowHeight: CGFloat { Theme.rowHeight(Metrics.Row.palette) }
     private static let visibleRows: CGFloat = 8
 
     private let history: any PaletteSource
@@ -51,6 +51,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     private let panel: PalettePanel
     private let field = NSSearchField()
     private let table = NSTableView()
+    private var appearanceObserver: NSObjectProtocol?
     private var rows: [PaletteRow] = []
     private(set) var mode: PaletteMode = .history
 
@@ -74,6 +75,15 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
             backing: .buffered, defer: true)
         super.init()
         buildPanel()
+        appearanceObserver = Theme.observe { [weak self] in self?.applyAppearance() }
+    }
+
+    /// Restyles the open or hidden palette after the user changed the look.
+    private func applyAppearance() {
+        field.font = Typography.paletteInput
+        table.rowHeight = rowHeight
+        table.reloadData()
+        resizePanel()
     }
 
     private func buildPanel() {
@@ -105,7 +115,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         column.width = Self.width - 2 * (Metrics.Space.xs + Metrics.Space.s)
         table.addTableColumn(column)
         table.headerView = nil
-        table.rowHeight = Self.rowHeight
+        table.rowHeight = rowHeight
         table.backgroundColor = .clear
         table.dataSource = self
         table.delegate = self
@@ -181,8 +191,8 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     private func resizePanel() {
         let shown = min(CGFloat(max(rows.count, 1)), Self.visibleRows)
         let height =
-            Metrics.Space.l + Metrics.Control.paletteField + Metrics.Space.s
-            + shown * Self.rowHeight + Metrics.Space.s
+            Metrics.Space.l + Theme.controlHeight(Metrics.Control.paletteField) + Metrics.Space.s
+            + shown * rowHeight + Metrics.Space.s
         var frame = panel.frame
         frame.origin.y += frame.height - height
         frame.size = NSSize(width: Self.width, height: height)
@@ -250,6 +260,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         case #selector(NSResponder.moveDown(_:)): moveSelection(by: 1)
         case #selector(NSResponder.moveUp(_:)): moveSelection(by: -1)
         case #selector(NSResponder.insertNewline(_:)): chooseSelected()
+        case #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)): chooseFilter()
         case #selector(NSResponder.cancelOperation(_:)): hide()
         case #selector(NSResponder.insertTab(_:)), #selector(NSResponder.insertBacktab(_:)):
             switchMode()
@@ -265,10 +276,10 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         table.scrollRowToVisible(next)
     }
 
-    private func chooseSelected() {
+    private func chooseSelected(filter: TextFilter? = nil) {
         let index = table.selectedRow
         guard rows.indices.contains(index) else { return }
-        let text = rows[index].text
+        let text = filter?.apply(to: rows[index].text) ?? rows[index].text
         let target = pasteTarget
         let restorePrevious = pasteControl.restoresClipboard
         hide()
@@ -277,6 +288,28 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
                 text, into: target, restorePrevious: restorePrevious)
             if let message = Self.notice(for: outcome) { notice.show(message) }
         }
+    }
+
+    /// Option+Return: lets the user pick a filter, then pastes the selected entry transformed.
+    /// The entry itself is not changed.
+    private func chooseFilter() {
+        guard rows.indices.contains(table.selectedRow) else { return }
+        let menu = NSMenu(title: "Einfügen mit Filter …")
+        for filter in TextFilter.allCases {
+            let item = NSMenuItem(
+                title: filter.title, action: #selector(filterPicked(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = filter.rawValue
+            menu.addItem(item)
+        }
+        let row = table.rect(ofRow: table.selectedRow)
+        menu.popUp(positioning: nil, at: NSPoint(x: row.minX, y: row.maxY), in: table)
+    }
+
+    @objc private func filterPicked(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let filter = TextFilter(rawValue: raw)
+        else { return }
+        chooseSelected(filter: filter)
     }
 
     /// The front app, unless it is Clipkeep itself: pasting there would land in its own window.
@@ -384,6 +417,10 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     // MARK: - Table
 
     func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
+
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
+        IconAwareRowView()
+    }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int)
         -> NSView?

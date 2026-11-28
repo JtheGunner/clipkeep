@@ -173,6 +173,8 @@ Needs the `bw` CLI and a test vault; never use your main vault.
 
 ## 9. Upkeep and quit
 
+- [ ] "Aufbewahrung" offers "Für immer" (checked by default), "30 Tage", "90 Tage" and "365 Tage". Choosing a period when entries older than that exist (not pinned or starred) shows an alert with their number; "Abbrechen" keeps "Für immer", "Bereinigen" checks the period. Choosing the same period again later asks nothing; choosing a period when nothing would be deleted asks nothing. The choice survives a restart.
+- [ ] After the next maintenance pass (about a minute after launch) the old entries are gone from the palette and history window; pinned and starred entries, snippets and entries in the bin remain. "Für immer" deletes nothing.
 - [ ] After a few minutes of use, sessions and topics are rebuilt without visible lag.
 - [ ] Quitting and relaunching keeps the history; the database file is not readable as plain text.
 - [ ] "Clipkeep beenden" quits cleanly; no stray `bw` process remains.

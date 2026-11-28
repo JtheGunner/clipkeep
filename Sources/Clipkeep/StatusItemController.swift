@@ -10,6 +10,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let launchAtLogin: LaunchAtLoginController
     private let launchAtLoginItem = NSMenuItem()
+    private let appearanceItem = NSMenuItem()
+    private var appearanceWindow: AppearanceWindowController?
     private let errorItem = NSMenuItem()
     private let captureItem = NSMenuItem()
     private let pasteboardAccess: any PasteboardAccessProvider
@@ -35,6 +37,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let ignoreAppItem = NSMenuItem()
     private let ignoredAppsItem = NSMenuItem()
     private let captureLimitsItem = NSMenuItem()
+    private let retentionItem = NSMenuItem()
+    private var historyRetention: HistoryRetention?
     private var captureLimits: CaptureLimits?
     private static let minimumLengthPresets = [1, 2, 5, 10]
     private static let maximumLengthPresets = [10_000, 100_000, 1_000_000]
@@ -158,6 +162,10 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         captureLimitsItem.submenu = NSMenu()
         captureLimitsItem.isEnabled = false
         menu.addItem(captureLimitsItem)
+        retentionItem.title = "Aufbewahrung"
+        retentionItem.submenu = NSMenu()
+        retentionItem.isEnabled = false
+        menu.addItem(retentionItem)
         menu.addItem(.separator())
 
         paletteItem.image = Symbols.image("magnifyingglass", nil)
@@ -167,6 +175,13 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         importItem.image = Symbols.image("square.and.arrow.down", nil)
         removeImportItem.image = Symbols.image("trash", nil)
         ignoreAppItem.image = Symbols.image("nosign", nil)
+
+        appearanceItem.title = "Erscheinungsbild …"
+        appearanceItem.image = Symbols.image("paintbrush", nil)
+        appearanceItem.target = self
+        appearanceItem.action = #selector(openAppearance)
+        appearanceItem.isEnabled = false
+        menu.addItem(appearanceItem)
 
         launchAtLoginItem.title = "Beim Anmelden starten"
         launchAtLoginItem.target = self
@@ -329,6 +344,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         refreshPasteboardAccess()
         refreshIgnoredApps()
         refreshCaptureLimits()
+        refreshRetention()
         updateIcon()
         let status = systemContext.permissionStatus
         accessibilityItem.title =
@@ -399,6 +415,60 @@ final class StatusItemController: NSObject, NSMenuDelegate {
                 title: "Maximallänge", presets: Self.maximumLengthPresets,
                 current: captureLimits.maximumLength, action: #selector(chooseMaximumLength(_:))))
         captureLimitsItem.submenu = submenu
+    }
+
+    /// Enables the retention menu once the database is open.
+    func attach(historyRetention: HistoryRetention) {
+        self.historyRetention = historyRetention
+        retentionItem.isEnabled = true
+    }
+
+    private static let retentionTitles: [(RetentionPeriod, String)] = [
+        (.forever, "Für immer"), (.days30, "30 Tage"), (.days90, "90 Tage"),
+        (.days365, "365 Tage"),
+    ]
+
+    /// Rebuilds the "Aufbewahrung" submenu so it shows the current choice.
+    private func refreshRetention() {
+        guard let historyRetention else { return }
+        let submenu = NSMenu()
+        submenu.autoenablesItems = false
+        for (period, title) in Self.retentionTitles {
+            let item = NSMenuItem(
+                title: title, action: #selector(chooseRetention(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = period.rawValue
+            item.state = period == historyRetention.period ? .on : .off
+            submenu.addItem(item)
+        }
+        retentionItem.submenu = submenu
+    }
+
+    /// Saves the period; a period that would delete entries is confirmed with their number first.
+    @objc private func chooseRetention(_ sender: NSMenuItem) {
+        guard let historyRetention,
+            let period = (sender.representedObject as? String).flatMap(RetentionPeriod.init)
+        else { return }
+        do {
+            switch try historyRetention.choose(period) {
+            case .applied:
+                return
+            case .needsConfirmation(let affected):
+                let title = Self.retentionTitles.first { $0.0 == period }?.1 ?? period.rawValue
+                let alert = NSAlert()
+                alert.messageText = "Verlauf nach \(title) bereinigen?"
+                alert.informativeText =
+                    "\(affected) Einträge, die älter sind und weder favorisiert noch angeheftet sind, werden beim nächsten Wartungslauf unwiderruflich gelöscht. Snippets bleiben erhalten. Diese Rückfrage kommt für diese Frist nur einmal."
+                alert.alertStyle = .warning
+                alert.addButton(withTitle: "Bereinigen")
+                alert.addButton(withTitle: "Abbrechen")
+                NSApp.activate(ignoringOtherApps: true)
+                guard alert.runModal() == .alertFirstButtonReturn else { return }
+                try historyRetention.confirm(period)
+            }
+        } catch {
+            showSaveProblem()
+        }
     }
 
     private func lengthMenuItem(title: String, presets: [Int], current: Int, action: Selector)
@@ -537,6 +607,17 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     @objc private func openSnippetExplorer() {
         DispatchQueue.main.async { [snippetExplorer] in snippetExplorer?.show() }
+    }
+
+    /// Enables the appearance settings once the look is loaded from the database, so a change is
+    /// saved.
+    func attach(appearance: AppearanceWindowController) {
+        appearanceWindow = appearance
+        appearanceItem.isEnabled = true
+    }
+
+    @objc private func openAppearance() {
+        DispatchQueue.main.async { [appearanceWindow] in appearanceWindow?.show() }
     }
 
     func attach(history: HistoryWindowController) {
