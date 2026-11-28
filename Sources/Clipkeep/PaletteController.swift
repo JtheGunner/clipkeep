@@ -23,7 +23,7 @@ private final class PalettePanel: NSPanel {
     }
 }
 
-/// The floating search palette: type to search, arrows to choose, Return to copy, Esc to close,
+/// The floating search palette: type to search, arrows to choose, Return to paste, Esc to close,
 /// Tab to switch between history and snippets, Command+Delete to delete a snippet.
 @MainActor
 final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataSource,
@@ -38,7 +38,11 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     private let history: any PaletteSource
     private let snippets: any PaletteSource
     private let deleteSnippet: (Int64) throws -> Void
-    private let copyWriter: OwnCopyWriter
+    private let pasteCoordinator: PasteCoordinator
+    private let pasteControl: PasteControl
+    private let notice = NoticeHUD()
+    /// The app that was in front when the palette opened; Return pastes into it.
+    private var pasteTarget: PasteTarget?
     private let panel: PalettePanel
     private let field = NSSearchField()
     private let table = NSTableView()
@@ -49,12 +53,15 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     init(
         history: any PaletteSource, snippets: any PaletteSource,
         deleteSnippet: @escaping (Int64) throws -> Void,
-        copyWriter: OwnCopyWriter = OwnCopyWriter()
+        pasteControl: PasteControl,
+        pasteCoordinator: PasteCoordinator = PasteCoordinator(
+            writer: OwnCopyWriter(), system: SystemPaste())
     ) {
         self.history = history
         self.snippets = snippets
         self.deleteSnippet = deleteSnippet
-        self.copyWriter = copyWriter
+        self.pasteControl = pasteControl
+        self.pasteCoordinator = pasteCoordinator
         panel = PalettePanel(
             contentRect: NSRect(x: 0, y: 0, width: Self.width, height: 400),
             styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView],
@@ -149,6 +156,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     }
 
     func show(mode: PaletteMode = .history) {
+        if !isVisible { pasteTarget = Self.frontmostForeignTarget() }
         setMode(mode)
         field.stringValue = ""
         reload(query: "")
@@ -252,8 +260,36 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     private func chooseSelected() {
         let index = table.selectedRow
         guard rows.indices.contains(index) else { return }
-        copyWriter.copy(rows[index].text)
+        let text = rows[index].text
+        let target = pasteTarget
+        let restorePrevious = pasteControl.restoresClipboard
         hide()
+        Task { [pasteCoordinator, notice] in
+            let outcome = await pasteCoordinator.paste(
+                text, into: target, restorePrevious: restorePrevious)
+            if let message = Self.notice(for: outcome) { notice.show(message) }
+        }
+    }
+
+    /// The front app, unless it is Clipkeep itself: pasting there would land in its own window.
+    private static func frontmostForeignTarget() -> PasteTarget? {
+        guard let app = NSWorkspace.shared.frontmostApplication,
+            app.processIdentifier != ProcessInfo.processInfo.processIdentifier
+        else { return nil }
+        return PasteTarget(processID: app.processIdentifier, bundleID: app.bundleIdentifier)
+    }
+
+    /// The hint shown when an entry was not pasted; nil after a successful paste.
+    private static func notice(for outcome: PasteOutcome) -> String? {
+        switch outcome {
+        case .pasted: nil
+        case .copiedOnly(.accessibilityMissing):
+            "Nur kopiert – zum Einfügen Bedienungshilfen im Menü erlauben."
+        case .copiedOnly(.noTargetApp): "Nur kopiert – keine andere App im Vordergrund."
+        case .copiedOnly(.focusNotReturned):
+            "Nur kopiert – die vorherige App ließ sich nicht aktivieren."
+        case .copyFailed: "Kopieren fehlgeschlagen."
+        }
     }
 
     /// Command+Delete in snippet mode; in history mode it stays a text edit of the query.

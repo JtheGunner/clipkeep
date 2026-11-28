@@ -26,7 +26,8 @@ public enum SnippetFilter {
     }
 
     private static let rejectedKinds: Set<ContentKind> = [
-        .url, .email, .path, .number, .json, .stacktrace, .secret,
+        .url, .email, .path, .number, .color, .phone, .json, .stacktrace,
+        .secret,
     ]
 
     public static func evaluate(_ text: String) -> SnippetLanguage? {
