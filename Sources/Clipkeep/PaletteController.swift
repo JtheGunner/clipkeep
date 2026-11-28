@@ -325,6 +325,10 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     /// The entry itself is not changed.
     private func chooseFilter() {
         guard rows.indices.contains(table.selectedRow) else { return }
+        guard mode != .templates else {
+            notice.show("Filter gelten nicht für Templates.")
+            return
+        }
         let menu = NSMenu(title: "Einfügen mit Filter …")
         for filter in TextFilter.allCases {
             let item = NSMenuItem(
@@ -403,6 +407,10 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     private func addSelectedToQueue() {
         let index = table.selectedRow
         guard rows.indices.contains(index) else { return }
+        guard mode != .templates else {
+            notice.show("Templates lassen sich nicht in die Warteschlange legen.")
+            return
+        }
         if queue.append(rows[index].text) {
             notice.show("In die Warteschlange gelegt (\(queue.count)).")
         } else {
