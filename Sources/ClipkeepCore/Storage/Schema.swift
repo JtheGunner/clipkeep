@@ -1,8 +1,8 @@
 public enum Schema {
-    public static let latestVersion = 15
+    public static let latestVersion = 16
     public static let migrations = [
         version1, version2, version3, version4, version5, version6, version7, version8, version9,
-        version10, version11, version12, version13, version14, version15,
+        version10, version11, version12, version13, version14, version15, version16,
     ]
     public static let migrator = Migrator(migrations: migrations)
 
@@ -441,4 +441,35 @@ public enum Schema {
             "INSERT INTO snippets_fts(snippets_fts) VALUES ('rebuild')",
         ],
         step: SnippetShapeMigration.run)
+
+    /// Pasteboards: named groups of history entries that no automatic cleanup removes. `name_key`
+    /// is the folded name, so names are unique regardless of case. A shortcut belongs to one entry
+    /// in one pasteboard and is unique across all pasteboards, so typing it names exactly one entry.
+    /// Deleting a pasteboard only removes its memberships, never the entries.
+    private static let version15 = Migration(
+        version: 15,
+        statements: [
+            """
+            CREATE TABLE pasteboards (
+                id INTEGER PRIMARY KEY,
+                name TEXT NOT NULL,
+                name_key TEXT NOT NULL UNIQUE,
+                created_at REAL NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE pasteboard_items (
+                pasteboard_id INTEGER NOT NULL REFERENCES pasteboards(id) ON DELETE CASCADE,
+                content_id INTEGER NOT NULL REFERENCES contents(id) ON DELETE CASCADE,
+                shortcut TEXT,
+                added_at REAL NOT NULL,
+                PRIMARY KEY (pasteboard_id, content_id)
+            )
+            """,
+            "CREATE INDEX pasteboard_items_content_id ON pasteboard_items(content_id)",
+            """
+            CREATE UNIQUE INDEX pasteboard_items_shortcut ON pasteboard_items(shortcut)
+            WHERE shortcut IS NOT NULL
+            """,
+        ])
 }

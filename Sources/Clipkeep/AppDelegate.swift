@@ -154,6 +154,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     search: PaletteSearch(database: database), snippets: snippetStore,
                     templates: TemplateStore(database: database),
                     snippetPromoter: snippetPromoter,
+                    pasteboards: PasteboardStore(database: database),
                     appearance: AppearanceStore(settings: SettingsStore(database: database)),
                     history: HistoryWindowController(
                         browser: HistoryBrowser(database: database),
@@ -161,7 +162,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         actions: ItemActions(database: database),
                         exporter: MarkdownExporter(database: database),
                         topics: TopicService(database: database), secrets: parker,
-                        bitwarden: bitwarden, promoter: snippetPromoter),
+                        bitwarden: bitwarden, promoter: snippetPromoter,
+                        pasteboards: PasteboardStore(database: database)),
                     importer: ImportWindowController(
                         remover: ImportRemover(database: database),
                         importer: TextImporter(
@@ -203,8 +205,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         captureLimits: CaptureLimits, historyRetention: HistoryRetention, bitwarden: BitwardenSync,
         secrets: SecretParker, search: PaletteSearch, snippets: SnippetStore,
         templates: TemplateStore,
-        snippetPromoter: SnippetPromoter, appearance: AppearanceStore,
-        history: HistoryWindowController,
+        snippetPromoter: SnippetPromoter, pasteboards: PasteboardStore,
+        appearance: AppearanceStore, history: HistoryWindowController,
         importer: ImportWindowController
     ) {
         Theme.configure(store: appearance)
@@ -221,6 +223,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItemController?.attach(secrets: secrets)
         self.history = history
         statusItemController?.attach(history: history)
+        statusItemController?.attach(pasteboards: PasteboardMenuController(store: pasteboards))
         self.importer = importer
         statusItemController?.attach(importer: importer)
         let palette = PaletteController(

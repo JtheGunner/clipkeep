@@ -72,6 +72,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let removeImportItem = NSMenuItem()
     private var importer: ImportWindowController?
     private var history: HistoryWindowController?
+    private var pasteboardMenu: PasteboardMenuController?
     private let exceptionsItem = NSMenuItem()
     private var secrets: SecretParker?
     private var control: CaptureControl?
@@ -686,6 +687,13 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     func attach(history: HistoryWindowController) {
         self.history = history
         historyItem.isEnabled = true
+    }
+
+    /// Adds the "Pasteboards" submenu below the history item once the database is open.
+    func attach(pasteboards: PasteboardMenuController) {
+        pasteboardMenu = pasteboards
+        guard let menu = statusItem.menu else { return }
+        menu.insertItem(pasteboards.item, at: menu.index(of: historyItem) + 1)
     }
 
     func attach(importer: ImportWindowController) {

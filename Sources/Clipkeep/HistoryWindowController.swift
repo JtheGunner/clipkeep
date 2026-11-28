@@ -112,11 +112,14 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSOutlineViewDa
     private let secrets: SecretParker
     private let bitwarden: BitwardenSync
     private let promoter: SnippetPromoter
+    private let pasteboards: PasteboardStore
 
     private let window: NSWindow
     private let modeControl = NSSegmentedControl(
         labels: ["Tag", "Themen"], trackingMode: .selectOne, target: nil, action: nil)
     private let entityMenu = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let pasteboardMenu = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let pasteboardButton = NSPopUpButton(frame: .zero, pullsDown: true)
     private let searchField = NSSearchField()
     private let allNode = AllNode()
     private let rightSplit = NSSplitView()
@@ -142,6 +145,8 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSOutlineViewDa
     private var mode = Mode.days
     private var entityChoices: [EntityChoice] = []
     private var entityFilter: EntityFilter?
+    private var pasteboardChoices: [NamedPasteboard] = []
+    private var pasteboardFilter: NamedPasteboard?
     private var timeline = DayTimeline()
     private var daysExhausted = false
     private var dayNodes: [DayNode] = []
@@ -168,10 +173,11 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSOutlineViewDa
     init(
         browser: HistoryBrowser, search: SearchService, actions: ItemActions,
         exporter: MarkdownExporter, topics: TopicService, secrets: SecretParker,
-        bitwarden: BitwardenSync, promoter: SnippetPromoter,
+        bitwarden: BitwardenSync, promoter: SnippetPromoter, pasteboards: PasteboardStore,
         copyWriter: OwnCopyWriter = OwnCopyWriter()
     ) {
         self.promoter = promoter
+        self.pasteboards = pasteboards
         self.topics = topics
         self.secrets = secrets
         self.bitwarden = bitwarden
@@ -210,6 +216,7 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSOutlineViewDa
         searchField.stringValue = ""
         lastDeletedID = nil
         reloadEntityMenu()
+        reloadPasteboardMenu()
         reloadLeft()
         startWatchingForChanges()
         NSApp.activate(ignoringOtherApps: true)
@@ -303,6 +310,9 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSOutlineViewDa
         entityMenu.action = #selector(entityChanged)
         // Plain text with the chevrons; the border shows only under the mouse, like a system popup.
         entityMenu.showsBorderOnlyWhileMouseInside = true
+        pasteboardMenu.target = self
+        pasteboardMenu.action = #selector(pasteboardFilterChanged)
+        pasteboardMenu.showsBorderOnlyWhileMouseInside = true
         modeControl.setImage(Symbols.image("calendar", "Tag"), forSegment: 0)
         modeControl.setImage(Symbols.image("tag", "Themen"), forSegment: 1)
         modeControl.setLabel("", forSegment: 0)
@@ -356,12 +366,13 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSOutlineViewDa
 
     private static let modeItem = NSToolbarItem.Identifier("mode")
     private static let entityItem = NSToolbarItem.Identifier("entity")
+    private static let pasteboardItem = NSToolbarItem.Identifier("pasteboard")
     private static let searchItem = NSToolbarItem.Identifier("search")
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
         [
             .toggleSidebar, .sidebarTrackingSeparator, Self.modeItem, Self.entityItem,
-            .flexibleSpace, Self.searchItem,
+            Self.pasteboardItem, .flexibleSpace, Self.searchItem,
         ]
     }
 
@@ -383,6 +394,11 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSOutlineViewDa
             let item = NSToolbarItem(itemIdentifier: itemIdentifier)
             item.label = "Filter"
             item.view = entityMenu
+            return item
+        case Self.pasteboardItem:
+            let item = NSToolbarItem(itemIdentifier: itemIdentifier)
+            item.label = "Pasteboard"
+            item.view = pasteboardMenu
             return item
         case Self.searchItem:
             let item = NSSearchToolbarItem(itemIdentifier: itemIdentifier)
@@ -536,8 +552,12 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSOutlineViewDa
         fetchButton.image = Symbols.image("key", nil)
         notSecretButton.image = Symbols.image("lock.open", nil)
         snippetButton.image = Symbols.image("chevron.left.forwardslash.chevron.right", nil)
+        pasteboardButton.bezelStyle = .rounded
+        pasteboardButton.target = self
+        pasteboardButton.action = #selector(pasteboardToggled(_:))
         let buttons = NSStackView(views: [
-            copyButton, pinButton, starButton, snippetButton, deleteButton, undoButton,
+            copyButton, pinButton, starButton, pasteboardButton, snippetButton, deleteButton,
+            undoButton,
             exportButton, fetchButton, notSecretButton,
         ])
         buttons.orientation = .horizontal
@@ -631,6 +651,50 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSOutlineViewDa
             entityMenu.selectItem(at: 0)
         }
     }
+
+    /// Rebuilds the pasteboard filter and keeps the chosen pasteboard if it still exists.
+    private func reloadPasteboardMenu() {
+        do {
+            pasteboardChoices = try pasteboards.list()
+        } catch {
+            Self.logger.error("Pasteboards failed: \(String(describing: error), privacy: .public)")
+            pasteboardChoices = []
+        }
+        pasteboardMenu.removeAllItems()
+        pasteboardMenu.addItem(withTitle: "Alle Pasteboards")
+        for board in pasteboardChoices {
+            pasteboardMenu.addItem(withTitle: "\(board.name) (\(board.entryCount))")
+        }
+        if let current = pasteboardFilter,
+            let index = pasteboardChoices.firstIndex(where: { $0.id == current.id })
+        {
+            pasteboardFilter = pasteboardChoices[index]
+            pasteboardMenu.selectItem(at: index + 1)
+        } else {
+            pasteboardFilter = nil
+            pasteboardMenu.selectItem(at: 0)
+        }
+    }
+
+    /// Fills the "Pasteboard" pull-down for the shown entry: one item per pasteboard, checked when
+    /// the entry is in it, and one to create a pasteboard for it.
+    private func reloadPasteboardButton() {
+        pasteboardButton.removeAllItems()
+        pasteboardButton.addItem(withTitle: "Pasteboard")
+        guard let detail else { return }
+        let memberships = Set((try? pasteboards.pasteboardIDs(containing: detail.contentID)) ?? [])
+        for board in pasteboardChoices {
+            pasteboardButton.addItem(withTitle: board.name)
+            let item = pasteboardButton.lastItem
+            item?.representedObject = board.id
+            item?.state = memberships.contains(board.id) ? .on : .off
+        }
+        if !pasteboardChoices.isEmpty { pasteboardButton.menu?.addItem(.separator()) }
+        pasteboardButton.addItem(withTitle: "Neues Pasteboard …")
+        pasteboardButton.lastItem?.representedObject = Self.newPasteboardMarker
+    }
+
+    private static let newPasteboardMarker = "new"
 
     /// Starts over with the first page of the current mode.
     private func reloadLeft() {
@@ -758,6 +822,61 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSOutlineViewDa
         entityFilter = index > 0 ? entityChoices[index - 1].filter : nil
         selectScope(.all, header: "")
         reloadLeft()
+    }
+
+    @objc private func pasteboardFilterChanged() {
+        let index = pasteboardMenu.indexOfSelectedItem
+        pasteboardFilter = index > 0 ? pasteboardChoices[index - 1] : nil
+        reloadRows()
+    }
+
+    @objc private func pasteboardToggled(_ sender: NSPopUpButton) {
+        guard let detail, let chosen = sender.selectedItem?.representedObject else { return }
+        do {
+            if chosen as? String == Self.newPasteboardMarker {
+                guard let name = Self.askForPasteboardName() else { return }
+                let board = try pasteboards.create(name: name)
+                try pasteboards.add(contentID: detail.contentID, to: board.id)
+            } else if let boardID = chosen as? Int64 {
+                let isMember = try pasteboards.pasteboardIDs(containing: detail.contentID)
+                    .contains(boardID)
+                if isMember {
+                    try pasteboards.remove(contentID: detail.contentID, from: boardID)
+                } else {
+                    try pasteboards.add(contentID: detail.contentID, to: boardID)
+                }
+            }
+        } catch PasteboardError.nameTaken {
+            Self.showPasteboardProblem("Ein Pasteboard mit diesem Namen gibt es schon.")
+        } catch PasteboardError.emptyName {
+            Self.showPasteboardProblem("Der Name darf nicht leer sein.")
+        } catch {
+            Self.logger.error("Pasteboard failed: \(String(describing: error), privacy: .public)")
+        }
+        reloadPasteboardMenu()
+        reloadPasteboardButton()
+        if pasteboardFilter != nil { reloadRows() }
+    }
+
+    private static func askForPasteboardName() -> String? {
+        let alert = NSAlert()
+        alert.messageText = "Neues Pasteboard"
+        alert.informativeText = "Der Eintrag wird dem Pasteboard hinzugefügt."
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
+        alert.accessoryView = field
+        alert.addButton(withTitle: "Anlegen")
+        alert.addButton(withTitle: "Abbrechen")
+        NSApp.activate(ignoringOtherApps: true)
+        alert.window.initialFirstResponder = field
+        guard alert.runModal() == .alertFirstButtonReturn else { return nil }
+        return field.stringValue
+    }
+
+    private static func showPasteboardProblem(_ message: String) {
+        let alert = NSAlert()
+        alert.messageText = "Pasteboard nicht geändert"
+        alert.informativeText = message
+        alert.runModal()
     }
 
     private var selectedSessionID: Int64? {
@@ -1066,14 +1185,15 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSOutlineViewDa
         var note = ""
         defer { searchNote = note }
         do {
-            if query.isEmpty, case .session(let id) = scope {
+            if query.isEmpty, pasteboardFilter == nil, case .session(let id) = scope {
                 let page = try browser.entries(inSession: id, limit: Self.entryPageSize)
                 rows = page.map { HistoryRow(entry: $0, format: format) }
                 entryCursor = page.last
                 entriesExhausted = page.count < Self.entryPageSize
             } else {
-                let hits = try search.search(
-                    query, filter: scope.filter(limit: Self.searchLimit))
+                var filter = scope.filter(limit: Self.searchLimit)
+                filter.pasteboardID = pasteboardFilter?.id
+                let hits = try search.search(query, filter: filter)
                 rows = hits.map { HistoryRow(hit: $0, format: format) }
                 if hits.count == Self.searchLimit {
                     note = "Zeigt die ersten \(Self.searchLimit) Treffer – Suche eingrenzen."
@@ -1092,7 +1212,9 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSOutlineViewDa
     }
 
     private func loadMoreEntries() {
-        guard !entriesExhausted, !isLoading, query.isEmpty, case .session(let id) = scope else {
+        guard !entriesExhausted, !isLoading, query.isEmpty, pasteboardFilter == nil,
+            case .session(let id) = scope
+        else {
             return
         }
         isLoading = true
@@ -1273,6 +1395,7 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSOutlineViewDa
         snippetNote = ""
         contentView.string = rows.isEmpty ? "Keine Einträge." : "Eintrag auswählen."
         infoView.string = ""
+        reloadPasteboardButton()
         updateButtons()
     }
 
@@ -1297,6 +1420,7 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSOutlineViewDa
             showNoDetail()
             return
         }
+        reloadPasteboardButton()
         updateButtons()
     }
 
@@ -1334,6 +1458,7 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSOutlineViewDa
         copyButton.isEnabled = detail != nil && !isSecret
         snippetButton.isEnabled = detail != nil && !isSecret
         pinButton.isEnabled = detail != nil
+        pasteboardButton.isEnabled = detail != nil
         starButton.isEnabled = detail != nil
         deleteButton.isEnabled = detail != nil
         let isPinned = detail?.isPinned == true
