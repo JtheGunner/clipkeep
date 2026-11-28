@@ -21,6 +21,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let secretNotifier = SecretNotifier()
 
     func applicationWillFinishLaunching(_ notification: Notification) {
+        // Before anything reads a preference: settings changed under Clipkeep stay as they were.
+        let carriedOver = LegacyDefaultsMigration(keys: [StatusItemController.readsSafariKey]).run()
+        if !carriedOver.isEmpty {
+            Self.logger.info(
+                "Carried over Clipkeep preferences: \(carriedOver.joined(separator: ", "), privacy: .public)"
+            )
+        }
         // The delegate must exist before launch ends to receive the action that started the app.
         secretNotifier.start()
     }
