@@ -8,14 +8,25 @@ private final class MemoryVault: SecretVault, @unchecked Sendable {
     private let lock = NSLock()
     private var items: [String: String] = [:]
     var failStore = false
+    /// Every call fails, like a Keychain item whose access the user declined.
+    var failAll = false
 
     func store(_ secret: String, key: String) throws {
-        if failStore { throw SecretVaultError.keychain(-1) }
+        if failStore || failAll { throw SecretVaultError.keychain(-1) }
         lock.withLock { items[key] = secret }
     }
-    func read(key: String) throws -> String? { lock.withLock { items[key] } }
-    func delete(key: String) throws { lock.withLock { _ = items.removeValue(forKey: key) } }
-    func keys() throws -> [String] { lock.withLock { Array(items.keys) } }
+    func read(key: String) throws -> String? {
+        if failAll { throw SecretVaultError.keychain(-1) }
+        return lock.withLock { items[key] }
+    }
+    func delete(key: String) throws {
+        if failAll { throw SecretVaultError.keychain(-1) }
+        lock.withLock { _ = items.removeValue(forKey: key) }
+    }
+    func keys() throws -> [String] {
+        if failAll { throw SecretVaultError.keychain(-1) }
+        return lock.withLock { Array(items.keys) }
+    }
     /// Parked secrets, without the vault entry that holds the fingerprint key.
     var values: [String] {
         lock.withLock { items.filter { $0.key != SecretParker.fingerprintKeyName }.map(\.value) }
@@ -255,6 +266,32 @@ private final class ErrorBox: @unchecked Sendable {
         #expect(try fixture.parker.secret(id: ids[0])?.state == .lost)
         #expect(try fixture.parker.secret(id: ids[1])?.state == .deleted)
         #expect(try fixture.parker.pending().isEmpty)
+    }
+
+    @Test func anUnreadableVaultLeavesParkedRowsAloneAndStoresNoNewSecret() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        _ = try fixture.pipeline.process(
+            PasteboardSnapshot(changeCount: 1, text: secret), source: browser, at: base)
+        _ = try fixture.pipeline.process(
+            PasteboardSnapshot(changeCount: 2, text: "other " + secret), source: browser,
+            at: base.addingTimeInterval(1))
+        let ids = try fixture.parker.pending().map(\.id)
+        try fixture.parker.markTransferred(id: ids[1])
+        let contentsBefore = try fixture.count("contents")
+        fixture.vault.failAll = true
+
+        #expect(throws: SecretVaultError.self) { try fixture.parker.reconcile() }
+        let outcome = try fixture.pipeline.process(
+            PasteboardSnapshot(changeCount: 3, text: "third " + secret), source: browser,
+            at: base.addingTimeInterval(2))
+
+        #expect(outcome == .skipped(.secret))
+        #expect(try fixture.parker.secret(id: ids[0])?.state == .parked)
+        #expect(try fixture.parker.secret(id: ids[1])?.state == .transferred)
+        #expect(try fixture.count("parked_secrets") == 2)
+        #expect(try fixture.count("contents") == contentsBefore)
+        #expect(try allStoredText(fixture.database).allSatisfy { !$0.contains("third") })
     }
 
     @Test func retentionKeepsPlaceholdersOfLiveSecrets() throws {

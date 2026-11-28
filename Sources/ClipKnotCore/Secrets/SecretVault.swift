@@ -27,7 +27,9 @@ public protocol SecretVault: Sendable {
 ///
 /// After a rename, `previousService` names the service the app used before. When this vault
 /// has no consolidated item yet, the previous one is copied over on first use. The previous
-/// item is never changed or deleted.
+/// item is never changed or deleted. If it exists but cannot be read (access declined, keychain
+/// locked), the vault throws and stays unusable until a later read succeeds: it never treats
+/// the previous secrets as absent, so nothing creates the new item without them.
 public final class KeychainSecretVault: SecretVault, @unchecked Sendable {
     public static let defaultService = AppInfo.bundleIdentifier + ".parked-secrets"
     private static let account = "all-secrets"
@@ -35,14 +37,33 @@ public final class KeychainSecretVault: SecretVault, @unchecked Sendable {
     private let legacyService: String
     private let service: String
     private let previousConsolidatedService: String?
+    private let readPreviousItem: ConsolidatedItemReader
     private let lock = NSLock()
     private var cache: [String: String]?
     private var itemExists = false
 
-    public init(service legacyService: String = defaultService, previousService: String? = nil) {
+    /// Returns the data of a service's consolidated item, nil when there is none, and throws for
+    /// any other Keychain failure.
+    typealias ConsolidatedItemReader = @Sendable (_ service: String) throws -> Data?
+
+    public convenience init(
+        service legacyService: String = defaultService, previousService: String? = nil
+    ) {
+        self.init(
+            service: legacyService, previousService: previousService,
+            readPreviousItem: Self.readConsolidatedItem)
+    }
+
+    /// - Parameter readPreviousItem: reads the previous service's consolidated item; replaced in
+    ///   tests to simulate Keychain failures.
+    init(
+        service legacyService: String, previousService: String?,
+        readPreviousItem: @escaping ConsolidatedItemReader
+    ) {
         self.legacyService = legacyService
         self.service = legacyService + ".v2"
         self.previousConsolidatedService = previousService.map { $0 + ".v2" }
+        self.readPreviousItem = readPreviousItem
     }
 
     public func store(_ secret: String, key: String) throws {
@@ -84,7 +105,7 @@ public final class KeychainSecretVault: SecretVault, @unchecked Sendable {
     private func loaded() throws -> [String: String] {
         if let cache { return cache }
         var secrets = try loadConsolidated()
-        if !itemExists, let carriedOver = loadPreviousConsolidated(), !carriedOver.isEmpty {
+        if !itemExists, let carriedOver = try loadPreviousConsolidated(), !carriedOver.isEmpty {
             try save(carriedOver)
             secrets = carriedOver
         }
@@ -115,20 +136,32 @@ public final class KeychainSecretVault: SecretVault, @unchecked Sendable {
         return secrets
     }
 
-    /// The consolidated item of the previous service, or nil when there is none or it cannot be
-    /// used right now (for example the user denied access). Nothing is cached for nil, so the
-    /// next launch tries again.
-    private func loadPreviousConsolidated() -> [String: String]? {
+    /// The consolidated item of the previous service, or nil when there is none. Any other
+    /// Keychain failure (access declined, keychain locked, no user interaction allowed) throws,
+    /// so `loaded()` caches nothing, no state is derived from a missing item, and the next use
+    /// tries again.
+    private func loadPreviousConsolidated() throws -> [String: String]? {
         guard let previousConsolidatedService else { return nil }
-        var query = consolidatedQuery
-        query[kSecAttrService as String] = previousConsolidatedService
-        query[kSecReturnData as String] = true
-        query[kSecMatchLimit as String] = kSecMatchLimitOne
-        var result: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
-            let data = result as? Data
-        else { return nil }
+        guard let data = try readPreviousItem(previousConsolidatedService) else { return nil }
+        // An item that does not decode can never be carried over; it is ignored and left alone,
+        // so it does not block the vault forever.
         return try? JSONDecoder().decode([String: String].self, from: data)
+    }
+
+    private static func readConsolidatedItem(service: String) throws -> Data? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess else { throw SecretVaultError.keychain(status) }
+        guard let data = result as? Data else { throw SecretVaultError.corruptValue }
+        return data
     }
 
     private func save(_ secrets: [String: String]) throws {
