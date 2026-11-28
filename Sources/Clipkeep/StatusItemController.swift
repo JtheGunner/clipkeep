@@ -21,6 +21,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let pauseItem = NSMenuItem()
     private let snippetCaptureItem = NSMenuItem()
     private var snippetControl: SnippetCaptureControl?
+    private let restoreClipboardItem = NSMenuItem()
+    private var pasteControl: PasteControl?
     private let snippetBackfillItem = NSMenuItem()
     private var snippetPromoter: SnippetPromoter?
     private var isBackfillingSnippets = false
@@ -87,6 +89,11 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         historyItem.action = #selector(openHistory)
         historyItem.isEnabled = false
         menu.addItem(historyItem)
+        restoreClipboardItem.title = "Zwischenablage nach dem Einfügen wiederherstellen"
+        restoreClipboardItem.target = self
+        restoreClipboardItem.action = #selector(toggleRestoreClipboard)
+        restoreClipboardItem.isEnabled = false
+        menu.addItem(restoreClipboardItem)
         // The clipboard history and the snippet collection are separate features.
         menu.addItem(.separator())
 
@@ -231,6 +238,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         pauseItem.title = paused ? "Aufzeichnung fortsetzen" : "Aufzeichnung pausieren"
         pauseItem.image = Symbols.image(paused ? "play" : "pause", nil)
         snippetCaptureItem.state = (snippetControl?.isEnabled ?? false) ? .on : .off
+        restoreClipboardItem.state = (pasteControl?.restoresClipboard ?? false) ? .on : .off
         let front = Self.frontmostForeignApp()
         ignoreAppItem.title = front.map { "„\($0.name)“ ignorieren" } ?? "Frontmost-App ignorieren"
         ignoreAppItem.isEnabled = control != nil && front != nil
@@ -273,6 +281,21 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     func attach(snippetControl: SnippetCaptureControl) {
         self.snippetControl = snippetControl
         snippetCaptureItem.isEnabled = true
+    }
+
+    /// Enables the "restore clipboard after pasting" toggle once the database is open.
+    func attach(pasteControl: PasteControl) {
+        self.pasteControl = pasteControl
+        restoreClipboardItem.isEnabled = true
+    }
+
+    @objc private func toggleRestoreClipboard() {
+        guard let pasteControl else { return }
+        do {
+            try pasteControl.setRestoresClipboard(!pasteControl.restoresClipboard)
+        } catch {
+            showSaveProblem()
+        }
     }
 
     @objc private func toggleSnippetCapture() {
