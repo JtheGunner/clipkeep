@@ -184,7 +184,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
 
     private static func placeholder(for mode: PaletteMode) -> String {
         switch mode {
-        case .history: "Zwischenablage durchsuchen …"
+        case .history: "Zwischenablage durchsuchen … (@Pasteboard filtert)"
         case .snippets: "Snippets durchsuchen …"
         }
     }

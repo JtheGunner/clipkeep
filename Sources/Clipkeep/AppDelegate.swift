@@ -134,13 +134,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     bitwarden: bitwarden, secrets: parker,
                     search: PaletteSearch(database: database), snippets: snippetStore,
                     snippetPromoter: snippetPromoter,
+                    pasteboards: PasteboardStore(database: database),
                     history: HistoryWindowController(
                         browser: HistoryBrowser(database: database),
                         search: SearchService(database: database),
                         actions: ItemActions(database: database),
                         exporter: MarkdownExporter(database: database),
                         topics: TopicService(database: database), secrets: parker,
-                        bitwarden: bitwarden, promoter: snippetPromoter),
+                        bitwarden: bitwarden, promoter: snippetPromoter,
+                        pasteboards: PasteboardStore(database: database)),
                     importer: ImportWindowController(
                         remover: ImportRemover(database: database),
                         importer: TextImporter(
@@ -180,7 +182,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         snippetControl: SnippetCaptureControl, pasteControl: PasteControl,
         captureLimits: CaptureLimits, bitwarden: BitwardenSync,
         secrets: SecretParker, search: PaletteSearch, snippets: SnippetStore,
-        snippetPromoter: SnippetPromoter, history: HistoryWindowController,
+        snippetPromoter: SnippetPromoter, pasteboards: PasteboardStore,
+        history: HistoryWindowController,
         importer: ImportWindowController
     ) {
         self.watcher = watcher
@@ -194,6 +197,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItemController?.attach(secrets: secrets)
         self.history = history
         statusItemController?.attach(history: history)
+        statusItemController?.attach(pasteboards: PasteboardMenuController(store: pasteboards))
         self.importer = importer
         statusItemController?.attach(importer: importer)
         let palette = PaletteController(
