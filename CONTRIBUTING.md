@@ -35,10 +35,10 @@ Run the tests and the linter before opening a pull request. Changes to search ra
 
 ## CI runners
 
-Jobs that need macOS (build, tests, signing) run on GitHub-hosted macOS runners. Jobs that run on
-Linux use the local self-hosted runner for pull requests from this repository and fall back to
-`ubuntu-latest` for fork pull requests. Add new Linux jobs the same way. See
-[`docs/ci-runner.md`](docs/ci-runner.md) for the runner setup and the `runs-on` expression.
+Jobs run on local self-hosted runners for pull requests from this repository (Linux jobs on the
+Linux runner, macOS jobs on the macOS runners). Pull requests from forks and jobs that use secrets,
+such as the release, run on GitHub-hosted runners. Add new jobs the same way. See
+[`docs/ci-runner.md`](docs/ci-runner.md) for the runners and the `runs-on` expressions.
 
 ## Code and language conventions
 
