@@ -101,15 +101,29 @@ enum Theme {
         try update(.standard)
     }
 
-    /// The accent colour; the system choice follows the macOS accent colour.
+    /// The accent colour; the system choice follows the macOS accent colour as long as it stays
+    /// readable on the window background, otherwise it falls back to the secondary label colour.
     static var accent: NSColor {
         let choice = settings.accent
-        guard choice != .system else { return .controlAccentColor }
         return NSColor(name: nil) { appearance in
             let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            guard let rgb = choice.color(isDark: isDark) else { return .controlAccentColor }
+            guard let rgb = choice.color(isDark: isDark) else {
+                return readableSystemAccent(appearance: appearance, isDark: isDark)
+            }
             return NSColor(srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
         }
+    }
+
+    private static func readableSystemAccent(appearance: NSAppearance, isDark: Bool) -> NSColor {
+        var system: NSColor?
+        appearance.performAsCurrentDrawingAppearance {
+            system = NSColor.controlAccentColor.usingColorSpace(.sRGB)
+        }
+        guard let system else { return .secondaryLabelColor }
+        let rgb = RGBColor(
+            Double(system.redComponent), Double(system.greenComponent),
+            Double(system.blueComponent))
+        return AccentColor.isReadable(system: rgb, isDark: isDark) ? system : .secondaryLabelColor
     }
 
     /// A row height of the standard look, adjusted to the chosen density and text size.

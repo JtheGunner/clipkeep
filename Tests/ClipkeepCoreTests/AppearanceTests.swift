@@ -49,6 +49,21 @@ import Testing
         #expect(color.contrast(with: background) >= AccentColor.minimumContrast)
     }
 
+    @Test(arguments: [false, true])
+    func lowContrastSystemAccentIsRejected(isDark: Bool) {
+        let background = AccentColor.background(isDark: isDark)
+        #expect(!AccentColor.isReadable(system: background, isDark: isDark))
+        let yellowOnLight = RGBColor(1.0, 0.8, 0.0)
+        #expect(!AccentColor.isReadable(system: yellowOnLight, isDark: false))
+        let graphiteOnDark = RGBColor(0.2, 0.2, 0.22)
+        #expect(!AccentColor.isReadable(system: graphiteOnDark, isDark: true))
+    }
+
+    @Test func readableSystemAccentIsKept() {
+        #expect(AccentColor.isReadable(system: RGBColor(0.0, 0.35, 0.85), isDark: false))
+        #expect(AccentColor.isReadable(system: RGBColor(1.0, 0.8, 0.0), isDark: true))
+    }
+
     @Test func systemAccentHasNoFixedColour() {
         #expect(AccentColor.system.color(isDark: false) == nil)
         #expect(AccentColor.system.color(isDark: true) == nil)

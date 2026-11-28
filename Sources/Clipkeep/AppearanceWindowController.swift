@@ -50,9 +50,10 @@ final class AppearanceWindowController: NSObject, NSWindowDelegate {
         errorLabel.textColor = .systemRed
         errorLabel.font = Typography.caption
 
+        accentMenu.toolTip = "Die Akzentfarbe färbt die Typ-Symbole in Palette und Historie."
         let grid = NSGridView(views: [
             [NSTextField(labelWithString: "Erscheinungsbild:"), modeMenu],
-            [NSTextField(labelWithString: "Akzentfarbe:"), accentMenu],
+            [NSTextField(labelWithString: "Akzentfarbe (Typ-Symbole):"), accentMenu],
             [NSTextField(labelWithString: "Schriftgrösse:"), textSizeMenu],
             [NSTextField(labelWithString: "Zeilendichte:"), densityMenu],
         ])

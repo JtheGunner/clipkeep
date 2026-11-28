@@ -65,4 +65,11 @@ public enum AccentColor: String, CaseIterable, Sendable {
 
     /// Smallest contrast an accent must have against the background (WCAG 2 for graphics).
     public static let minimumContrast = 3.0
+
+    /// Whether the macOS accent colour may be used as it is: it must reach the minimum contrast
+    /// against the window background. Otherwise (for example yellow or graphite) the caller falls
+    /// back to a neutral label colour.
+    public static func isReadable(system: RGBColor, isDark: Bool) -> Bool {
+        system.contrast(with: background(isDark: isDark)) >= minimumContrast
+    }
 }
