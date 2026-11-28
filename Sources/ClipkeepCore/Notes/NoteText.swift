@@ -8,9 +8,9 @@ public enum NoteText {
     /// returned unchanged.
     public static func togglingTick(_ line: String) -> String {
         switch checklistState(of: line) {
-        case false: checkedMarker + line.dropFirst(uncheckedMarker.count)
-        case true: uncheckedMarker + line.dropFirst(checkedMarker.count)
-        case nil: line
+        case .some(false): checkedMarker + line.dropFirst(uncheckedMarker.count)
+        case .some(true): uncheckedMarker + line.dropFirst(checkedMarker.count)
+        case .none: line
         }
     }
 
