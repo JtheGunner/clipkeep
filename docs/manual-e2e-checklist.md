@@ -49,6 +49,10 @@ Settings → Privacy & Security → Paste from Other Apps → Clipkeep. Only mac
 - [ ] "Snippets aus Verlauf übernehmen …" asks for confirmation first; "Abbrechen" changes nothing. After "Übernehmen" the menu item reads "Snippets werden übernommen …" until a dialog reports how many entries were checked and how many snippets were added (counts only, no text). Parked secrets are not taken over, a snippet removed in the palette does not come back, and running it a second time reports 0 new snippets without raising any snippet's count. The history itself is unchanged.
 - [ ] "… ignorieren" for the front app stops recording from that app; removing it under "Ignorieren" resumes.
 - [ ] A content rule ("Inhaltsregel hinzufügen …") skips matching copies; an invalid pattern shows "Regel nicht übernommen".
+- [ ] "Erfassung" > "Leerraum am Rand trimmen" is checked by default. With it on, copying `  text  ` stores `text`; switch it off and copy `  other  `: the entry keeps its spaces. Copying the same text twice gives one entry with a count of 2× in both modes. The choice survives a restart.
+- [ ] "Erfassung" > "Mindestlänge" offers 1, 2, 5 and 10 Zeichen with a check mark on the current one (2 by default). After choosing 5, copying `abcd` records nothing and `abcde` is recorded; the choice survives a restart.
+- [ ] "Erfassung" > "Maximallänge" offers 10 000, 100 000 and 1 000 000 Zeichen (1 000 000 by default). After choosing 10 000, a copy of more than 10 000 characters is not recorded and one of exactly 10 000 is; the choice survives a restart.
+- [ ] With "Mindestlänge" raised to 10, copying a token shorter than that which is detected as a secret is still handled as a secret ("Secret gesichert"), not dropped silently.
 
 ## 4. Secrets and notifications
 
