@@ -88,6 +88,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                             "Snippet capture disabled: \(String(describing: error), privacy: .public)"
                         )
                     })
+                let pasteControl = PasteControl.loadOrDefault(
+                    settings: SettingsStore(database: database),
+                    onError: { error in
+                        Self.logger.error(
+                            "Paste setting not loaded: \(String(describing: error), privacy: .public)"
+                        )
+                    })
                 let snippetStore = SnippetStore(database: database)
                 let snippetPromoter = SnippetPromoter(database: database, store: snippetStore)
                 let snippetCapture = SnippetCapture(
@@ -116,6 +123,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 await MaintenanceScheduler.start(database: database)
                 await self?.captureStarted(
                     watcher, control: control, snippetControl: snippetControl,
+                    pasteControl: pasteControl,
                     bitwarden: bitwarden, secrets: parker,
                     search: PaletteSearch(database: database), snippets: snippetStore,
                     snippetPromoter: snippetPromoter,
@@ -162,7 +170,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func captureStarted(
         _ watcher: ClipboardWatcher, control: CaptureControl,
-        snippetControl: SnippetCaptureControl, bitwarden: BitwardenSync,
+        snippetControl: SnippetCaptureControl, pasteControl: PasteControl,
+        bitwarden: BitwardenSync,
         secrets: SecretParker, search: PaletteSearch, snippets: SnippetStore,
         snippetPromoter: SnippetPromoter, history: HistoryWindowController,
         importer: ImportWindowController
@@ -171,6 +180,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.bitwarden = bitwarden
         statusItemController?.attach(control: control)
         statusItemController?.attach(snippetControl: snippetControl)
+        statusItemController?.attach(pasteControl: pasteControl)
         statusItemController?.attach(snippetPromoter: snippetPromoter)
         statusItemController?.attach(bitwarden: bitwarden)
         statusItemController?.attach(secrets: secrets)
@@ -180,7 +190,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItemController?.attach(importer: importer)
         let palette = PaletteController(
             history: search, snippets: SnippetPaletteSearch(store: snippets),
-            deleteSnippet: { id in _ = try snippets.delete(id: id) })
+            deleteSnippet: { id in _ = try snippets.delete(id: id) },
+            pasteControl: pasteControl)
         self.palette = palette
         // Control + Option + V.
         paletteHotKey = GlobalHotKey(
