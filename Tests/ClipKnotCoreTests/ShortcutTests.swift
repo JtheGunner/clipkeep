@@ -17,6 +17,12 @@ import Testing
         #expect(standard.shortcut(for: .pasteWithLastFilter).display == "⌃⌥F")
     }
 
+    @Test func menuKeyCharacterIsALowercaseLetterOrNil() {
+        #expect(ShortcutConfiguration.standard.shortcut(for: .openPalette).menuKeyCharacter == "v")
+        #expect(KeyShortcut(keyCode: 126, modifiers: .command).menuKeyCharacter == nil)
+        #expect(KeyShortcut(keyCode: 49, modifiers: .command).menuKeyCharacter == nil)
+    }
+
     @Test func hotKeyIdentifiersAreUnique() {
         let identifiers = ShortcutAction.allCases.map(\.hotKeyIdentifier)
         #expect(Set(identifiers).count == identifiers.count)
