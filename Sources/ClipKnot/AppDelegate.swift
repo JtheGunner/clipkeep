@@ -77,7 +77,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                             "Parking a secret failed: \(String(describing: error), privacy: .public)"
                         )
                     },
-                    onParked: { notifier.secretParked($0) })
+                    onParked: { notifier.secretParked($0) },
+                    onParkFailed: { notifier.secretNotParked() })
                 // Before capture starts: remove Keychain items left behind by an interrupted park.
                 do {
                     _ = try parker.reconcile()

@@ -53,6 +53,16 @@ final class SecretNotifier: NSObject, UNUserNotificationCenterDelegate, @uncheck
         post(content, identifier: "secret-\(secret.id)", expiresAfter: Self.undoWindow)
     }
 
+    /// A detected secret could not be parked and was not stored. One fixed identifier, so a
+    /// series of failures shows a single notification instead of a stack.
+    func secretNotParked() {
+        let content = UNMutableNotificationContent()
+        content.title = "Secret nicht gesichert"
+        content.body =
+            "Der Schlüsselbund war nicht zugänglich. Das kopierte Secret wurde nicht gespeichert."
+        post(content, identifier: "secret-not-parked", expiresAfter: 60)
+    }
+
     private func post(
         _ content: UNMutableNotificationContent, identifier: String, expiresAfter: TimeInterval
     ) {
