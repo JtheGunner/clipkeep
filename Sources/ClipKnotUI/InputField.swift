@@ -33,6 +33,8 @@ enum InputMetrics {
     static let textAreaBorderWidth: CGFloat = 1
     static let textAreaFocusRingWidth: CGFloat = 3
     static let defaultTextAreaMinHeight: CGFloat = 80
+    /// A few lines for a snippet comment, not the full height of the pane.
+    static let commentHeight: CGFloat = 56
 }
 
 /// The one single-line text input of the app, in the look of the toolbar search field: a capsule
@@ -103,7 +105,18 @@ struct InputTextArea: View {
     let accessibilityTitle: String
     var minHeight = InputMetrics.defaultTextAreaMinHeight
     var maxHeight: CGFloat?
+    /// Grey hint shown while the text is empty (a `TextEditor` has no prompt of its own).
+    var prompt: String?
+    /// Called on Cmd+Return; Return alone inserts a newline. `nil` leaves the shortcut alone.
+    var onSubmit: (() -> Void)?
+    /// Called when the field gains or loses the keyboard focus.
+    var onFocusChange: ((Bool) -> Void)?
     @FocusState private var isFocused: Bool
+
+    /// Whether a Return key press with these modifiers sends the field instead of a newline.
+    static func submits(modifiers: EventModifiers) -> Bool {
+        modifiers == .command
+    }
 
     private var shape: RoundedRectangle {
         RoundedRectangle(cornerRadius: InputMetrics.textAreaCornerRadius)
@@ -114,7 +127,26 @@ struct InputTextArea: View {
             .font(AreaFont.code)
             .scrollContentBackground(.hidden)
             .focused($isFocused)
+            .onChange(of: isFocused) { onFocusChange?(isFocused) }
+            .onKeyPress(keys: [.return], phases: .down) { press in
+                guard let onSubmit, Self.submits(modifiers: press.modifiers) else {
+                    return .ignored
+                }
+                onSubmit()
+                return .handled
+            }
             .padding(InputMetrics.textAreaInset)
+            .overlay(alignment: .topLeading) {
+                if let prompt, text.isEmpty {
+                    Text(prompt)
+                        .font(AreaFont.code)
+                        .foregroundStyle(.tertiary)
+                        .padding(.horizontal, InputMetrics.textAreaInset + 5)
+                        .padding(.vertical, InputMetrics.textAreaInset + 1)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
             .background(Color(nsColor: .textBackgroundColor), in: shape)
             .overlay(
                 shape.strokeBorder(.separator, lineWidth: InputMetrics.textAreaBorderWidth)
