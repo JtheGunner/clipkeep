@@ -21,6 +21,18 @@ enum AreaShape {
     static let cornerRadius: CGFloat = 8
 }
 
+/// The gaps between the blocks of an area.
+enum AreaSpacing {
+    /// The inset of a block from the edge of its pane.
+    static let inset: CGFloat = 12
+    /// The gap between two blocks stacked or set side by side.
+    static let section: CGFloat = 12
+    /// The gap between the top of a pane and its first block.
+    static let paneTop: CGFloat = 8
+    /// The gap between a block's heading and its lines.
+    static let heading: CGFloat = 6
+}
+
 extension View {
     /// A card on the area background: the text editors, code views and notes of every area.
     func areaCard(_ fill: some ShapeStyle = .background.secondary) -> some View {

@@ -521,6 +521,71 @@ import Testing
         #expect(fixture.sessionItems.count == 1)
     }
 
+    /// Two sessions on different topics, four hours apart; the first holds "swift" and "actor".
+    private func clusteredTopics(_ fixture: Fixture) throws {
+        try fixture.copy(
+            ["https://docs.swift.org/actors swift actor isolation", "swift actor second"],
+            daysAgo: 1)
+        try fixture.store.record(
+            text: "https://kubernetes.io/ingress kubernetes ingress controller",
+            copiedAt: Date().addingTimeInterval(-3_600), context: CopyContext())
+        try TopicService(database: fixture.database).cluster(
+            now: Date().addingTimeInterval(30 * 86_400))
+    }
+
+    @Test func aTopicFilterNarrowsTheEntriesAndCombinesWithPasteboardAndSearch() throws {
+        let fixture = try Fixture()
+        try clusteredTopics(fixture)
+        fixture.model.open()
+        #expect(fixture.model.topicFilterChoices.count == 2)
+        let swift = try #require(
+            fixture.model.topicFilterChoices.first {
+                $0.sessionCount == 1 && $0.label.contains("swift")
+            }
+                ?? fixture.model.topicFilterChoices.first)
+        fixture.model.setTopicFilter(id: swift.id)
+        let inTopic = fixture.model.rows.map(\.row.title)
+        #expect(!inTopic.isEmpty && inTopic.count < 3)
+        fixture.model.setQuery("second")
+        #expect(fixture.model.rows.count <= inTopic.count)
+        fixture.model.setQuery("")
+        // A pasteboard that holds no entry of the topic leaves nothing.
+        let other = try #require(fixture.model.rows.first)
+        fixture.model.selectRow(other.id)
+        #expect(fixture.model.createPasteboardForSelected(name: "Leer") == nil)
+        let board = try #require(fixture.model.pasteboardChoices.first)
+        fixture.model.setPasteboardFilter(id: board.id)
+        #expect(fixture.model.rows.count == 1)
+        fixture.model.setTopicFilter(id: nil)
+        #expect(fixture.model.rows.count == 1)
+        fixture.model.setPasteboardFilter(id: nil)
+        #expect(fixture.model.rows.count == 3)
+    }
+
+    @Test func aTopicFilterAndASidebarTopicNeverDisagree() throws {
+        let fixture = try Fixture()
+        try clusteredTopics(fixture)
+        fixture.model.open()
+        let first = try #require(fixture.model.topicFilterChoices.first)
+        fixture.model.setTopicFilter(id: first.id)
+        fixture.model.select(.topic(first.id))
+        #expect(fixture.model.topicFilterID == nil)
+        fixture.model.setTopicFilter(id: first.id)
+        #expect(fixture.model.selectedItem == .all)
+    }
+
+    @Test func anEntityFilterNarrowsTheTopicChoicesAndDropsAnAbsentTopic() throws {
+        let fixture = try Fixture()
+        try clusteredTopics(fixture)
+        fixture.model.open()
+        let kube = try #require(
+            fixture.model.topicFilterChoices.first { $0.keywords.contains("kubernetes") })
+        fixture.model.setTopicFilter(id: kube.id)
+        fixture.model.setEntityFilter(EntityFilter(kind: "domain", value: "docs.swift.org"))
+        #expect(fixture.model.topicFilterChoices.count == 1)
+        #expect(fixture.model.topicFilterID == nil)
+    }
+
     @Test func topicChoicesAreMissingWhenThereIsNoOtherTopic() throws {
         let fixture = try Fixture()
         try fixture.copy(["eins"])

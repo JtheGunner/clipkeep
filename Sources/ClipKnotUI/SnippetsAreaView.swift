@@ -31,6 +31,7 @@ struct SnippetsAreaView: View {
         }
         .toolbar {
             ToolbarItemGroup {
+                HelpButton(text: HelpTexts.snippets)
                 Picker("Sprache", selection: $model.query.language) {
                     Text("Alle Sprachen").tag(SnippetLanguage?.none)
                     ForEach(SnippetLanguage.allCases, id: \.self) {
@@ -169,15 +170,15 @@ struct SnippetsAreaView: View {
             // The menu acts on the row that was clicked, which may not be the selected one; over
             // empty space there is no menu.
             if let id = ids.first {
-                Button("Kopieren", systemImage: "doc.on.doc") {
+                EntryMenuButton(title: "Kopieren", systemImage: "doc.on.doc") {
                     model.select(id)
                     model.copySelected()
                 }
-                Button("Bearbeiten", systemImage: "pencil") {
+                EntryMenuButton(title: "Bearbeiten", systemImage: "pencil") {
                     model.select(id)
                     startEditing()
                 }
-                Button("Löschen …", systemImage: "trash") {
+                EntryDeleteMenuButton {
                     model.select(id)
                     confirmsDeletion = true
                 }
@@ -243,20 +244,15 @@ struct SnippetsAreaView: View {
                         .help("Die Variante, die angezeigt und mit „Kopieren“ kopiert wird")
                     }
                 }
-                TextField("Kommentar hinzufügen", text: $model.commentDraft)
-                    .textFieldStyle(.roundedBorder)
-                    .font(AreaFont.detail)
-                    .focused($commentFocused)
-                    .onSubmit { model.commitComment() }
-                    .accessibilityLabel("Kommentar")
+                InputField(
+                    text: $model.commentDraft, prompt: "Kommentar hinzufügen",
+                    font: AreaFont.detail, focus: $commentFocused
+                )
+                .onSubmit { model.commitComment() }
                 if isEditing {
-                    TextEditor(text: $editDraft)
-                        .font(AreaFont.code)
-                        .scrollContentBackground(.hidden)
-                        .padding(4)
-                        .areaCard()
-                        .frame(height: 140)
-                        .accessibilityLabel("Text des Snippets")
+                    InputTextArea(
+                        text: $editDraft, accessibilityTitle: "Text des Snippets",
+                        minHeight: 140, maxHeight: 140)
                 } else {
                     ScrollView {
                         Text(

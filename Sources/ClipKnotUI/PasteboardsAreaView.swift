@@ -35,6 +35,7 @@ struct PasteboardsAreaView: View {
         }
         .toolbar {
             ToolbarItemGroup {
+                HelpButton(text: HelpTexts.pasteboards)
                 Button("Neues Pasteboard", systemImage: "plus") { open(.create) }
                 Button("Umbenennen", systemImage: "pencil") {
                     if let board = selectedBoard { open(.rename(current: board.name)) }
@@ -78,10 +79,10 @@ struct PasteboardsAreaView: View {
     private var boards: some View {
         List(selection: Binding(get: { model.selectedID }, set: { model.select($0) })) {
             ForEach(model.boards, id: \.id) { board in
-                HStack(spacing: 10) {
+                EntryRowLayout(iconSide: 20, minHeight: 0) {
                     Image(systemName: "rectangle.stack")
                         .foregroundStyle(.secondary)
-                        .frame(width: 20)
+                } content: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(board.name).lineLimit(1)
                         Text(PasteboardsModel.countLabel(board.entryCount))
@@ -91,6 +92,16 @@ struct PasteboardsAreaView: View {
                 }
                 .padding(.vertical, 2)
                 .tag(board.id)
+                .contextMenu {
+                    EntryMenuButton(title: "Umbenennen …", systemImage: "pencil") {
+                        model.select(board.id)
+                        open(.rename(current: board.name))
+                    }
+                    EntryDeleteMenuButton {
+                        model.select(board.id)
+                        confirmsDeletion = true
+                    }
+                }
             }
         }
     }
@@ -106,8 +117,9 @@ struct PasteboardsAreaView: View {
                 description: Text("Füge Einträge in der Zwischenablage über „Pasteboard“ hinzu."))
         } else {
             List(model.entries, id: \.contentID) { entry in
-                HStack(spacing: 8) {
+                EntryRowLayout {
                     entryIcon(entry)
+                } content: {
                     Text(PasteboardsModel.title(of: entry.text)).lineLimit(1)
                     Spacer()
                     if let shortcut = entry.shortcut {
@@ -119,11 +131,17 @@ struct PasteboardsAreaView: View {
                     }
                 }
                 .contextMenu {
-                    Button("Kürzel festlegen …") { open(.shortcut(contentID: entry.contentID)) }
-                    if entry.shortcut != nil {
-                        Button("Kürzel entfernen") { model.clearShortcut(for: entry.contentID) }
+                    EntryMenuButton(title: "Kürzel festlegen …", systemImage: "command") {
+                        open(.shortcut(contentID: entry.contentID))
                     }
-                    Button("Aus Pasteboard entfernen") { model.removeEntry(entry.contentID) }
+                    if entry.shortcut != nil {
+                        EntryMenuButton(title: "Kürzel entfernen", systemImage: "xmark.circle") {
+                            model.clearShortcut(for: entry.contentID)
+                        }
+                    }
+                    EntryDeleteMenuButton("Aus Pasteboard entfernen") {
+                        model.removeEntry(entry.contentID)
+                    }
                 }
             }
         }
@@ -135,14 +153,11 @@ struct PasteboardsAreaView: View {
         if preview == .none {
             Image(systemName: ClipboardRow.symbolName(for: entry.kind))
                 .foregroundStyle(AreaTone.color(for: ContentKind(rawValue: entry.kind) ?? .text))
-                .frame(width: 20)
         } else {
             EntryPreviewView(
                 thumbnail: model.thumbnailLoader, preview: preview, contentID: entry.contentID,
                 maxPixel: Int(ClipboardEntryRowView.previewSide) * 2
             )
-            .frame(
-                width: ClipboardEntryRowView.previewSide, height: ClipboardEntryRowView.previewSide)
         }
     }
 

@@ -32,9 +32,7 @@ struct TextInputSheet: View {
                 .font(AreaFont.note)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            TextField("", text: $text)
-                .textFieldStyle(.roundedBorder)
-                .focused($isFocused)
+            InputField(text: $text, prompt: title, focus: $isFocused)
                 .onSubmit(submit)
             if let problem {
                 ToneLabel(tone: .failure, text: problem)

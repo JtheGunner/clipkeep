@@ -40,10 +40,8 @@ struct SettingsPrivacySections: View {
                 }
             }
             HStack {
-                TextField(
-                    "Inhaltsregel (regulärer Ausdruck)", text: $newRule, prompt: Text("^intern-")
-                )
-                .onSubmit(addRule)
+                InputField(text: $newRule, prompt: "Inhaltsregel, z. B. ^intern-")
+                    .onSubmit(addRule)
                 Button("Hinzufügen", action: addRule)
                     .disabled(newRule.isEmpty)
             }
@@ -80,8 +78,8 @@ struct SettingsPrivacySections: View {
         }
         Section("Secrets") {
             HStack {
-                SecureField("Text, der kein Secret ist", text: $exceptionText)
-                    .accessibilityLabel("Text, der kein Secret ist")
+                InputField(
+                    text: $exceptionText, prompt: "Text, der kein Secret ist", isSecure: true)
                 Button("Als Ausnahme hinzufügen") {
                     if model.addException(text: exceptionText) { exceptionText = "" }
                 }

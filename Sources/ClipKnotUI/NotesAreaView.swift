@@ -4,6 +4,7 @@ import SwiftUI
 /// The notes area: every note in a list, the selected one next to it.
 struct NotesAreaView: View {
     @Bindable var model: NotesAreaModel
+    @State private var confirmsDeletion = false
 
     var body: some View {
         AreaColumns(area: "notes", isEmpty: model.notes.isEmpty) {
@@ -21,6 +22,7 @@ struct NotesAreaView: View {
         }
         .toolbar {
             ToolbarItemGroup {
+                HelpButton(text: HelpTexts.notes)
                 Button("Neue Notiz", systemImage: "plus") { model.createNote() }
                 Button("Als schwebende Notiz lösen", systemImage: "macwindow.badge.plus") {
                     model.detachSelectedAsPanel()
@@ -28,6 +30,12 @@ struct NotesAreaView: View {
                 .disabled(!model.canDetachSelected)
                 .help("Die gewählte Notiz als schwebende Notiz in einem eigenen Fenster öffnen")
             }
+        }
+        .confirmationDialog("Notiz löschen?", isPresented: $confirmsDeletion) {
+            Button("Löschen", role: .destructive) { model.editor?.delete() }
+            Button("Abbrechen", role: .cancel) {}
+        } message: {
+            Text("Die Notiz wird endgültig gelöscht.")
         }
         .task { model.reload() }
         .onReceive(
@@ -64,6 +72,32 @@ struct NotesAreaView: View {
                     }
                 }
                 .tag(note.id)
+                .contextMenu { rowMenu(for: note) }
+            }
+        }
+    }
+
+    /// The menu of a note row: what the detail offers, acting on the clicked note. A note open as
+    /// a window has no editor here, so it can be brought forward but not deleted from the list.
+    @ViewBuilder private func rowMenu(for note: Note) -> some View {
+        if model.openPanelIDs.contains(note.id) {
+            EntryMenuButton(
+                title: "Fenster nach vorn holen", systemImage: "macwindow"
+            ) {
+                model.select(note.id)
+                model.showSelectedPanel()
+            }
+        } else {
+            EntryMenuButton(
+                title: "Als schwebende Notiz lösen", systemImage: "macwindow.badge.plus"
+            ) {
+                model.select(note.id)
+                model.detachSelectedAsPanel()
+            }
+            .disabled(model.detachPanel == nil)
+            EntryDeleteMenuButton("Notiz löschen …") {
+                model.select(note.id)
+                if model.editor != nil { confirmsDeletion = true }
             }
         }
     }
