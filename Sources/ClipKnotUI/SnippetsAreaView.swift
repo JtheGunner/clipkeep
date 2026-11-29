@@ -39,7 +39,8 @@ struct SnippetsAreaView: View {
                 }
                 TopicPicker(
                     options: model.topics.map { TopicOption(name: $0.name, count: $0.count) },
-                    selection: $model.query.topic)
+                    selection: $model.query.topic
+                )
                 .help("Das Thema steht im Text: Programm, Tabelle oder Schlüssel")
                 Button("Snippet hinzufügen", systemImage: "plus") { showsCreateSheet = true }
                     .help("Ein Snippet von Hand hinzufügen")
