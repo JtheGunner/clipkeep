@@ -24,7 +24,8 @@ struct ClipboardDetailView: View {
         .padding(.top, AreaSpacing.paneTop)
     }
 
-    /// The preview of a colour or an image, when the entry has one, and the text of the entry.
+    /// The preview of a colour or an image, when the entry has one, and the text of the entry. The
+    /// card keeps the same gap to the bottom of the pane as to its sides.
     private var content: some View {
         VStack(alignment: .leading, spacing: AreaSpacing.section) {
             if let detail = model.detail, detail.preview != .none {
@@ -44,6 +45,7 @@ struct ClipboardDetailView: View {
             }
             .frame(minHeight: 60)
         }
+        .padding(.bottom, AreaSpacing.inset)
     }
 
     private var buttons: some View {
