@@ -14,4 +14,7 @@ public enum RichFlavour {
     /// Flavours are not read for a text longer than this many UTF-8 bytes: formatted output is
     /// many times the size of its text, and reading it costs the source app time and memory.
     public static let maximumTextBytes = 200_000
+
+    /// An RTF source nested deeper than this is dropped.
+    public static let maximumRTFDepth = 256
 }

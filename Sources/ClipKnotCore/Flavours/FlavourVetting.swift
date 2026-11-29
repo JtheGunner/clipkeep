@@ -59,6 +59,11 @@ public struct FlavourVetting: Sendable {
                 MarkupText.commentBodies(decoded),
             ]
         } else {
+            // Real documents nest a few dozen levels; a deeper source is built to stress a parser,
+            // and the system reader below is not ours to harden.
+            guard MarkupText.braceDepth(ofRTF: source) <= RichFlavour.maximumRTFDepth else {
+                return false
+            }
             textVariants = [MarkupText.plainText(ofRTF: source)]
             if let system = MarkupText.systemText(ofRTF: data) { textVariants.append(system) }
         }

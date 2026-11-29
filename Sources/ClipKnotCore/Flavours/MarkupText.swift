@@ -4,11 +4,8 @@ import Foundation
 /// sees a token however the markup splits or encodes it. The functions are lossy on purpose;
 /// they feed a detector and never reach the pasteboard.
 enum MarkupText {
-    private static let tagPattern = try! NSRegularExpression(pattern: #"<[^>]*>"#)
     private static let entityPattern = try! NSRegularExpression(
         pattern: #"&(?:#([0-9]{1,7});?|#[xX]([0-9a-fA-F]{1,6});?|([A-Za-z][A-Za-z0-9]{1,31});)"#)
-    private static let commentPattern = try! NSRegularExpression(
-        pattern: #"<!--(.*?)-->"#, options: [.dotMatchesLineSeparators])
 
     /// Every named entity that stands for an ASCII character. Any other name stands for a
     /// non-ASCII character, which cannot be part of an ASCII token and is replaced by U+FFFD.
@@ -56,19 +53,78 @@ enum MarkupText {
         return code.flatMap(Unicode.Scalar.init).map { String(Character($0)) } ?? "\u{FFFD}"
     }
 
-    /// The bodies of the HTML comments, which no tag-stripped variant keeps.
+    /// The bodies of the HTML comments, which no tag-stripped variant keeps. One pass: an
+    /// unclosed comment ends the scan, since no later one can close either.
     static func commentBodies(_ text: String) -> String {
-        let whole = NSRange(text.startIndex..., in: text)
-        return commentPattern.matches(in: text, range: whole).compactMap {
-            Range($0.range(at: 1), in: text).map { String(text[$0]) }
-        }.joined(separator: "\n")
+        let bytes = Array(text.utf8)
+        var bodies: [[UInt8]] = []
+        var index = 0
+        while let start = find([0x3C, 0x21, 0x2D, 0x2D], in: bytes, from: index),
+            let end = find([0x2D, 0x2D, 0x3E], in: bytes, from: start + 4)
+        {
+            bodies.append(Array(bytes[(start + 4)..<end]))
+            index = end + 3
+        }
+        return bodies.map { String(decoding: $0, as: UTF8.self) }.joined(separator: "\n")
     }
 
-    /// The text with every tag replaced by `separator`.
+    /// The text with every tag replaced by `separator`. A "<" without a closing ">" later on is
+    /// text. One pass over the bytes, so hostile input of any shape costs linear time.
     static func removingTags(_ text: String, separator: String) -> String {
-        tagPattern.stringByReplacingMatches(
-            in: text, range: NSRange(text.startIndex..., in: text),
-            withTemplate: NSRegularExpression.escapedTemplate(for: separator))
+        let bytes = Array(text.utf8)
+        let replacement = Array(separator.utf8)
+        var result: [UInt8] = []
+        result.reserveCapacity(bytes.count)
+        var hasNoMoreClosers = false
+        var index = 0
+        while index < bytes.count {
+            let byte = bytes[index]
+            if byte == 0x3C, !hasNoMoreClosers {
+                if let close = bytes[(index + 1)...].firstIndex(of: 0x3E) {
+                    result += replacement
+                    index = close + 1
+                    continue
+                }
+                hasNoMoreClosers = true
+            }
+            result.append(byte)
+            index += 1
+        }
+        return String(decoding: result, as: UTF8.self)
+    }
+
+    private static func find(_ pattern: [UInt8], in bytes: [UInt8], from start: Int) -> Int? {
+        guard start <= bytes.count - pattern.count else { return nil }
+        var index = start
+        while index <= bytes.count - pattern.count {
+            if bytes[index] == pattern[0],
+                bytes[index..<(index + pattern.count)].elementsEqual(pattern)
+            {
+                return index
+            }
+            index += 1
+        }
+        return nil
+    }
+
+    /// The deepest nesting of braces in RTF source, ignoring escaped ones.
+    static func braceDepth(ofRTF source: String) -> Int {
+        var depth = 0
+        var deepest = 0
+        var isEscaped = false
+        for byte in source.utf8 {
+            if isEscaped {
+                isEscaped = false
+            } else if byte == 0x5C {
+                isEscaped = true
+            } else if byte == 0x7B {
+                depth += 1
+                deepest = max(deepest, depth)
+            } else if byte == 0x7D {
+                depth = max(depth - 1, 0)
+            }
+        }
+        return deepest
     }
 
     /// The plain text of RTF source with its escapes decoded: `\'hh` and `\uN` become their

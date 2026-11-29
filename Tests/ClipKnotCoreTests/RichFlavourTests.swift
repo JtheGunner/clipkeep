@@ -91,6 +91,48 @@ private func rtf(_ body: String) -> [String: Data] {
         #expect(vetting.accepted(rtf(body)).isEmpty)
     }
 
+    @Test(arguments: [
+        String(repeating: "<", count: 999_000),
+        String(repeating: "<!--", count: 249_000),
+        String(repeating: "&#", count: 499_000),
+        String(repeating: "<a ", count: 333_000),
+    ])
+    func hostileHTMLOfTheSizeLimitIsVettedQuickly(body: String) {
+        let clock = ContinuousClock()
+
+        let elapsed = clock.measure { _ = vetting.accepted(["public.html": Data(body.utf8)]) }
+
+        #expect(elapsed < .seconds(5))
+    }
+
+    @Test(arguments: [
+        String(repeating: "{", count: 999_000),
+        String(repeating: "\\", count: 499_000),
+        String(repeating: "\\u1", count: 249_000),
+    ])
+    func hostileRTFOfTheSizeLimitIsVettedQuickly(body: String) {
+        let clock = ContinuousClock()
+
+        let elapsed = clock.measure { _ = vetting.accepted(["public.rtf": Data(body.utf8)]) }
+
+        #expect(elapsed < .seconds(5))
+    }
+
+    @Test func deeplyNestedRTFIsDropped() {
+        let nested =
+            String(repeating: "{", count: 2_000) + "hi" + String(repeating: "}", count: 2_000)
+
+        #expect(vetting.accepted(rtf(nested)).isEmpty)
+    }
+
+    @Test func removingTagsKeepsTheTextAndTreatsAnUnclosedTagAsText() {
+        #expect(MarkupText.removingTags("a<b>c</b>d", separator: "") == "acd")
+        #expect(MarkupText.removingTags("a<b>c</b>d", separator: " ") == "a c d")
+        #expect(MarkupText.removingTags("x < y and z", separator: "") == "x < y and z")
+        #expect(MarkupText.commentBodies("a<!-- one -->b<!--two-->c") == " one \ntwo")
+        #expect(MarkupText.commentBodies("a<!-- never closed") == "")
+    }
+
     @Test func aBase64DataURIDropsTheFlavour() {
         let flavours = html("<a href=\"data:text/plain;base64,c2VjcmV0\">x</a>")
 
