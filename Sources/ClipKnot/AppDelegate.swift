@@ -15,8 +15,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var watcher: ClipboardWatcher?
     private var bitwarden: BitwardenSync?
     private var palette: PaletteController?
-    private var history: HistoryWindowController?
-    private var snippetExplorer: SnippetExplorerWindowController?
     private var importer: ImportWindowController?
     private let hotKeys = HotKeyRegistry()
     private var quickPaste: QuickPasteController?
@@ -219,15 +217,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     templates: TemplateStore(database: database),
                     snippetPromoter: snippetPromoter,
                     appearance: AppearanceStore(settings: SettingsStore(database: database)),
-                    history: HistoryWindowController(
-                        browser: HistoryBrowser(database: database),
-                        search: SearchService(database: database),
-                        actions: ItemActions(database: database),
-                        exporter: MarkdownExporter(database: database),
-                        topics: TopicService(database: database), secrets: parker,
-                        bitwarden: bitwarden, promoter: snippetPromoter,
-                        pasteboards: PasteboardStore(database: database),
-                        loadImage: loadImage, loadFlavours: loadFlavours),
                     importer: ImportWindowController(
                         remover: ImportRemover(database: database),
                         importer: TextImporter(
@@ -244,7 +233,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                     )
                                 }))))
                 await self?.notesAvailable(NoteStore(database: database))
-                await self?.databaseOpened(database)
+                await self?.databaseOpened(
+                    database,
+                    history: HistoryServices(
+                        secrets: parker, bitwarden: bitwarden, promoter: snippetPromoter,
+                        loadImage: loadImage, loadFlavours: loadFlavours))
             } catch {
                 Self.logger.error(
                     "Capture disabled: \(String(describing: error), privacy: .public)")
@@ -276,7 +269,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         snippets: SnippetStore,
         templates: TemplateStore,
         snippetPromoter: SnippetPromoter,
-        appearance: AppearanceStore, history: HistoryWindowController,
+        appearance: AppearanceStore,
         importer: ImportWindowController
     ) {
         Theme.configure(store: appearance)
@@ -293,8 +286,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItemController?.attach(snippetPromoter: snippetPromoter)
         statusItemController?.attach(bitwarden: bitwarden)
         statusItemController?.attach(secrets: secrets)
-        self.history = history
-        statusItemController?.attach(history: history)
         self.importer = importer
         statusItemController?.attach(importer: importer)
         let palette = PaletteController(
@@ -323,9 +314,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItemController?.attach(
             hotKeys: hotKeys, shortcutsWindow: ShortcutsWindowController(registry: hotKeys),
             quickPaste: quickPaste)
-        let explorer = SnippetExplorerWindowController(store: snippets)
-        snippetExplorer = explorer
-        statusItemController?.attach(snippetExplorer: explorer)
     }
 
     /// Opens the stored sticky notes and enables the menu items and the shortcut for new ones.
@@ -338,8 +326,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Tells the main window that its areas can read and write.
-    private func databaseOpened(_ database: Database) {
-        mainWindowCoordinator.services.markReady(AppServices(database: database))
+    private func databaseOpened(_ database: Database, history: HistoryServices) {
+        let services = AppServices(database: database, history: history)
+        mainWindowCoordinator.services.markReady(services)
+        statusItemController?.enableHistory()
+        notes?.attach(area: services.notes)
     }
 
     private func captureFailed(_ error: Error) {

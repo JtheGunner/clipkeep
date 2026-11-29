@@ -1,0 +1,553 @@
+import ClipKnotCore
+import Foundation
+import Observation
+import os
+
+/// The state of the history area: sessions by day or by topic in the sidebar, the entries of the
+/// selection in the list, one entry with its context and score explanation below. The search
+/// looks in whatever is selected, or everywhere when nothing is.
+///
+/// Actions on the shown entry (pin, delete, copy, export, secrets, snippets, pasteboards, topics)
+/// live in `HistoryModel+Actions.swift`.
+@MainActor @Observable
+public final class HistoryModel {
+    nonisolated static let logger = Logger(subsystem: "li.wuermli.clipknot", category: "history")
+    static let sessionPageSize = 50
+    static let topicPageSize = 100
+    static let entryPageSize = 100
+    static let searchLimit = 200
+
+    let browser: HistoryBrowser
+    let search: SearchService
+    let actions: ItemActions
+    let exporter: MarkdownExporter
+    let topics: TopicService
+    let pasteboards: PasteboardStore
+    let services: HistoryServices
+
+    // MARK: - Sidebar
+
+    public private(set) var mode = HistoryMode.days
+    public private(set) var entityChoices: [EntityChoice] = []
+    public private(set) var entityFilter: EntityFilter?
+    public private(set) var selectedItem = SidebarItem.all
+    public private(set) var collapsedDays: Set<Date> = []
+    public private(set) var expandedTopics: Set<Int64> = []
+
+    var timeline = DayTimeline()
+    var daysExhausted = false
+    var topicList: [TopicSummary] = []
+    var topicLimit = HistoryModel.topicPageSize
+    var topicSessions: [Int64: [SessionSummary]] = [:]
+
+    // MARK: - Entries
+
+    public private(set) var pasteboardChoices: [NamedPasteboard] = []
+    public private(set) var pasteboardFilterID: Int64?
+    public private(set) var query = ""
+    public private(set) var rows: [EntryRow] = []
+    public internal(set) var selectedRowID: Int?
+    var entryCursor: SessionEntry?
+    var entriesExhausted = true
+
+    // MARK: - Detail
+
+    public internal(set) var detail: EntryDetail?
+    public internal(set) var parkedSecret: ParkedSecret?
+    public internal(set) var pasteboardMemberships: Set<Int64> = []
+    public internal(set) var lastDeletedID: Int64?
+    public internal(set) var isWorkingOnSecret = false
+    public internal(set) var isExporting = false
+    var baseHeader = ""
+    var exportNote = ""
+    var secretNote = ""
+    var snippetNote = ""
+    var searchNote = ""
+
+    /// Called with the exported file, so the app can show it in the Finder.
+    @ObservationIgnored public var onExported: (URL) -> Void = { _ in }
+
+    private var shownChangeToken: String?
+    private let calendar: Calendar
+
+    public init(
+        database: Database, services: HistoryServices = HistoryServices(),
+        calendar: Calendar = .current
+    ) {
+        browser = HistoryBrowser(database: database)
+        search = SearchService(database: database)
+        actions = ItemActions(database: database)
+        exporter = MarkdownExporter(database: database)
+        topics = TopicService(database: database)
+        pasteboards = PasteboardStore(database: database)
+        self.services = services
+        self.calendar = calendar
+        timeline = DayTimeline(calendar: calendar)
+    }
+
+    // MARK: - Derived state
+
+    /// What the header above the entries says: the selection, then the notes of the last actions.
+    public var header: String {
+        [baseHeader, exportNote, secretNote, snippetNote, searchNote].filter { !$0.isEmpty }
+            .joined(separator: "\n")
+    }
+
+    public var sidebarRows: [SidebarRow] {
+        var result: [SidebarRow] = [.all]
+        switch mode {
+        case .days:
+            for section in timeline.sections {
+                let isExpanded = !collapsedDays.contains(section.day)
+                result.append(.day(section, isExpanded: isExpanded))
+                if isExpanded { result += section.sessions.map(SidebarRow.session) }
+            }
+        case .topics:
+            for topic in topicList {
+                let isExpanded = expandedTopics.contains(topic.id)
+                result.append(.topic(topic, isExpanded: isExpanded))
+                if isExpanded {
+                    result += (topicSessions[topic.id] ?? []).map(SidebarRow.session)
+                }
+            }
+        }
+        return result
+    }
+
+    public var pasteboardFilter: NamedPasteboard? {
+        pasteboardChoices.first { $0.id == pasteboardFilterID }
+    }
+
+    public var selectedRow: EntryRow? { rows.first { $0.id == selectedRowID } }
+
+    public var canLoadMoreSessions: Bool {
+        switch mode {
+        case .days: !daysExhausted
+        case .topics: topicList.count >= topicLimit
+        }
+    }
+
+    // MARK: - Showing
+
+    /// Starts over: an empty search, fresh lists and a fingerprint to compare changes with.
+    public func open() {
+        query = ""
+        lastDeletedID = nil
+        reloadChoices()
+        reloadSidebar()
+        reloadRows()
+        shownChangeToken = try? browser.changeToken()
+    }
+
+    // MARK: - Keeping up with changes
+
+    /// Copies, the "Kein Secret" notification action and other writers change the database while
+    /// the area is open; a cheap fingerprint tells when the lists are out of date. Returns
+    /// whether the lists were reloaded.
+    @discardableResult
+    public func refreshIfChanged() -> Bool {
+        guard let token = try? browser.changeToken(), token != shownChangeToken else {
+            return false
+        }
+        // Wait while the user is mid-action; the next tick looks again.
+        guard !isWorkingOnSecret, !isExporting, query.isEmpty else { return false }
+        shownChangeToken = token
+        refreshKeepingView()
+        return true
+    }
+
+    /// Reloads the lists and puts the selection back.
+    func refreshKeepingView() {
+        let keptContentID = selectedRow?.row.contentID
+        reloadChoices()
+        reloadSidebar()
+        // A merged topic is gone; keeping it selected would show an empty list.
+        if case .topic(let id) = selectedItem, topicList.count < topicLimit,
+            !topicList.contains(where: { $0.id == id })
+        {
+            selectedItem = .all
+        }
+        baseHeader = header(for: selectedItem)
+        reloadRows()
+        if let keptContentID { reselect(contentID: keptContentID) }
+    }
+
+    /// Highlights the row of the entry again and shows its detail, when the list still has it.
+    func reselect(contentID: Int64) {
+        guard let kept = rows.first(where: { $0.row.contentID == contentID }) else { return }
+        selectedRowID = kept.id
+        showDetail(contentID: contentID)
+    }
+
+    // MARK: - Choices
+
+    func reloadChoices() {
+        do {
+            entityChoices = try browser.entityChoices()
+        } catch {
+            Self.logger.error("Entities failed: \(String(describing: error), privacy: .public)")
+            entityChoices = []
+        }
+        if let current = entityFilter, !entityChoices.contains(where: { $0.filter == current }) {
+            entityFilter = nil
+        }
+        reloadPasteboardChoices()
+    }
+
+    /// Rebuilds the pasteboard choices and keeps the chosen pasteboard if it still exists.
+    func reloadPasteboardChoices() {
+        do {
+            pasteboardChoices = try pasteboards.list()
+        } catch {
+            Self.logger.error("Pasteboards failed: \(String(describing: error), privacy: .public)")
+            pasteboardChoices = []
+        }
+        if let id = pasteboardFilterID, !pasteboardChoices.contains(where: { $0.id == id }) {
+            pasteboardFilterID = nil
+        }
+    }
+
+    // MARK: - Sidebar
+
+    /// Starts over with the first page of the current mode.
+    func reloadSidebar() {
+        timeline = DayTimeline(calendar: calendar)
+        daysExhausted = false
+        topicLimit = Self.topicPageSize
+        topicList = []
+        switch mode {
+        case .days: loadMoreSessions()
+        case .topics: reloadTopics()
+        }
+    }
+
+    /// The next page of days or topics; the sidebar asks for it when its last row shows.
+    public func loadMoreSessions() {
+        switch mode {
+        case .days: loadMoreDays()
+        case .topics: loadMoreTopics()
+        }
+    }
+
+    private func loadMoreDays() {
+        guard mode == .days, !daysExhausted else { return }
+        do {
+            let page = try browser.sessions(
+                limit: Self.sessionPageSize, after: timeline.last, entity: entityFilter)
+            if page.count < Self.sessionPageSize { daysExhausted = true }
+            timeline.append(page)
+        } catch {
+            daysExhausted = true
+            Self.logger.error("Days failed: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    private func reloadTopics() {
+        do {
+            let loaded = try browser.topics(limit: topicLimit, entity: entityFilter)
+            // A topic whose summary changed has other sessions than the ones kept.
+            let known = Dictionary(uniqueKeysWithValues: topicList.map { ($0.id, $0) })
+            for topic in loaded where known[topic.id] != topic { topicSessions[topic.id] = nil }
+            topicList = loaded
+            topicSessions = topicSessions.filter { id, _ in loaded.contains { $0.id == id } }
+            for id in expandedTopics where topicSessions[id] == nil { loadSessions(ofTopic: id) }
+        } catch {
+            Self.logger.error("Topics failed: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    private func loadMoreTopics() {
+        guard mode == .topics, topicList.count >= topicLimit else { return }
+        topicLimit += Self.topicPageSize
+        reloadTopics()
+    }
+
+    private func loadSessions(ofTopic id: Int64) {
+        do {
+            topicSessions[id] = try browser.sessions(inTopic: id, entity: entityFilter)
+        } catch {
+            Self.logger.error(
+                "Topic sessions failed: \(String(describing: error), privacy: .public)")
+            topicSessions[id] = []
+        }
+    }
+
+    public func toggleDay(_ day: Date) {
+        if collapsedDays.contains(day) {
+            collapsedDays.remove(day)
+        } else {
+            collapsedDays.insert(day)
+        }
+    }
+
+    public func toggleTopic(_ id: Int64) {
+        if expandedTopics.contains(id) {
+            expandedTopics.remove(id)
+        } else {
+            expandedTopics.insert(id)
+            if topicSessions[id] == nil { loadSessions(ofTopic: id) }
+        }
+    }
+
+    public func setMode(_ newMode: HistoryMode) {
+        guard newMode != mode else { return }
+        mode = newMode
+        selectedItem = .all
+        baseHeader = ""
+        exportNote = ""
+        reloadSidebar()
+        reloadRows()
+    }
+
+    public func setEntityFilter(_ filter: EntityFilter?) {
+        guard filter != entityFilter else { return }
+        entityFilter = filter
+        topicSessions = [:]
+        selectedItem = .all
+        baseHeader = ""
+        exportNote = ""
+        reloadSidebar()
+        reloadRows()
+    }
+
+    public func setPasteboardFilter(id: Int64?) {
+        pasteboardFilterID = id
+        reloadRows()
+    }
+
+    public func select(_ item: SidebarItem) {
+        selectedItem = item
+        baseHeader = header(for: item)
+        exportNote = ""
+        reloadRows()
+    }
+
+    // MARK: - Headers
+
+    private func session(withID id: Int64) -> SessionSummary? {
+        for section in timeline.sections {
+            if let found = section.sessions.first(where: { $0.id == id }) { return found }
+        }
+        for sessions in topicSessions.values {
+            if let found = sessions.first(where: { $0.id == id }) { return found }
+        }
+        return nil
+    }
+
+    private func header(for item: SidebarItem) -> String {
+        let format = HistoryFormat()
+        switch item {
+        case .all:
+            return ""
+        case .day(let day):
+            guard let section = timeline.sections.first(where: { $0.day == day }) else {
+                return format.dayTitle(day)
+            }
+            let count = section.sessions.count
+            // The last day may continue on pages that are not loaded yet.
+            let isIncomplete = section == timeline.sections.last && !daysExhausted
+            let sessionCount =
+                count == 1 && !isIncomplete
+                ? "1 Session" : "\(count)\(isIncomplete ? "+" : "") Sessions"
+            return "\(format.dayTitle(day)) · \(sessionCount)"
+        case .session(let id):
+            return session(withID: id).map(sessionHeader) ?? ""
+        case .topic(let id):
+            guard let topic = topicList.first(where: { $0.id == id }) else { return "" }
+            let words = topic.keywords.joined(separator: ", ")
+            return "\(topic.label) · \(format.topicSubtitle(topic))"
+                + (words.isEmpty ? "" : "\nBegriffe: \(words)")
+        }
+    }
+
+    private func sessionHeader(_ session: SessionSummary) -> String {
+        let format = HistoryFormat()
+        var header = "\(format.dateTime(session.startedAt)) · \(session.explanation)"
+        do {
+            if let topic = try browser.topicInfo(ofSession: session.id) {
+                header += "\nThema: \(topic.label) – \(topic.reason)"
+                if topic.isLocked { header += " (von Hand zugeordnet)" }
+            }
+        } catch {
+            Self.logger.error("Topic info failed: \(String(describing: error), privacy: .public)")
+        }
+        return header
+    }
+
+    // MARK: - Entries
+
+    public func setQuery(_ text: String) {
+        guard text != query else { return }
+        query = text
+        reloadRows()
+    }
+
+    var trimmedQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// Whether the list shows the entries of one session in order, so more pages can follow.
+    private var isPagedSession: Bool {
+        if trimmedQuery.isEmpty, pasteboardFilterID == nil, case .session = selectedItem {
+            return true
+        }
+        return false
+    }
+
+    func reloadRows() {
+        let format = HistoryFormat()
+        entryCursor = nil
+        entriesExhausted = true
+        searchNote = ""
+        do {
+            if isPagedSession, case .session(let id) = selectedItem {
+                let page = try browser.entries(inSession: id, limit: Self.entryPageSize)
+                setRows(page.map { HistoryRow(entry: $0, format: format) })
+                entryCursor = page.last
+                entriesExhausted = page.count < Self.entryPageSize
+            } else {
+                var filter = selectedItem.scope.filter(limit: Self.searchLimit)
+                filter.pasteboardID = pasteboardFilterID
+                let hits = try search.search(trimmedQuery, filter: filter)
+                setRows(hits.map { HistoryRow(hit: $0, format: format) })
+                if hits.count == Self.searchLimit {
+                    searchNote = "Zeigt die ersten \(Self.searchLimit) Treffer – Suche eingrenzen."
+                }
+            }
+        } catch {
+            Self.logger.error("Entries failed: \(String(describing: error), privacy: .public)")
+            setRows([])
+        }
+        selectedRowID = nil
+        showNoDetail()
+    }
+
+    private func setRows(_ list: [HistoryRow]) {
+        rows = list.enumerated().map { EntryRow(id: $0.offset, row: $0.element) }
+    }
+
+    func rowsRemoving(contentID: Int64) {
+        setRows(rows.map(\.row).filter { $0.contentID != contentID })
+    }
+
+    func replaceRows(_ transform: (EntryRow) -> EntryRow) {
+        rows = rows.map(transform)
+    }
+
+    /// The next page of the session's entries; the list asks for it when its last row shows.
+    public func loadMoreEntries() {
+        guard !entriesExhausted, isPagedSession, case .session(let id) = selectedItem else {
+            return
+        }
+        do {
+            let page = try browser.entries(
+                inSession: id, limit: Self.entryPageSize, after: entryCursor)
+            let format = HistoryFormat()
+            entriesExhausted = page.count < Self.entryPageSize
+            guard let last = page.last else { return }
+            entryCursor = last
+            let start = rows.count
+            rows += page.enumerated().map {
+                EntryRow(id: start + $0.offset, row: HistoryRow(entry: $0.element, format: format))
+            }
+        } catch {
+            entriesExhausted = true
+            Self.logger.error("More entries failed: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    public func selectRow(_ id: Int?) {
+        selectedRowID = id
+        guard let row = selectedRow else {
+            showNoDetail()
+            return
+        }
+        showDetail(contentID: row.row.contentID)
+    }
+
+    // MARK: - Detail
+
+    func showNoDetail() {
+        detail = nil
+        parkedSecret = nil
+        snippetNote = ""
+        pasteboardMemberships = []
+    }
+
+    func showDetail(contentID: Int64) {
+        lastDeletedID = nil
+        secretNote = ""
+        snippetNote = ""
+        do {
+            guard let loaded = try browser.detail(contentID: contentID) else {
+                showNoDetail()
+                return
+            }
+            detail = loaded
+            parkedSecret =
+                loaded.kind == ContentKind.secret.rawValue
+                ? try services.secrets?.secret(forContentID: contentID) : nil
+        } catch {
+            Self.logger.error("Detail failed: \(String(describing: error), privacy: .public)")
+            showNoDetail()
+            return
+        }
+        reloadPasteboardMemberships()
+    }
+
+    func reloadPasteboardMemberships() {
+        guard let detail else {
+            pasteboardMemberships = []
+            return
+        }
+        pasteboardMemberships = Set(
+            (try? pasteboards.pasteboardIDs(containing: detail.contentID)) ?? [])
+    }
+
+    /// What the text area shows when no entry is selected.
+    public var emptyDetailText: String { rows.isEmpty ? "Keine Einträge." : "Eintrag auswählen." }
+
+    /// The entry text; an image also shows the text recognised in it, or says that it was kept out.
+    public static func displayedText(of entry: EntryDetail) -> String {
+        if let imageText = entry.imageText {
+            return entry.text + "\n\nText aus Bild:\n" + imageText
+        }
+        if entry.imageTextWithheld {
+            return entry.text
+                + "\n\nText aus Bild: nicht gespeichert (enthält vermutlich ein Secret oder passt zu einer Ignorier-Regel)."
+        }
+        return entry.text
+    }
+
+    /// The lines under the entry text: copies, formatting, secret state, places, entities, score.
+    public static func infoLines(for entry: EntryDetail) -> [String] {
+        let format = HistoryFormat()
+        var lines = ["\(entry.occurrenceCount)× kopiert"]
+        if !entry.flavourTypes.isEmpty {
+            let names = entry.flavourTypes.map { $0 == RichFlavour.rtf ? "RTF" : "HTML" }
+            lines.append("Enthält Formatierung (\(names.joined(separator: ", "))).")
+        }
+        if entry.kind == ContentKind.secret.rawValue {
+            lines.append("Gesichertes Secret: der Wert liegt im Schlüsselbund, nicht hier.")
+        }
+        for occurrence in entry.occurrences {
+            let place = [occurrence.appName, occurrence.windowTitle, occurrence.url]
+                .compactMap { $0 }.joined(separator: " · ")
+            lines.append(
+                "• \(format.dateTime(occurrence.copiedAt))" + (place.isEmpty ? "" : " · \(place)"))
+        }
+        if entry.occurrenceCount > entry.occurrences.count {
+            lines.append("• … und \(entry.occurrenceCount - entry.occurrences.count) ältere")
+        }
+        if !entry.entities.isEmpty {
+            lines.append(
+                "Erkannt: "
+                    + entry.entities.map { "\(HistoryFormat.entityKindName($0.kind)) \($0.value)" }
+                    .joined(separator: ", "))
+        }
+        if let score = entry.score {
+            lines.append("")
+            lines.append("Warum so wichtig:")
+            lines += format.scoreLines(score).map { "  \($0)" }
+        }
+        return lines
+    }
+}

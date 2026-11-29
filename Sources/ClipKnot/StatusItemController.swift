@@ -75,7 +75,6 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private var quickPaste: QuickPasteController?
     private var shortcutsWindow: ShortcutsWindowController?
     private let snippetExplorerItem = NSMenuItem()
-    private var snippetExplorer: SnippetExplorerWindowController?
     private let newNoteItem = NSMenuItem()
     private let showNotesItem = NSMenuItem()
     private var notes: NotesController?
@@ -86,7 +85,6 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let importItem = NSMenuItem()
     private let removeImportItem = NSMenuItem()
     private var importer: ImportWindowController?
-    private var history: HistoryWindowController?
     private let exceptionsItem = NSMenuItem()
     private var secrets: SecretParker?
     private var control: CaptureControl?
@@ -178,10 +176,9 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         snippetPaletteItem.isEnabled = false
         menu.addItem(snippetPaletteItem)
 
-        snippetExplorerItem.title = "Snippet-Explorer öffnen …"
+        snippetExplorerItem.title = "Snippets öffnen …"
         snippetExplorerItem.target = self
         snippetExplorerItem.action = #selector(openSnippetExplorer)
-        snippetExplorerItem.isEnabled = false
         menu.addItem(snippetExplorerItem)
 
         templatePaletteItem.title = "Template-Suche öffnen"
@@ -738,11 +735,6 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         templatePaletteItem.isEnabled = true
     }
 
-    func attach(snippetExplorer: SnippetExplorerWindowController) {
-        self.snippetExplorer = snippetExplorer
-        snippetExplorerItem.isEnabled = true
-    }
-
     func attach(notes: NotesController) {
         self.notes = notes
         newNoteItem.isEnabled = true
@@ -754,7 +746,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     @objc private func showAllNotes() {
-        DispatchQueue.main.async { [notes] in notes?.showAll() }
+        DispatchQueue.main.async { [mainWindow] in mainWindow.show(.notes) }
     }
 
     @objc private func openPasteboards() {
@@ -775,7 +767,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     @objc private func openSnippetExplorer() {
-        DispatchQueue.main.async { [snippetExplorer] in snippetExplorer?.show() }
+        DispatchQueue.main.async { [mainWindow] in mainWindow.show(.snippets) }
     }
 
     /// Enables the appearance settings once the look is loaded from the database, so a change is
@@ -839,8 +831,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         mainWindow.show(mainWindow.state.selectedArea)
     }
 
-    func attach(history: HistoryWindowController) {
-        self.history = history
+    /// The history area can read the database once it is open.
+    func enableHistory() {
         historyItem.isEnabled = true
     }
 
@@ -859,7 +851,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     @objc private func openHistory() {
-        DispatchQueue.main.async { [history] in history?.show() }
+        DispatchQueue.main.async { [mainWindow] in mainWindow.show(.history) }
     }
 
     @objc private func openPalette() {
