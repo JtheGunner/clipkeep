@@ -25,7 +25,6 @@ struct SnippetsAreaView: View {
             Divider()
             detail
         }
-        .searchable(text: $model.query.text, prompt: "Snippets durchsuchen")
         .toolbar {
             ToolbarItemGroup {
                 Picker("Sprache", selection: $model.query.language) {
@@ -43,6 +42,9 @@ struct SnippetsAreaView: View {
                 .help("Das Thema steht im Text: Programm, Tabelle oder Schlüssel")
                 Button("Snippet hinzufügen", systemImage: "plus") { showsCreateSheet = true }
                     .help("Ein Snippet von Hand hinzufügen")
+            }
+            ToolbarItem {
+                ToolbarSearchField(text: $model.query.text, prompt: "Snippets durchsuchen")
             }
         }
         .sheet(isPresented: $showsCreateSheet) { SnippetCreateSheet(model: model) }

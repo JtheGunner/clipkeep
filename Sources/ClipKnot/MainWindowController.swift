@@ -8,7 +8,7 @@ import SwiftUI
 @MainActor
 final class MainWindowController: NSObject {
     private static let frameAutosaveName = "li.wuermli.clipknot.mainWindow"
-    private static let defaultSize = NSSize(width: 1000, height: 680)
+    private static let defaultSize = NSSize(width: 1120, height: 720)
 
     private let coordinator: MainWindowCoordinator
     private var window: NSWindow?

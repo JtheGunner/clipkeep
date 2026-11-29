@@ -157,6 +157,11 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
                 equalTo: background.leadingAnchor, constant: Metrics.Space.l),
             field.trailingAnchor.constraint(
                 equalTo: background.trailingAnchor, constant: -Metrics.Space.l),
+            // The panel height is computed from this height; without it the field takes the
+            // height of its large font, is taller than the room reserved for it and its text
+            // sits at the bottom edge.
+            field.heightAnchor.constraint(
+                equalToConstant: Theme.controlHeight(Metrics.Control.paletteField)),
             scroll.topAnchor.constraint(equalTo: field.bottomAnchor, constant: Metrics.Space.s),
             scroll.leadingAnchor.constraint(
                 equalTo: background.leadingAnchor, constant: Metrics.Space.xs),

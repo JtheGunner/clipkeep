@@ -6,9 +6,13 @@
 #   ./scripts/sandbox.sh stop              quit the sandbox app
 #   ./scripts/sandbox.sh area <1-7>        select a sidebar area (1 Zwischenablage ... 7 Einstellungen);
 #                                          needs Accessibility permission for the terminal
-#   ./scripts/sandbox.sh shot <name>       save a screenshot of the sandbox window to the
+#   ./scripts/sandbox.sh click <title>     press the button with this title in the front window
+#                                          (needs Accessibility permission for the terminal)
+#   ./scripts/sandbox.sh shot <name>       save a screenshot of the main window to the
 #                                          screenshots directory (needs Screen Recording
 #                                          permission for the terminal)
+#   ./scripts/sandbox.sh shots <name>      save a screenshot of every window of the sandbox app
+#                                          (main window, palette, notes, dialogs) as <name>-N.png
 #
 # Environment: SANDBOX_DIR (default build/sandbox/data), SHOT_DIR (default build/sandbox/shots).
 set -euo pipefail
@@ -71,8 +75,50 @@ case "${1:-}" in
     screencapture -x -l "$window_id" "$shots/$name.png"
     echo "$shots/$name.png"
     ;;
+  click)
+    title="${2:?usage: sandbox.sh click <title>}"
+    pid="$(pgrep -f "$app/Contents/MacOS/ClipKnot" | head -1)"
+    [[ -n "$pid" ]] || { echo "The sandbox app is not running." >&2; exit 1; }
+    osascript - "$pid" "$title" <<'APPLESCRIPT'
+on run argv
+  set targetPid to (item 1 of argv) as integer
+  set wanted to item 2 of argv
+  tell application "System Events"
+    set proc to first process whose unix id is targetPid
+    set frontmost of proc to true
+    repeat with w in windows of proc
+      set elements to entire contents of w
+      repeat with e in elements
+        try
+          if (role of e) is "AXButton" and (title of e) is wanted then
+            click e
+            return "clicked"
+          end if
+        end try
+      end repeat
+    end repeat
+  end tell
+  return "no button with this title"
+end run
+APPLESCRIPT
+    ;;
+  shots)
+    name="${2:?usage: sandbox.sh shots <name>}"
+    mkdir -p "$shots"
+    pid="$(pgrep -f "$app/Contents/MacOS/ClipKnot" | head -1)"
+    [[ -n "$pid" ]] || { echo "The sandbox app is not running." >&2; exit 1; }
+    index=0
+    for window_id in $(osascript -l JavaScript -e '
+      ObjC.import("CoreGraphics");
+      const list = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(1, 0)));
+      list.filter(x => x.kCGWindowOwnerPID === '"$pid"' && x.kCGWindowBounds.Width > 100 && x.kCGWindowBounds.Height > 40).map(x => x.kCGWindowNumber).join(" ")'); do
+      index=$((index + 1))
+      screencapture -x -l "$window_id" "$shots/$name-$index.png"
+      echo "$shots/$name-$index.png"
+    done
+    ;;
   *)
-    echo "usage: $0 start [--fresh] | stop | shot <name>" >&2
+    echo "usage: $0 start [--fresh] | stop | area <1-7> | click <title> | shot <name> | shots <name>" >&2
     exit 2
     ;;
 esac

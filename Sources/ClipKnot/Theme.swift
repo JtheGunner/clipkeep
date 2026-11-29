@@ -30,7 +30,7 @@ enum Metrics {
         /// Side of the box every sidebar icon sits in.
         static let icon: CGFloat = 20
         /// Height of the palette's search field.
-        static let paletteField: CGFloat = 28
+        static let paletteField: CGFloat = 32
     }
 
     enum Pane {

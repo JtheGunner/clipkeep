@@ -7,10 +7,11 @@ struct TemplatesAreaView: View {
     @State private var confirmsDeletion = false
 
     var body: some View {
-        HStack(spacing: 0) {
+        AreaColumns(area: "templates", isEmpty: false) {
+            EmptyView()
+        } list: {
             list
-                .frame(width: 220)
-            Divider()
+        } detail: {
             editor
         }
         .toolbar {

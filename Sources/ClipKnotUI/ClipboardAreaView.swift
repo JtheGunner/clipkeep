@@ -27,7 +27,9 @@ struct ClipboardAreaView: View {
     }
 
     var body: some View {
-        HSplitView {
+        AreaColumns(area: "clipboard", isEmpty: false) {
+            EmptyView()
+        } list: {
             ClipboardSidebarView(
                 model: model,
                 onRenameTopic: { sheet = .renameTopic($0) },
@@ -43,7 +45,7 @@ struct ClipboardAreaView: View {
                     }
                 }
             )
-            .frame(minWidth: 220, idealWidth: 260, maxWidth: 380)
+        } detail: {
             VSplitView {
                 entries.frame(minHeight: 160)
                 ClipboardDetailView(
@@ -53,10 +55,6 @@ struct ClipboardAreaView: View {
                 .frame(minHeight: 220)
             }
         }
-        .searchable(
-            text: Binding(get: { model.query }, set: { model.setQuery($0) }),
-            prompt: "Suchen (in der Auswahl) …"
-        )
         .toolbar { toolbar }
         .sheet(item: $sheet) { sheet in sheetContent(sheet) }
         .fileImporter(isPresented: $choosesExportFolder, allowedContentTypes: [.folder]) {
@@ -124,6 +122,7 @@ struct ClipboardAreaView: View {
                         .tag(EntityFilter?.some(choice.filter))
                 }
             }
+            .frame(maxWidth: 140)
             Picker(
                 "Pasteboard",
                 selection: Binding(
@@ -134,6 +133,12 @@ struct ClipboardAreaView: View {
                     Text("\($0.name) (\($0.entryCount))").tag(Int64?.some($0.id))
                 }
             }
+            .frame(maxWidth: 130)
+        }
+        ToolbarItem {
+            ToolbarSearchField(
+                text: Binding(get: { model.query }, set: { model.setQuery($0) }),
+                prompt: "In der Auswahl suchen", width: 190)
         }
     }
 
