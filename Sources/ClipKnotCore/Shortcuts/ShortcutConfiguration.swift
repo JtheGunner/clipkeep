@@ -2,7 +2,8 @@ import Foundation
 
 /// Why a combination cannot be assigned.
 public enum ShortcutProblem: Error, Equatable, Sendable {
-    /// Without Control, Command or a second modifier the shortcut would fire while typing.
+    /// Without Control or Command, or Option with a letter or digit, the shortcut would fire while
+    /// typing.
     case needsModifier
     /// The system uses this combination itself.
     case reservedBySystem
@@ -13,7 +14,7 @@ public enum ShortcutProblem: Error, Equatable, Sendable {
     public var message: String {
         switch self {
         case .needsModifier:
-            "Der Kurzbefehl braucht ⌃ oder ⌘ (oder ⌥ zusammen mit ⇧)."
+            "Der Kurzbefehl braucht ⌃ oder ⌘ (oder ⌥ mit einem Buchstaben oder einer Ziffer)."
         case .reservedBySystem:
             "Diesen Kurzbefehl nutzt macOS selbst."
         case .alreadyAssigned(let action):
@@ -78,12 +79,22 @@ public struct ShortcutConfiguration: Equatable, Sendable {
 
     private static func intrinsicProblem(of shortcut: KeyShortcut) -> ShortcutProblem? {
         let modifiers = shortcut.modifiers
+        // Option alone is for letters and digits only: with Space, Return, Delete, Tab, Escape or
+        // the arrows it is word navigation, delete-word and the non-breaking space while typing.
         let isSafeToType =
             modifiers.contains(.control) || modifiers.contains(.command)
-            || (modifiers.contains(.option) && modifiers.contains(.shift))
+            || (modifiers.contains(.option)
+                && (modifiers.contains(.shift) || letterAndDigitKeyCodes.contains(shortcut.keyCode)))
         guard isSafeToType else { return .needsModifier }
         return reserved.contains(shortcut) ? .reservedBySystem : nil
     }
+
+    /// The key codes of the letters and digits on an ANSI keyboard (the main block, not the keypad).
+    private static let letterAndDigitKeyCodes: Set<Int> = [
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 31, 32, 34, 35, 37, 38, 40, 45,
+        46,  // letters
+        18, 19, 20, 21, 22, 23, 25, 26, 28, 29,  // digits
+    ]
 
     /// Combinations macOS keeps for itself: Spotlight, the app switcher, quit, hide, minimise, close.
     private static let reserved: Set<KeyShortcut> = [

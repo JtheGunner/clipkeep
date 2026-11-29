@@ -149,7 +149,8 @@ public enum Schema {
         ])
 
     /// Ranking: a pin flag, the tier and a 0...1 importance boost per content. Importance is
-    /// recomputed from copy clipboard history by `RankingService`; the index serves unfiltered listings.
+    /// recomputed from the copy history by `RankingService`; the index serves unfiltered
+    /// listings.
     private static let version4 = Migration(
         version: 4,
         statements: [

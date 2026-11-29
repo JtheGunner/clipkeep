@@ -1,6 +1,7 @@
 /// A top-level area of the main window, listed in the sidebar in declaration order.
 public enum AppArea: String, CaseIterable, Identifiable, Sendable {
-    case clipboard
+    // The raw value is stored as the last selected area, so it keeps its old name.
+    case clipboard = "history"
     case snippets
     case notes
     case pasteboards

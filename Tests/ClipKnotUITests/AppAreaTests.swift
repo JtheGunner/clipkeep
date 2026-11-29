@@ -40,4 +40,10 @@ import Testing
     @Test func defaultIsClipboard() {
         #expect(AppArea.default == .clipboard)
     }
+
+    @Test func theClipboardKeepsItsStoredRawValue() {
+        // The last selected area is persisted by raw value; renaming it would reset the choice.
+        #expect(AppArea.clipboard.rawValue == "history")
+        #expect(AppArea(rawValue: "history") == .clipboard)
+    }
 }
