@@ -41,6 +41,9 @@ public struct EntryDetail: Sendable, Equatable {
     public let imageTextWithheld: Bool
     /// The pasteboard types of the rich flavours stored with a text, sorted; empty for none.
     public let flavourTypes: [String]
+
+    /// The colour swatch or image the detail shows large above the text.
+    public var preview: EntryPreview { EntryPreview(kind: kind, text: text) }
 }
 
 /// Read side of the history window: sessions by day or topic, the entries of a session and the

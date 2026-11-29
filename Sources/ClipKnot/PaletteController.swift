@@ -48,6 +48,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     private let pasteCoordinator: PasteCoordinator
     private let pasteControl: PasteControl
     private let suggestions: PasteSuggestions?
+    private let lastFilter: LastFilterStore?
     private let loadImage: (Int64) throws -> PasteboardImage?
     private let loadFlavours: (Int64) throws -> [String: Data]
     private let notice = NoticeHUD()
@@ -67,6 +68,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         queue: PasteQueue,
         deleteSnippet: @escaping (Int64) throws -> Void,
         pasteControl: PasteControl, suggestions: PasteSuggestions? = nil,
+        lastFilter: LastFilterStore? = nil,
         loadImage: @escaping (Int64) throws -> PasteboardImage? = { _ in nil },
         loadFlavours: @escaping (Int64) throws -> [String: Data] = { _ in [:] },
         pasteCoordinator: PasteCoordinator = PasteCoordinator(
@@ -80,6 +82,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         self.deleteSnippet = deleteSnippet
         self.pasteControl = pasteControl
         self.suggestions = suggestions
+        self.lastFilter = lastFilter
         self.loadImage = loadImage
         self.loadFlavours = loadFlavours
         self.pasteCoordinator = pasteCoordinator
@@ -315,7 +318,9 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     /// Pastes the selected row, run through `filter` when given (a built-in or a custom one).
     /// A custom filter that would grow the text beyond its cap pastes nothing and says so; the
     /// palette stays open.
-    private func chooseSelected(filter: ((String) throws -> String)? = nil) {
+    private func chooseSelected(
+        filter: ((String) throws -> String)? = nil, remember: TextFilter? = nil
+    ) {
         let index = table.selectedRow
         guard rows.indices.contains(index) else { return }
         let row = rows[index]
@@ -340,6 +345,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
                     : "Filter abgebrochen: Ergebnis zu gross.")
             return
         }
+        if let remember { rememberFilter(remember) }
         let isTemplate = mode == .templates
         hide()
         guard isTemplate else {
@@ -381,6 +387,16 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
             Self.logger.error(
                 "Reading the formatting failed: \(String(describing: error), privacy: .public)")
             return .text(text)
+        }
+    }
+
+    /// Keeps the filter for the shortcut that pastes with the filter used last.
+    private func rememberFilter(_ filter: TextFilter) {
+        do {
+            try lastFilter?.record(filter)
+        } catch {
+            Self.logger.error(
+                "Saving the last filter failed: \(String(describing: error), privacy: .public)")
         }
     }
 
@@ -456,7 +472,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     @objc private func filterPicked(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String, let filter = TextFilter(rawValue: raw)
         else { return }
-        chooseSelected(filter: { filter.apply(to: $0) })
+        chooseSelected(filter: { filter.apply(to: $0) }, remember: filter)
     }
 
     @objc private func customFilterPicked(_ sender: NSMenuItem) {
@@ -602,7 +618,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         stack.edgeInsets = NSEdgeInsets(
             top: Metrics.Space.xs, left: Metrics.Space.xs, bottom: Metrics.Space.xs,
             right: Metrics.Space.s)
-        let icon = Symbols.typeIcon(row.symbolName, named: row.typeName)
+        let icon = leadingView(for: row, subtitle: subtitle)
         let line = NSStackView(views: [icon, stack])
         line.orientation = .horizontal
         line.alignment = .centerY
@@ -610,5 +626,25 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         line.edgeInsets = NSEdgeInsets(
             top: 0, left: Metrics.Space.s, bottom: 0, right: 0)
         return line
+    }
+
+    /// The type icon, or the colour swatch or image thumbnail of a colour or image entry. An image's
+    /// pixel size is added to the subtitle once its thumbnail is made.
+    private func leadingView(for row: PaletteRow, subtitle: NSTextField) -> NSView {
+        guard row.preview != .none else {
+            return Symbols.typeIcon(row.symbolName, named: row.typeName)
+        }
+        let side = Metrics.Pane.listPreview
+        let view = PreviewIconView(maxPixel: Int(side) * 2)
+        NSLayoutConstraint.activate([
+            view.widthAnchor.constraint(equalToConstant: side),
+            view.heightAnchor.constraint(equalToConstant: side),
+        ])
+        let base = row.subtitle
+        view.show(row.preview, contentID: row.contentID, loadImage: loadImage) { size in
+            subtitle.stringValue = base + " · " + size.label
+        }
+        view.toolTip = row.typeName
+        return view
     }
 }

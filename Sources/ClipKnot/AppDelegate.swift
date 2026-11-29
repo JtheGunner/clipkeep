@@ -1,5 +1,4 @@
 import AppKit
-import Carbon.HIToolbox
 import ClipKnotCore
 import ClipKnotUI
 import os
@@ -17,14 +16,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var watcher: ClipboardWatcher?
     private var bitwarden: BitwardenSync?
     private var palette: PaletteController?
-    private var history: HistoryWindowController?
-    private var snippetExplorer: SnippetExplorerWindowController?
-    private var importer: ImportWindowController?
-    private var paletteHotKey: GlobalHotKey?
-    private var snippetHotKey: GlobalHotKey?
+    private let hotKeys = HotKeyRegistry()
+    private var quickPaste: QuickPasteController?
     private var notes: NotesController?
-    private var noteHotKey: GlobalHotKey?
-    private var queueHotKey: GlobalHotKey?
     private var queueController: PasteQueueController?
     /// Lives as long as the app: copies are appended to it while sequence mode is on.
     private let pasteQueue = PasteQueue()
@@ -198,10 +192,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let loadImage: @Sendable (Int64) throws -> PasteboardImage? = {
                     try imageStore.image(contentID: $0)
                 }
+                let settings = SettingsStore(database: database)
                 let flavourStore = FlavourStore(database: database)
                 let loadFlavours: @Sendable (Int64) throws -> [String: Data] = {
                     try flavourStore.flavours(contentID: $0)
                 }
+                let textImporter = TextImporter(
+                    database: database,
+                    // Its own parker: an import of many secrets must not raise one
+                    // notification per secret.
+                    secretSink: SecretParker(
+                        database: database,
+                        store: ContentStore(database: database, sessions: nil),
+                        vault: vault,
+                        onError: { error in
+                            Self.logger.error(
+                                "Parking an imported secret failed: \(String(describing: error), privacy: .public)"
+                            )
+                        }))
                 await self?.captureStarted(
                     watcher, control: control, snippetControl: snippetControl,
                     pasteControl: pasteControl, captureLimits: captureLimits,
@@ -211,36 +219,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     search: PaletteSearch(database: database),
                     loadImage: loadImage, loadFlavours: loadFlavours,
                     suggestions: PasteSuggestions(database: database, control: pasteControl),
+                    shortcuts: ShortcutStore(settings: settings),
+                    lastFilter: LastFilterStore.loadOrEmpty(settings: settings) { error in
+                        Self.logger.error(
+                            "Reading the last filter failed: \(String(describing: error), privacy: .public)"
+                        )
+                    },
+                    quickPasteSource: QuickPasteSource(database: database),
                     snippets: snippetStore,
                     templates: TemplateStore(database: database),
                     snippetPromoter: snippetPromoter,
-                    appearance: AppearanceStore(settings: SettingsStore(database: database)),
-                    history: HistoryWindowController(
-                        browser: HistoryBrowser(database: database),
-                        search: SearchService(database: database),
-                        actions: ItemActions(database: database),
-                        exporter: MarkdownExporter(database: database),
-                        topics: TopicService(database: database), secrets: parker,
-                        bitwarden: bitwarden, promoter: snippetPromoter,
-                        pasteboards: PasteboardStore(database: database),
-                        loadImage: loadImage, loadFlavours: loadFlavours),
-                    importer: ImportWindowController(
-                        remover: ImportRemover(database: database),
-                        importer: TextImporter(
-                            database: database,
-                            // Its own parker: an import of many secrets must not raise one
-                            // notification per secret.
-                            secretSink: SecretParker(
-                                database: database,
-                                store: ContentStore(database: database, sessions: nil),
-                                vault: vault,
-                                onError: { error in
-                                    Self.logger.error(
-                                        "Parking an imported secret failed: \(String(describing: error), privacy: .public)"
-                                    )
-                                }))))
+                    appearance: AppearanceStore(settings: SettingsStore(database: database)))
                 await self?.notesAvailable(NoteStore(database: database))
-                await self?.databaseOpened(database)
+                await self?.databaseOpened(
+                    database,
+                    history: HistoryServices(
+                        secrets: parker, bitwarden: bitwarden, promoter: snippetPromoter,
+                        loadImage: loadImage, loadFlavours: loadFlavours),
+                    importer: textImporter)
             } catch {
                 Self.logger.error(
                     "Capture disabled: \(String(describing: error), privacy: .public)")
@@ -268,11 +264,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         secrets: SecretParker, search: PaletteSearch,
         loadImage: @escaping (Int64) throws -> PasteboardImage?,
         loadFlavours: @escaping (Int64) throws -> [String: Data], suggestions: PasteSuggestions,
+        shortcuts: ShortcutStore, lastFilter: LastFilterStore, quickPasteSource: QuickPasteSource,
         snippets: SnippetStore,
         templates: TemplateStore,
         snippetPromoter: SnippetPromoter,
-        appearance: AppearanceStore, history: HistoryWindowController,
-        importer: ImportWindowController
+        appearance: AppearanceStore
     ) {
         Theme.configure(store: appearance)
         self.watcher = watcher
@@ -288,46 +284,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItemController?.attach(snippetPromoter: snippetPromoter)
         statusItemController?.attach(bitwarden: bitwarden)
         statusItemController?.attach(secrets: secrets)
-        self.history = history
-        statusItemController?.attach(history: history)
-        self.importer = importer
-        statusItemController?.attach(importer: importer)
         let palette = PaletteController(
             history: search, snippets: SnippetPaletteSearch(store: snippets),
             templates: TemplatePaletteSearch(store: templates), queue: pasteQueue,
             deleteSnippet: { id in _ = try snippets.delete(id: id) },
             pasteControl: pasteControl,
-            suggestions: suggestions,
+            suggestions: suggestions, lastFilter: lastFilter,
             loadImage: loadImage, loadFlavours: loadFlavours)
         self.palette = palette
-        // Control + Option + V.
-        paletteHotKey = GlobalHotKey(
-            identifier: 1, keyCode: kVK_ANSI_V, modifiers: controlKey | optionKey,
-            action: { [weak palette] in palette?.toggle(mode: .history) })
-        // Control + Option + S. Registered on its own, so a taken shortcut leaves the first alone.
-        snippetHotKey = GlobalHotKey(
-            identifier: 2, keyCode: kVK_ANSI_S, modifiers: controlKey | optionKey,
-            action: { [weak palette] in palette?.toggle(mode: .snippets) })
-        if snippetHotKey == nil {
-            Self.logger.error("The snippet hotkey Control+Option+S could not be registered")
-        }
+        hotKeys.load(store: shortcuts)
+        hotKeys.bind(.openPalette) { [weak palette] in palette?.toggle(mode: .history) }
+        hotKeys.bind(.openSnippetPalette) { [weak palette] in palette?.toggle(mode: .snippets) }
         let queueController = PasteQueueController(queue: pasteQueue, pasteControl: pasteControl)
         self.queueController = queueController
-        // Control + Option + N.
-        queueHotKey = GlobalHotKey(
-            identifier: 3, keyCode: kVK_ANSI_N, modifiers: controlKey | optionKey,
-            action: { [weak queueController] in queueController?.pasteNext() })
-        if queueHotKey == nil {
-            Self.logger.error("The queue hotkey Control+Option+N could not be registered")
+        hotKeys.bind(.pasteNextQueued) { [weak queueController] in queueController?.pasteNext() }
+        let quickPaste = QuickPasteController(
+            source: quickPasteSource, lastFilter: lastFilter,
+            pasteControl: pasteControl, loadImage: loadImage, loadFlavours: loadFlavours)
+        self.quickPaste = quickPaste
+        hotKeys.bind(.pastePreviousItem) { [weak quickPaste] in quickPaste?.pastePrevious() }
+        hotKeys.bind(.pasteWithLastFilter) { [weak quickPaste] in quickPaste?.pasteWithLastFilter()
         }
+        statusItemController?.attach(queueController: queueController)
+        statusItemController?.attach(palette: palette)
         statusItemController?.attach(
-            queueController: queueController, hotKeyRegistered: queueHotKey != nil)
-        statusItemController?.attach(
-            palette: palette, hotKeyRegistered: paletteHotKey != nil,
-            snippetHotKeyRegistered: snippetHotKey != nil)
-        let explorer = SnippetExplorerWindowController(store: snippets)
-        snippetExplorer = explorer
-        statusItemController?.attach(snippetExplorer: explorer)
+            hotKeys: hotKeys, shortcutsWindow: ShortcutsWindowController(registry: hotKeys),
+            quickPaste: quickPaste)
     }
 
     /// Opens the stored sticky notes and enables the menu items and the shortcut for new ones.
@@ -335,20 +317,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let notes = NotesController(store: store)
         self.notes = notes
         notes.restore()
-        // Control + Option + K (N is the paste queue). The identifier is far from the others so branches that add
-        // hotkeys do not collide.
-        noteHotKey = GlobalHotKey(
-            identifier: 79, keyCode: kVK_ANSI_K, modifiers: controlKey | optionKey,
-            action: { [weak notes] in notes?.newNote() })
-        if noteHotKey == nil {
-            Self.logger.error("The note hotkey Control+Option+K could not be registered")
-        }
-        statusItemController?.attach(notes: notes, hotKeyRegistered: noteHotKey != nil)
+        hotKeys.bind(.newNote) { [weak notes] in notes?.newNote() }
+        statusItemController?.attach(notes: notes)
     }
 
     /// Tells the main window that its areas can read and write.
-    private func databaseOpened(_ database: Database) {
-        mainWindowCoordinator.services.markReady(AppServices(database: database))
+    private func databaseOpened(
+        _ database: Database, history: HistoryServices, importer: TextImporter
+    ) {
+        let services = AppServices(database: database, history: history, importer: importer)
+        mainWindowCoordinator.services.markReady(services)
+        statusItemController?.enableDatabaseAreas()
+        notes?.attach(area: services.notes)
         let filters = CustomFilterStore(settings: SettingsStore(database: database))
         palette?.customFilters = { (try? filters.load().filters) ?? [] }
         let filterEditor = FilterEditorWindowController(store: filters)

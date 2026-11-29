@@ -42,6 +42,14 @@ public struct MainWindowView: View {
         switch (state.selectedArea, services.services) {
         case (.templates, let services?):
             TemplatesAreaView(model: services.templates)
+        case (.snippets, let services?):
+            SnippetsAreaView(model: services.snippets)
+        case (.importer, let services?):
+            ImportAreaView(model: services.importer)
+        case (.history, let services?):
+            HistoryAreaView(model: services.history)
+        case (.notes, let services?):
+            NotesAreaView(model: services.notes)
         case (.pasteboards, let services?):
             PasteboardsAreaView(model: services.pasteboards)
         default:

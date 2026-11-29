@@ -1,3 +1,4 @@
+import AppKit
 import ClipKnotCore
 
 /// What the main window's areas work with once the database is open. An area that needs a shared,
@@ -6,11 +7,25 @@ public final class AppServices: Sendable {
     public let database: Database
     let templates: TemplatesModel
     let pasteboards: PasteboardsModel
+    let snippets: SnippetsModel
+    public let notes: NotesAreaModel
+    let history: HistoryModel
+    let importer: ImportModel
 
     @MainActor
-    public init(database: Database) {
+    public init(
+        database: Database, history historyServices: HistoryServices = HistoryServices(),
+        importer textImporter: TextImporter? = nil
+    ) {
         self.database = database
         templates = TemplatesModel(store: TemplateStore(database: database))
         pasteboards = PasteboardsModel(store: PasteboardStore(database: database))
+        snippets = SnippetsModel(store: SnippetStore(database: database))
+        notes = NotesAreaModel(store: NoteStore(database: database))
+        importer = ImportModel(
+            importer: textImporter ?? TextImporter(database: database, secretSink: nil),
+            remover: ImportRemover(database: database))
+        history = HistoryModel(database: database, services: historyServices)
+        history.onExported = { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
     }
 }
