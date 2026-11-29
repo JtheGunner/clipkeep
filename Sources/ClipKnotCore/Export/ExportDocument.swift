@@ -44,6 +44,8 @@ public struct ExportDocument: Codable, Sendable, Equatable {
         public var origin: String
         public var appName: String?
         public var comment: String?
+        /// The topic the user chose; absent in backups from before topics could be edited.
+        public var topic: String?
         public var createdAt: Date
         public var variants: [Variant]
     }
