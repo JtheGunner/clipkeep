@@ -63,7 +63,6 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleShortVersionString</key><string>$version</string>
   <key>CFBundleVersion</key><string>$build_number</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
-  <key>LSUIElement</key><true/>
   <key>NSAppleEventsUsageDescription</key><string>ClipKnot liest die Adresse des aktiven Browser-Tabs, um Kopien dem Kontext zuzuordnen.</string>
 </dict>
 </plist>

@@ -33,6 +33,12 @@ Pearcleaner's settings internals were not read in detail; its settings structure
 - **Panes (author, derived from the current dropdown):** Allgemein (launch at login, suggestions, restore clipboard), Aufnahme (pause, limits, retention, ignored apps and content rules, snippet capture), Einfügen (paste queue and sequence mode), Datenschutz und Rechte (pasteboard access, Accessibility, Automation, Safari, secret exceptions), Bitwarden, Darstellung.
 - **Fewer settings is better** **(HIG)**: no setting is added in this epic; task-specific options stay where they are used.
 
+## Window host and application menu
+
+- **Decision (author):** the main window is an `NSWindow` that hosts the SwiftUI `MainWindowView` through `NSHostingController`, created the first time it is requested. The app keeps its AppKit entry point (`main.swift` with `AppDelegate`) and runs as a regular app. A SwiftUI `Window` scene was not used because on macOS 14 a scene window opens at launch, and there is no `defaultLaunchBehavior` to suppress it; the app must start quietly in the menu bar, also when it is started at login.
+- The application menu bar (App, Edit, View, Window) is built in code by `MainMenuController`, because a SwiftUI `App` is not what drives the app. The Edit menu is required so text fields in the window support the standard editing commands.
+- The frame is restored through the window's frame autosave name.
+
 ## Menu bar item
 
 - **Decision (1 of 2):** the menu-bar item stays an `NSStatusItem`. It already shows the paused state and a menu; `MenuBarExtra` brings no benefit that justifies the migration.

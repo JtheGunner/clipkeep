@@ -1,6 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
 import ClipKnotCore
+import ClipKnotUI
 import os
 
 @MainActor
@@ -9,6 +10,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         subsystem: AppInfo.bundleIdentifier, category: "capture")
 
     private var statusItemController: StatusItemController?
+    private let mainWindowCoordinator = MainWindowCoordinator(state: MainWindowState())
+    private var mainWindowController: MainWindowController?
+    private var mainMenuController: MainMenuController?
     private var watcher: ClipboardWatcher?
     private var bitwarden: BitwardenSync?
     private var palette: PaletteController?
@@ -40,11 +44,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // The window itself is only created when someone asks for it, so launching (also at
+        // login) stays quiet; the Dock icon and the menu bar are there from the start.
+        mainWindowController = MainWindowController(coordinator: mainWindowCoordinator)
+        let menuController = MainMenuController(coordinator: mainWindowCoordinator)
+        mainMenuController = menuController
+        NSApp.mainMenu = menuController.makeMainMenu()
         statusItemController = StatusItemController(
             launchAtLogin: LaunchAtLoginController(service: SystemLoginItemService()),
             systemContext: systemContext
         )
         startCapture()
+    }
+
+    /// Closing the main window must not stop the capture running behind it.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        false
+    }
+
+    /// A click on the Dock icon opens the window on the area it showed last.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool)
+        -> Bool
+    {
+        mainWindowCoordinator.show(mainWindowCoordinator.state.selectedArea)
+        return false
     }
 
     func applicationWillTerminate(_ notification: Notification) {

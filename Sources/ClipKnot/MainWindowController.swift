@@ -1,0 +1,43 @@
+import AppKit
+import ClipKnotUI
+import SwiftUI
+
+/// Owns the one main window. The window is created on first use, never at launch, so the app
+/// still starts quietly in the menu bar (also when it is started at login), and closing it only
+/// hides it: capture keeps running.
+@MainActor
+final class MainWindowController: NSObject {
+    private static let frameAutosaveName = "li.wuermli.clipknot.mainWindow"
+    private static let defaultSize = NSSize(width: 1000, height: 680)
+
+    private let coordinator: MainWindowCoordinator
+    private var window: NSWindow?
+
+    init(coordinator: MainWindowCoordinator) {
+        self.coordinator = coordinator
+        super.init()
+        coordinator.presentWindow = { [weak self] in self?.present() }
+    }
+
+    /// Shows the window, or brings the existing one forward. There is never a second window.
+    func present() {
+        let window = window ?? makeWindow()
+        self.window = window
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+    }
+
+    private func makeWindow() -> NSWindow {
+        let hosting = NSHostingController(rootView: MainWindowView(state: coordinator.state))
+        // The area's name becomes the window title and the toolbar items reach the window.
+        hosting.sceneBridgingOptions = [.title, .toolbars]
+        let window = NSWindow(contentViewController: hosting)
+        window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+        window.isReleasedWhenClosed = false
+        window.setContentSize(Self.defaultSize)
+        window.center()
+        // Naming the frame restores the size and position of the previous launch.
+        window.setFrameAutosaveName(Self.frameAutosaveName)
+        return window
+    }
+}
