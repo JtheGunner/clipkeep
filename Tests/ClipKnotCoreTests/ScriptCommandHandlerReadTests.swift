@@ -17,7 +17,8 @@ import Testing
             store = ContentStore(database: database)
             handler = ScriptCommandHandler(
                 database: database, search: SearchService(database: database),
-                filters: { filters })
+                filters: { filters }, pipeline: CapturePipeline(store: store),
+                clipboard: RecordingScriptClipboard())
         }
     }
 
@@ -159,7 +160,9 @@ import Testing
         let id = try ContentStore(database: database).record(text: "hello").contentID
         let handler = ScriptCommandHandler(
             database: database, search: SearchService(database: database),
-            filters: { throw BrokenFilterStore() })
+            filters: { throw BrokenFilterStore() },
+            pipeline: CapturePipeline(store: ContentStore(database: database)),
+            clipboard: RecordingScriptClipboard())
 
         #expect(handler.handle(.get(id: id, filter: "any")) == .failure(.invalidArgument))
     }
@@ -228,7 +231,9 @@ import Testing
         let database = try temp.open()
         let handler = ScriptCommandHandler(
             database: database, search: SearchService(database: database),
-            filters: { throw BrokenFilterStore() })
+            filters: { throw BrokenFilterStore() },
+            pipeline: CapturePipeline(store: ContentStore(database: database)),
+            clipboard: RecordingScriptClipboard())
 
         #expect(handler.handle(.filters) == .failure(.invalidArgument))
     }

@@ -10,14 +10,19 @@ public struct ScriptCommandHandler: Sendable {
     private let search: SearchService
     private let filters: @Sendable () throws -> [CustomFilter]
     private let reader: ScriptEntryReader
+    private let pipeline: CapturePipeline
+    private let clipboard: any ScriptClipboard
 
     public init(
         database: Database, search: SearchService,
-        filters: @escaping @Sendable () throws -> [CustomFilter]
+        filters: @escaping @Sendable () throws -> [CustomFilter], pipeline: CapturePipeline,
+        clipboard: any ScriptClipboard
     ) {
         self.search = search
         self.filters = filters
         self.reader = ScriptEntryReader(database: database)
+        self.pipeline = pipeline
+        self.clipboard = clipboard
     }
 
     public func handle(_ request: ScriptRequest) -> ScriptReply {
@@ -25,11 +30,43 @@ public struct ScriptCommandHandler: Sendable {
         case .search(let query, let kind, let limit):
             return searchEntries(query: query, kind: kind, limit: limit)
         case .get(let id, let filter):
-            return text(forID: id, filterName: filter)
+            switch readableText(forID: id, filterName: filter) {
+            case .success(let text): return .text(text)
+            case .failure(let code): return .failure(code)
+            }
         case .filters:
             return listFilters()
-        case .add, .copy:
+        case .add(let text):
+            return addEntry(text)
+        case .copy(let id, let filter):
+            return copyEntry(id: id, filterName: filter)
+        }
+    }
+
+    /// Stores text through the capture pipeline, so every rule of the clipboard watcher applies.
+    /// The pasteboard is not touched, and a refusal names its reason only, never the text.
+    private func addEntry(_ text: String) -> ScriptReply {
+        guard !text.isEmpty else { return .failure(.invalidArgument) }
+        guard text.utf8.count <= ScriptLimits.maximumTextBytes else { return .failure(.tooLarge) }
+        let snapshot = PasteboardSnapshot(changeCount: 0, text: text)
+        do {
+            switch try pipeline.process(snapshot, source: CopyContext()) {
+            case .recorded(let recorded):
+                return .added(id: recorded.contentID, isDuplicate: !recorded.isNewContent)
+            case .skipped(let reason):
+                return .notStored(reason: reason.rawValue)
+            }
+        } catch {
             return .failure(.invalidArgument)
+        }
+    }
+
+    private func copyEntry(id: Int64, filterName: String?) -> ScriptReply {
+        switch readableText(forID: id, filterName: filterName) {
+        case .success(let text):
+            return clipboard.write(text) ? .copied : .failure(.invalidArgument)
+        case .failure(let code):
+            return .failure(code)
         }
     }
 
@@ -51,7 +88,14 @@ public struct ScriptCommandHandler: Sendable {
         }
     }
 
-    private func text(forID id: Int64, filterName: String?) -> ScriptReply {
+    private enum Readable {
+        case success(String)
+        case failure(ScriptErrorCode)
+    }
+
+    /// The text of a stored entry after the optional named filter, or the code of the refusal.
+    /// Secret and image entries are never readable.
+    private func readableText(forID id: Int64, filterName: String?) -> Readable {
         guard id > 0 else { return .failure(.invalidArgument) }
 
         let filter: CustomFilter?
@@ -87,7 +131,7 @@ public struct ScriptCommandHandler: Sendable {
         guard result.utf8.count <= ScriptLimits.maximumTextBytes else {
             return .failure(.tooLarge)
         }
-        return .text(result)
+        return .success(result)
     }
 
     private func listFilters() -> ScriptReply {
