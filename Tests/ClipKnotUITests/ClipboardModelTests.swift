@@ -185,6 +185,93 @@ import Testing
         #expect(fixture.model.detail?.preview.colorHex == "#FF8800")
     }
 
+    // MARK: - Saving an image as a file
+
+    @Test func anImageEntryIsSavedAsAFileInItsOwnFormat() throws {
+        let data = try pngData(width: 40, height: 20)
+        let image = PasteboardImage(data: data, format: .png)
+        let fixture = try Fixture(loadImage: { _ in image })
+        try fixture.store.recordImage(image)
+        fixture.model.open()
+        fixture.model.selectRow(fixture.model.rows.first?.id)
+        #expect(fixture.model.canSaveImage)
+        #expect(fixture.model.suggestedImageFileName() == "Bild.png")
+        let target = fixture.directory.appendingPathComponent("saved.png")
+        #expect(fixture.model.saveImage(to: target))
+        #expect(try Data(contentsOf: target) == data)
+    }
+
+    @Test func aTiffImageGetsATiffFileName() throws {
+        let image = PasteboardImage(data: Data([1, 2, 3]), format: .tiff)
+        let fixture = try Fixture(loadImage: { _ in image })
+        try fixture.store.recordImage(image)
+        fixture.model.open()
+        fixture.model.selectRow(fixture.model.rows.first?.id)
+        #expect(fixture.model.suggestedImageFileName() == "Bild.tiff")
+    }
+
+    @Test func aTextEntryHasNoImageToSave() throws {
+        let fixture = try Fixture()
+        try fixture.copy(["Hallo"])
+        fixture.model.open()
+        fixture.model.selectRow(fixture.model.rows.first?.id)
+        #expect(!fixture.model.canSaveImage)
+        #expect(fixture.model.suggestedImageFileName() == nil)
+        let target = fixture.directory.appendingPathComponent("none.png")
+        #expect(!fixture.model.saveImage(to: target))
+        #expect(!FileManager.default.fileExists(atPath: target.path))
+    }
+
+    @Test func aFailedSaveSaysSoInTheHeader() throws {
+        let image = PasteboardImage(data: Data([1]), format: .png)
+        let fixture = try Fixture(loadImage: { _ in image })
+        try fixture.store.recordImage(image)
+        fixture.model.open()
+        fixture.model.selectRow(fixture.model.rows.first?.id)
+        let missing = fixture.directory.appendingPathComponent("no/such/dir/x.png")
+        #expect(!fixture.model.saveImage(to: missing))
+        #expect(fixture.model.header.contains("nicht gespeichert"))
+    }
+
+    // MARK: - Actions on a row
+
+    @Test func theActionsOfARowFollowTheRowAndNotTheSelection() throws {
+        let fixture = try Fixture()
+        try fixture.copy(["eins", "zwei"])
+        fixture.model.open()
+        let first = try #require(fixture.model.rows.first { $0.row.title == "eins" })
+        let second = try #require(fixture.model.rows.first { $0.row.title == "zwei" })
+        fixture.model.selectRow(first.id)
+        fixture.model.togglePinned()
+        fixture.model.selectRow(second.id)
+
+        let pinned = try #require(fixture.model.actionState(forRow: first.id))
+        let plain = try #require(fixture.model.actionState(forRow: second.id))
+        #expect(pinned.isPinned)
+        #expect(!plain.isPinned)
+        #expect(fixture.model.selectedRowID == second.id)
+        #expect(fixture.model.actionState(forRow: 9_999) == nil)
+    }
+
+    @Test func theActionStateOfARowKnowsItsPasteboardsAndItsKind() throws {
+        let fixture = try Fixture()
+        try fixture.copy(["eins"])
+        let image = PasteboardImage(data: Data([1, 2]), format: .png)
+        try fixture.store.recordImage(image)
+        fixture.model.open()
+        let text = try #require(fixture.model.rows.first { $0.row.title == "eins" })
+        let picture = try #require(fixture.model.rows.first { $0.row.preview == .image })
+        #expect(fixture.model.actionState(forRow: picture.id)?.isImage == true)
+        #expect(fixture.model.actionState(forRow: text.id)?.isImage == false)
+        #expect(fixture.model.actionState(forRow: text.id)?.memberships.isEmpty == true)
+    }
+
+    @Test func theDetailActionStateIsEmptyWithoutAnEntry() throws {
+        let fixture = try Fixture()
+        fixture.model.open()
+        #expect(!fixture.model.detailActionState.hasEntry)
+    }
+
     @Test func aThumbnailComesFromTheStoredImageAndTheSubtitleGainsItsSize() async throws {
         let data = try pngData(width: 40, height: 20)
         let image = PasteboardImage(data: data, format: .png)

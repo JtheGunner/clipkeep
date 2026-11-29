@@ -9,6 +9,8 @@ struct ClipboardAreaView: View {
     @Bindable var model: ClipboardModel
     @State private var sheet: Sheet?
     @State private var choosesExportFolder = false
+    @State private var asksAboutSnippetLanguage = false
+    @State private var asksAboutNotSecret = false
 
     private enum Sheet: Identifiable {
         case newPasteboard
@@ -48,15 +50,28 @@ struct ClipboardAreaView: View {
         } detail: {
             VSplitView {
                 entries.frame(minHeight: 160)
-                ClipboardDetailView(
-                    model: model, onNewPasteboard: { sheet = .newPasteboard },
-                    onExport: { choosesExportFolder = true }
-                )
-                .frame(minHeight: 220)
+                ClipboardDetailView(model: model, handlers: handlers)
+                    .frame(minHeight: 220)
             }
         }
         .toolbar { toolbar }
         .sheet(item: $sheet) { sheet in sheetContent(sheet) }
+        .confirmationDialog("Sprache des Snippets", isPresented: $asksAboutSnippetLanguage) {
+            Button("Shell") { model.saveAsSnippet(language: .shell) }
+            Button("SQL") { model.saveAsSnippet(language: .sql) }
+            Button("YAML") { model.saveAsSnippet(language: .yaml) }
+            Button("Abbrechen", role: .cancel) {}
+        } message: {
+            Text("ClipKnot erkennt die Sprache dieses Eintrags nicht. Bitte wählen.")
+        }
+        .confirmationDialog("Als „Kein Secret“ markieren?", isPresented: $asksAboutNotSecret) {
+            Button("Markieren") { model.markNotSecret() }
+            Button("Abbrechen", role: .cancel) {}
+        } message: {
+            Text(
+                "Der Text wird als normaler Zwischenablage-Eintrag gespeichert, auch im Suchindex, und künftig nicht mehr gesichert."
+            )
+        }
         .fileImporter(isPresented: $choosesExportFolder, allowedContentTypes: [.folder]) {
             if case .success(let url) = $0 { model.export(to: url) }
         }
@@ -67,6 +82,30 @@ struct ClipboardAreaView: View {
                 try? await Task.sleep(for: .seconds(2))
                 if !Task.isCancelled { model.refreshIfChanged() }
             }
+        }
+    }
+
+    // MARK: - Actions
+
+    private var handlers: ClipboardActionHandlers {
+        ClipboardActionHandlers(
+            newPasteboard: { sheet = .newPasteboard },
+            export: { choosesExportFolder = true },
+            saveImage: saveImage,
+            chooseSnippetLanguage: { asksAboutSnippetLanguage = true },
+            confirmNotSecret: { asksAboutNotSecret = true })
+    }
+
+    /// Asks where to put the image of the shown entry and writes it there.
+    private func saveImage() {
+        guard let name = model.suggestedImageFileName() else { return }
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = name
+        panel.allowedContentTypes = [name.hasSuffix(".png") ? .png : .tiff]
+        panel.canCreateDirectories = true
+        panel.begin { response in
+            guard response == .OK, let url = panel.url else { return }
+            model.saveImage(to: url)
         }
     }
 
@@ -93,6 +132,17 @@ struct ClipboardAreaView: View {
                         .onAppear {
                             if entry.id == model.rows.last?.id { model.loadMoreEntries() }
                         }
+                }
+            }
+            .contextMenu(forSelectionType: Int.self) { ids in
+                // The menu acts on the row that was clicked, which may not be the selected one;
+                // over empty space there is no menu.
+                if let id = ids.first, let state = model.actionState(forRow: id) {
+                    ClipboardEntryActions(
+                        model: model, state: state, handlers: handlers,
+                        prepare: {
+                            if model.selectedRowID != id { model.selectRow(id) }
+                        })
                 }
             }
         }
