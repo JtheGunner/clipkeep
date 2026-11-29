@@ -32,8 +32,8 @@ public struct ToolOutput: Error, Equatable, Sendable {
 /// The `get` text is the exception: it stays byte for byte when standard output is not a terminal,
 /// and only on a terminal is it escaped the same way, keeping newlines and tabs.
 ///
-/// With `json`, standard output is the reply as JSON followed by a newline, for every reply
-/// including failures. A failure reply always also prints its fixed message to standard error and
+/// With `json`, standard output is the reply in the tool's own JSON format (see `jsonText`)
+/// followed by a newline, for every reply including failures. A failure reply always also prints its fixed message to standard error and
 /// exits 1, or 3 when the interface is off.
 public func format(
     _ reply: ScriptReply, json: Bool, standardOutputIsTerminal: Bool = false
@@ -46,10 +46,10 @@ public func format(
         exitCode = code == .interfaceOff ? ExitCode.unavailable : ExitCode.failure
     }
     if json {
-        guard let data = try? ScriptFraming.encode(reply) else {
+        guard let text = jsonText(for: reply) else {
             return failure(.tooLarge)
         }
-        stdout = String(decoding: data, as: UTF8.self)
+        stdout = text
     } else {
         stdout = plainText(for: reply, standardOutputIsTerminal: standardOutputIsTerminal)
     }

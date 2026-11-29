@@ -37,7 +37,7 @@ public let usageText = """
       clipknot filters
 
     Options:
-      --json    Print the reply as JSON.
+      --json    Print the reply as JSON (see the README for the shapes).
       --        Treat everything after it as a positional argument.
 
     Environment:

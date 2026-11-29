@@ -27,14 +27,40 @@ import Testing
         #expect(format(.filters(["A", "B"]), json: false).stdout == "A\nB\n")
     }
 
-    @Test func jsonOutputIsValidJSON() throws {
+    @Test func jsonSearchHasStableShape() {
         let output = format(.entries([entry]), json: true)
+
         #expect(output.exitCode == 0)
-        let object = try JSONSerialization.jsonObject(with: Data(output.stdout.utf8))
-        #expect(object is [String: Any])
-        let decoded = try ScriptFraming.decode(ScriptReply.self, from: Data(output.stdout.utf8))
-        #expect(decoded == .entries([entry]))
-        #expect(output.stdout.hasSuffix("\n"))
+        #expect(
+            output.stdout
+                == "{\"entries\":[{\"copiedAt\":\"2023-11-14T22:13:20Z\",\"id\":12,"
+                + "\"kind\":\"text\",\"preview\":\"first\\tline\\nsecond\\r\\nline\"}]}\n")
+        #expect(format(.entries([]), json: true).stdout == "{\"entries\":[]}\n")
+    }
+
+    @Test func jsonRepliesHaveStableShapes() {
+        #expect(format(.text("a\"b"), json: true).stdout == "{\"text\":\"a\\\"b\"}\n")
+        #expect(
+            format(.added(id: 7, isDuplicate: false), json: true).stdout
+                == "{\"duplicate\":false,\"id\":7}\n")
+        #expect(
+            format(.added(id: 7, isDuplicate: true), json: true).stdout
+                == "{\"duplicate\":true,\"id\":7}\n")
+        #expect(
+            format(.notStored(reason: "secret"), json: true).stdout
+                == "{\"reason\":\"secret\",\"stored\":false}\n")
+        #expect(format(.copied, json: true).stdout == "{\"copied\":true}\n")
+        #expect(
+            format(.filters(["a", "b/c"]), json: true).stdout == "{\"filters\":[\"a\",\"b/c\"]}\n")
+    }
+
+    @Test func jsonOutputIsValidJSONWithoutTheInternalEncoding() throws {
+        let output = format(.entries([entry]), json: true)
+        let object = try #require(
+            try JSONSerialization.jsonObject(with: Data(output.stdout.utf8)) as? [String: Any])
+        let entries = try #require(object["entries"] as? [[String: Any]])
+        #expect(entries.first?["id"] as? Int == 12)
+        #expect(!output.stdout.contains("_0"))
     }
 
     @Test func failureMapsToExitOne() {
@@ -47,11 +73,16 @@ import Testing
         }
     }
 
-    @Test func jsonFailureKeepsStdoutMachineReadable() throws {
+    @Test func jsonFailureKeepsStdoutMachineReadable() {
         let output = format(.failure(.secret), json: true)
-        let decoded = try ScriptFraming.decode(ScriptReply.self, from: Data(output.stdout.utf8))
-        #expect(decoded == .failure(.secret))
+        #expect(
+            output.stdout
+                == "{\"error\":\"secret\",\"message\":\"\(ScriptErrorCode.secret.message)\"}\n")
         #expect(output.stderr == ScriptErrorCode.secret.message + "\n")
+        #expect(output.exitCode == 1)
+        let off = format(.failure(.interfaceOff), json: true)
+        #expect(off.stdout.contains("\"error\":\"interfaceOff\""))
+        #expect(off.exitCode == 3)
     }
 
     @Test func interfaceOffMapsToExitThree() {
