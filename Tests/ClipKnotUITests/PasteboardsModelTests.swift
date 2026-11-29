@@ -1,0 +1,161 @@
+import ClipKnotCore
+import Foundation
+import Testing
+
+@testable import ClipKnotUI
+
+@MainActor
+@Suite struct PasteboardsModelTests {
+    @MainActor private struct Fixture {
+        let contents: ContentStore
+        let store: PasteboardStore
+        let model: PasteboardsModel
+
+        init() throws {
+            let path = FileManager.default.temporaryDirectory
+                .appendingPathComponent("PasteboardsModelTests-\(UUID().uuidString).db").path
+            let database = try Database(path: path, key: Data(repeating: 7, count: 32))
+            try Schema.migrator.migrate(database)
+            contents = ContentStore(database: database)
+            store = PasteboardStore(database: database)
+            model = PasteboardsModel(store: store)
+        }
+
+        /// A pasteboard holding one entry with the given text.
+        func board(_ name: String, entry text: String? = nil) throws -> (Int64, Int64?) {
+            let board = try store.create(name: name)
+            guard let text else { return (board.id, nil) }
+            let contentID = try contents.record(text: text).contentID
+            try store.add(contentID: contentID, to: board.id)
+            return (board.id, contentID)
+        }
+    }
+
+    @Test func startsEmpty() throws {
+        let fixture = try Fixture()
+        fixture.model.reload()
+        #expect(fixture.model.boards.isEmpty)
+        #expect(fixture.model.selectedID == nil)
+        #expect(fixture.model.entries.isEmpty)
+        #expect(fixture.model.problem == nil)
+    }
+
+    @Test func reloadSelectsTheFirstPasteboardAndListsItsEntries() throws {
+        let fixture = try Fixture()
+        let (first, _) = try fixture.board("Alpha", entry: "eins")
+        _ = try fixture.board("Beta")
+        fixture.model.reload()
+        #expect(fixture.model.boards.map(\.name) == ["Alpha", "Beta"])
+        #expect(fixture.model.selectedID == first)
+        #expect(fixture.model.entries.map(\.text) == ["eins"])
+    }
+
+    @Test func selectingAnotherPasteboardShowsItsEntries() throws {
+        let fixture = try Fixture()
+        _ = try fixture.board("Alpha", entry: "eins")
+        let (second, _) = try fixture.board("Beta", entry: "zwei")
+        fixture.model.reload()
+        fixture.model.select(second)
+        #expect(fixture.model.entries.map(\.text) == ["zwei"])
+    }
+
+    @Test func creatingSelectsTheNewPasteboard() throws {
+        let fixture = try Fixture()
+        fixture.model.reload()
+        #expect(fixture.model.create(name: "Neu"))
+        #expect(fixture.model.boards.map(\.name) == ["Neu"])
+        #expect(fixture.model.selectedID == fixture.model.boards.first?.id)
+    }
+
+    @Test func creatingWithAnEmptyOrTakenNameIsRefusedWithAMessage() throws {
+        let fixture = try Fixture()
+        _ = try fixture.board("Alpha")
+        fixture.model.reload()
+        #expect(!fixture.model.create(name: "  "))
+        #expect(fixture.model.problem == "Der Name darf nicht leer sein.")
+        #expect(!fixture.model.create(name: "alpha"))
+        #expect(fixture.model.problem == "Ein Pasteboard „alpha“ gibt es schon.")
+        #expect(fixture.model.boards.count == 1)
+    }
+
+    @Test func renamingChangesTheSelectedPasteboard() throws {
+        let fixture = try Fixture()
+        let (id, _) = try fixture.board("Alpha")
+        fixture.model.reload()
+        #expect(fixture.model.renameSelected(to: "Omega"))
+        #expect(fixture.model.boards.map(\.name) == ["Omega"])
+        #expect(fixture.model.selectedID == id)
+    }
+
+    @Test func deletingKeepsTheEntriesInTheHistory() throws {
+        let fixture = try Fixture()
+        let (_, contentID) = try fixture.board("Alpha", entry: "eins")
+        fixture.model.reload()
+        fixture.model.deleteSelected()
+        #expect(fixture.model.boards.isEmpty)
+        #expect(fixture.model.selectedID == nil)
+        #expect(fixture.model.entries.isEmpty)
+        let stillThere = try fixture.contents.record(text: "eins").contentID
+        #expect(stillThere == contentID)
+    }
+
+    @Test func deletingSelectsTheRemainingPasteboard() throws {
+        let fixture = try Fixture()
+        _ = try fixture.board("Alpha")
+        let (second, _) = try fixture.board("Beta")
+        fixture.model.reload()
+        fixture.model.deleteSelected()
+        #expect(fixture.model.selectedID == second)
+    }
+
+    @Test func aShortcutCanBeSetAndCleared() throws {
+        let fixture = try Fixture()
+        let (_, contentID) = try fixture.board("Alpha", entry: "eins")
+        fixture.model.reload()
+        let id = try #require(contentID)
+        #expect(fixture.model.setShortcut("mail", for: id))
+        #expect(fixture.model.entries.first?.shortcut == "mail")
+        fixture.model.clearShortcut(for: id)
+        #expect(fixture.model.entries.first?.shortcut == nil)
+    }
+
+    @Test func aTakenOrInvalidShortcutIsRefusedWithAMessage() throws {
+        let fixture = try Fixture()
+        let (_, first) = try fixture.board("Alpha", entry: "eins")
+        let (_, second) = try fixture.board("Beta", entry: "zwei")
+        fixture.model.reload()
+        #expect(fixture.model.setShortcut("mail", for: try #require(first)))
+        fixture.model.select(try fixture.store.list().last?.id)
+        #expect(!fixture.model.setShortcut("mail", for: try #require(second)))
+        #expect(
+            fixture.model.problem
+                == "Das Kürzel „mail“ gehört schon zu einem Eintrag im Pasteboard „Alpha“.")
+        #expect(!fixture.model.setShortcut("zwei wörter", for: try #require(second)))
+        #expect(fixture.model.problem?.hasPrefix("Ein Kürzel besteht aus einem Wort") == true)
+    }
+
+    @Test func removingAnEntryLeavesThePasteboard() throws {
+        let fixture = try Fixture()
+        let (_, contentID) = try fixture.board("Alpha", entry: "eins")
+        fixture.model.reload()
+        fixture.model.removeEntry(try #require(contentID))
+        #expect(fixture.model.entries.isEmpty)
+        #expect(fixture.model.boards.first?.entryCount == 0)
+    }
+
+    @Test func entryTitlesUseTheFirstLineAndAreShortened() {
+        #expect(PasteboardsModel.title(of: "  erste\nzweite") == "erste")
+        #expect(PasteboardsModel.title(of: String(repeating: "x", count: 100)).count == 48)
+        #expect(PasteboardsModel.title(of: String(repeating: "x", count: 100)).hasSuffix("…"))
+        #expect(PasteboardsModel.title(of: "\n\n") == "")
+    }
+
+    @Test func reloadDropsASelectionThatNoLongerExists() throws {
+        let fixture = try Fixture()
+        let (id, _) = try fixture.board("Alpha")
+        fixture.model.reload()
+        try fixture.store.delete(id: id)
+        fixture.model.reload()
+        #expect(fixture.model.selectedID == nil)
+    }
+}
