@@ -30,7 +30,6 @@ import Testing
         var description: String { "secret-detail" }
     }
 
-    private static let hidden = ScriptCommandHandler.hiddenPreview
     private static let fakeSecret = "sk-ant-api03-" + String(repeating: "aB3dE6gH9k", count: 8)
     private static let placeholder = "Secret parked in the Keychain"
     private let base = Date(timeIntervalSince1970: 1_700_000_000)
@@ -273,16 +272,36 @@ import Testing
         #expect(!(try encoded(reply)).contains(Self.fakeSecret))
     }
 
-    @Test func searchHidesPreviewOfDetectorFlaggedText() throws {
+    @Test func searchDropsDetectorFlaggedTextEvenWhenTheQueryMatchesOnlyIt() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
         _ = try fixture.store.record(text: Self.fakeSecret, kind: .text)
+        _ = try fixture.store.record(text: "an ordinary note")
 
-        let reply = fixture.handler.handle(.search(query: "", kind: nil, limit: 20))
+        let byQuery = fixture.handler.handle(
+            .search(query: "aB3dE6gH9kaB3dE6gH9k", kind: nil, limit: 20))
+        let prefixQuery = fixture.handler.handle(.search(query: "sk-ant*", kind: nil, limit: 20))
+        let listing = fixture.handler.handle(.search(query: "", kind: nil, limit: 20))
 
-        #expect(entries(reply).map(\.preview) == [Self.hidden])
-        #expect(!(try encoded(reply)).contains(Self.fakeSecret))
-        #expect(!(try encoded(reply)).contains("sk-ant"))
+        #expect(entries(byQuery).isEmpty)
+        #expect(entries(prefixQuery).isEmpty)
+        #expect(entries(listing).map(\.preview) == ["an ordinary note"])
+        #expect(!(try encoded(listing)).contains("sk-ant"))
+    }
+
+    @Test func searchHonoursTheLimitWhenFlaggedHitsAreDropped() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        for index in 0..<3 {
+            _ = try fixture.store.record(
+                text: "row \(index)", copiedAt: base.addingTimeInterval(Double(index)))
+        }
+        _ = try fixture.store.record(
+            text: Self.fakeSecret, copiedAt: base.addingTimeInterval(100), kind: .text)
+
+        let result = entries(fixture.handler.handle(.search(query: "", kind: nil, limit: 2)))
+
+        #expect(result.map(\.preview) == ["row 2", "row 1"])
     }
 
     @Test func exceptionMakesFlaggedTextReadableAgain() throws {
@@ -330,7 +349,7 @@ import Testing
         #expect(get == .failure(.invalidArgument))
         #expect(copy == .failure(.invalidArgument))
         #expect(fixture.clipboard.writes.isEmpty)
-        #expect(entries(search).map(\.preview) == [Self.hidden])
+        #expect(entries(search).isEmpty)
         #expect(!(try encoded(search)).contains("mystery"))
     }
 }

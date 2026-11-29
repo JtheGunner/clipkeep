@@ -15,8 +15,8 @@ public struct ScriptCommandHandler: Sendable {
     private let detector: SecretDetector
     private let isException: @Sendable (String) -> Bool
 
-    /// Shown instead of the text of an entry the interface must not reveal.
-    public static let hiddenPreview = "Hidden: possible secret"
+    /// How many times the requested number of search hits is fetched, to make up for dropped ones.
+    private static let overFetchFactor = 3
 
     /// - Parameters:
     ///   - detector: re-checks stored text, because older rows or newer detector rules may catch
@@ -88,26 +88,30 @@ public struct ScriptCommandHandler: Sendable {
             return .failure(.invalidArgument)
         }
         let clamped = min(max(limit, 1), ScriptLimits.maximumSearchLimit)
+        // Hits are dropped after the search, so a few more are fetched (bounded) to fill the limit.
+        let fetchLimit = min(
+            clamped * Self.overFetchFactor, ScriptLimits.maximumSearchLimit * Self.overFetchFactor)
         do {
-            let hits = try search.search(query, filter: SearchFilter(kind: kind, limit: clamped))
+            let hits = try search.search(query, filter: SearchFilter(kind: kind, limit: fetchLimit))
+            let visible = hits.filter { isListable(kind: $0.kind, text: $0.text) }.prefix(clamped)
             return .entries(
-                hits.map {
+                visible.map {
                     ScriptEntry(
                         id: $0.contentID, kind: $0.kind, copiedAt: $0.lastCopiedAt,
-                        preview: preview(kind: $0.kind, text: $0.text))
+                        preview: String($0.text.prefix(Self.previewCharacterLimit)))
                 })
         } catch {
             return .failure(.invalidArgument)
         }
     }
 
-    /// The preview of a hit. Text the detector flags, and text of a kind this version does not
-    /// know, is replaced by a fixed placeholder; the placeholder of a parked secret passes as is.
-    private func preview(kind: String, text: String) -> String {
-        guard ContentKind(rawValue: kind) != nil, !isFlagged(text) else {
-            return Self.hiddenPreview
-        }
-        return String(text.prefix(Self.previewCharacterLimit))
+    /// Whether a search hit may be listed. Text the detector flags and entries of an unknown kind
+    /// are left out entirely, not just redacted: they stay in the full-text index, so a placeholder
+    /// would still let queries tell whether they match. A parked secret is listed with its fixed
+    /// placeholder text.
+    private func isListable(kind: String, text: String) -> Bool {
+        guard ContentKind(rawValue: kind) != nil else { return false }
+        return !isFlagged(text)
     }
 
     /// Whether the detector flags the text and the user has not declared it "not a secret".
