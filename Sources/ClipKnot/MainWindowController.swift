@@ -35,7 +35,10 @@ final class MainWindowController: NSObject {
         // The area's name becomes the window title and the toolbar items reach the window.
         hosting.sceneBridgingOptions = [.title, .toolbars]
         let window = NSWindow(contentViewController: hosting)
-        window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+        // Full-size content is what lets the sidebar reach the top of the window and carry the
+        // close, minimise and zoom buttons, like the system apps do.
+        window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+        window.toolbarStyle = .unified
         window.isReleasedWhenClosed = false
         window.setContentSize(Self.defaultSize)
         window.center()
