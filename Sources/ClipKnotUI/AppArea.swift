@@ -54,4 +54,21 @@ public enum AppArea: String, CaseIterable, Identifiable, Sendable {
         case .settings: "gearshape"
         }
     }
+
+    /// The background colour of the sidebar icon tile, distinct per area.
+    public var tileColor: AreaTileColor {
+        switch self {
+        case .clipboard: .blue
+        case .snippets: .purple
+        case .notes: .orange
+        case .pasteboards: .green
+        case .templates: .pink
+        case .settings: .gray
+        }
+    }
+}
+
+/// The colours of the sidebar icon tiles, named after the Apple system palette.
+public enum AreaTileColor: CaseIterable, Sendable {
+    case blue, purple, orange, green, pink, gray
 }
