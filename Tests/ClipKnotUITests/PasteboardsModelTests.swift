@@ -190,3 +190,101 @@ import Testing
         #expect(fixture.model.selectedID == nil)
     }
 }
+
+// MARK: - Search
+
+extension PasteboardsModelTests {
+    @Test func searchFiltersByNameCaseInsensitively() throws {
+        let fixture = try Fixture()
+        _ = try fixture.board("Alpha Projekt")
+        _ = try fixture.board("Beta")
+        fixture.model.reload()
+        fixture.model.searchText = "ALPHA proj"
+        #expect(fixture.model.visibleBoards.map(\.name) == ["Alpha Projekt"])
+        fixture.model.searchText = "  "
+        #expect(fixture.model.visibleBoards.count == 2)
+        fixture.model.searchText = "gamma"
+        #expect(fixture.model.visibleBoards.isEmpty)
+        #expect(fixture.model.boards.count == 2)
+    }
+
+    @Test func searchDoesNotLookIntoEntries() throws {
+        let fixture = try Fixture()
+        _ = try fixture.board("Alpha", entry: "geheim")
+        fixture.model.reload()
+        fixture.model.searchText = "geheim"
+        #expect(fixture.model.visibleBoards.isEmpty)
+    }
+
+    @Test func aHiddenSelectionStaysWithItsEntriesAndIgnoresAClearedBinding() throws {
+        let fixture = try Fixture()
+        let (alpha, _) = try fixture.board("Alpha", entry: "eins")
+        _ = try fixture.board("Beta")
+        fixture.model.reload()
+        fixture.model.searchText = "beta"
+        fixture.model.selectFromList(nil)
+        #expect(fixture.model.selectedID == alpha)
+        #expect(fixture.model.entries.map(\.text) == ["eins"])
+        fixture.model.searchText = ""
+        #expect(fixture.model.selectedVisibleBoard?.id == alpha)
+    }
+
+    @Test func selectingAnotherVisibleRowWorksWhileFiltering() throws {
+        let fixture = try Fixture()
+        _ = try fixture.board("Alpha")
+        let (beta, _) = try fixture.board("Beta")
+        fixture.model.reload()
+        fixture.model.searchText = "beta"
+        fixture.model.selectFromList(beta)
+        #expect(fixture.model.selectedID == beta)
+    }
+
+    @Test func creatingClearsTheSearchAndSelectsTheNewBoard() throws {
+        let fixture = try Fixture()
+        _ = try fixture.board("Alpha")
+        fixture.model.reload()
+        fixture.model.searchText = "alpha"
+        #expect(fixture.model.create(name: "Neu"))
+        #expect(fixture.model.searchText.isEmpty)
+        #expect(fixture.model.selectedVisibleBoard?.name == "Neu")
+    }
+
+    @Test func aRefusedCreationKeepsTheSearch() throws {
+        let fixture = try Fixture()
+        _ = try fixture.board("Alpha")
+        fixture.model.reload()
+        fixture.model.searchText = "alpha"
+        #expect(!fixture.model.create(name: "Alpha"))
+        #expect(fixture.model.searchText == "alpha")
+    }
+
+    @Test func reloadKeepsTheSearchAndSelectsTheFirstVisibleBoard() throws {
+        let fixture = try Fixture()
+        _ = try fixture.board("Alpha")
+        let (beta, _) = try fixture.board("Beta")
+        fixture.model.searchText = "beta"
+        fixture.model.reload()
+        #expect(fixture.model.searchText == "beta")
+        #expect(fixture.model.selectedID == beta)
+    }
+
+    @Test func reloadKeepsAHiddenSelection() throws {
+        let fixture = try Fixture()
+        let (alpha, _) = try fixture.board("Alpha")
+        _ = try fixture.board("Beta")
+        fixture.model.reload()
+        fixture.model.searchText = "beta"
+        fixture.model.reload()
+        #expect(fixture.model.selectedID == alpha)
+    }
+
+    @Test func aHiddenBoardIsNotOfferedForDeletion() throws {
+        let fixture = try Fixture()
+        let (alpha, _) = try fixture.board("Alpha")
+        _ = try fixture.board("Beta")
+        fixture.model.reload()
+        #expect(fixture.model.selectedVisibleBoard?.id == alpha)
+        fixture.model.searchText = "beta"
+        #expect(fixture.model.selectedVisibleBoard == nil)
+    }
+}

@@ -164,3 +164,113 @@ import Testing
         #expect(model.message == nil)
     }
 }
+
+// MARK: - Search
+
+extension TemplatesModelTests {
+    @Test func searchMatchesNameAndBodyCaseInsensitively() throws {
+        let store = try Self.makeStore()
+        try store.add(name: "Gruss", body: "Hallo Welt")
+        try store.add(name: "Absage", body: "Leider nein")
+        let model = TemplatesModel(store: store)
+        model.reload()
+        model.searchText = "GRUSS"
+        #expect(model.visibleTemplates.map(\.name) == ["Gruss"])
+        model.searchText = "leider"
+        #expect(model.visibleTemplates.map(\.name) == ["Absage"])
+        model.searchText = "absage nein"
+        #expect(model.visibleTemplates.map(\.name) == ["Absage"])
+        model.searchText = " "
+        #expect(model.visibleTemplates.count == 2)
+        model.searchText = "zzz"
+        #expect(model.visibleTemplates.isEmpty)
+        #expect(model.templates.count == 2)
+    }
+
+    @Test func anUnsavedDraftSurvivesAHiddenSelectionAndAClearedBinding() throws {
+        let store = try Self.makeStore()
+        let template = try store.add(name: "Gruss", body: "Hallo")
+        try store.add(name: "Absage", body: "Nein")
+        let model = TemplatesModel(store: store)
+        model.reload()
+        model.select(template.id)
+        model.body = "Hallo, ungespeichert"
+        model.searchText = "absage"
+        model.selectFromList(nil)
+        #expect(model.editingID == template.id)
+        #expect(model.body == "Hallo, ungespeichert")
+        model.searchText = ""
+        #expect(model.editingVisibleTemplate?.id == template.id)
+    }
+
+    @Test func aNewDraftSurvivesFilteringToo() throws {
+        let store = try Self.makeStore()
+        try store.add(name: "Gruss", body: "Hallo")
+        let model = TemplatesModel(store: store)
+        model.reload()
+        model.name = "Entwurf"
+        model.searchText = "gruss"
+        model.selectFromList(nil)
+        #expect(model.name == "Entwurf")
+    }
+
+    @Test func selectingAnotherVisibleRowWorksWhileFiltering() throws {
+        let store = try Self.makeStore()
+        let first = try store.add(name: "Gruss", body: "Hallo")
+        let second = try store.add(name: "Absage", body: "Nein")
+        let model = TemplatesModel(store: store)
+        model.reload()
+        model.select(first.id)
+        model.searchText = "absage"
+        model.selectFromList(second.id)
+        #expect(model.editingID == second.id)
+        #expect(model.name == "Absage")
+    }
+
+    @Test func savingANewTemplateClearsTheSearchAndSelectsIt() throws {
+        let store = try Self.makeStore()
+        try store.add(name: "Gruss", body: "Hallo")
+        let model = TemplatesModel(store: store)
+        model.reload()
+        model.searchText = "gruss"
+        model.name = "Neu"
+        model.body = "Text"
+        model.save()
+        #expect(model.searchText.isEmpty)
+        #expect(model.editingVisibleTemplate?.name == "Neu")
+    }
+
+    @Test func savingAnExistingTemplateKeepsTheSearch() throws {
+        let store = try Self.makeStore()
+        let template = try store.add(name: "Gruss", body: "Hallo")
+        let model = TemplatesModel(store: store)
+        model.reload()
+        model.select(template.id)
+        model.searchText = "gruss"
+        model.save()
+        #expect(model.searchText == "gruss")
+    }
+
+    @Test func reloadKeepsTheSearch() throws {
+        let store = try Self.makeStore()
+        try store.add(name: "Gruss", body: "Hallo")
+        let model = TemplatesModel(store: store)
+        model.reload()
+        model.searchText = "gruss"
+        model.reload()
+        #expect(model.searchText == "gruss")
+        #expect(model.visibleTemplates.count == 1)
+    }
+
+    @Test func aHiddenTemplateIsNotOfferedForDeletion() throws {
+        let store = try Self.makeStore()
+        let template = try store.add(name: "Gruss", body: "Hallo")
+        try store.add(name: "Absage", body: "Nein")
+        let model = TemplatesModel(store: store)
+        model.reload()
+        model.select(template.id)
+        #expect(model.editingVisibleTemplate?.id == template.id)
+        model.searchText = "absage"
+        #expect(model.editingVisibleTemplate == nil)
+    }
+}

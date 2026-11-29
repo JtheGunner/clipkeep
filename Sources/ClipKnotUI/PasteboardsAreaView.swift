@@ -33,9 +33,14 @@ struct PasteboardsAreaView: View {
             entries
         }
         .toolbar {
-            AreaToolbar(help: HelpTexts.pasteboards) {
-                Button("Neues Pasteboard", systemImage: "plus") { open(.create) }
-            }
+            AreaToolbar(
+                search: AreaToolbarSearch(
+                    text: $model.searchText, prompt: "Pasteboards durchsuchen"),
+                help: HelpTexts.pasteboards,
+                actions: {
+                    Button("Neues Pasteboard", systemImage: "plus") { open(.create) }
+                }
+            )
         }
         .sheet(item: $request, onDismiss: { model.problem = nil }) { request in
             sheet(for: request)
@@ -70,17 +75,20 @@ struct PasteboardsAreaView: View {
         model.boards.first { $0.id == model.selectedID }
     }
 
-    /// The Delete key: asks about the selected pasteboard, if there is one.
+    /// The Delete key: asks about the selected pasteboard, if there is one and it is not hidden
+    /// by the search.
     private func askToDeleteSelected() {
-        pendingDeletion = selectedBoard
+        pendingDeletion = model.selectedVisibleBoard
     }
 
     private var boards: some View {
         AreaList(
-            items: model.boards, id: \.id,
-            selection: Binding(get: { model.selectedID }, set: { model.select($0) }),
+            items: model.visibleBoards, id: \.id,
+            selection: Binding(get: { model.selectedID }, set: { model.selectFromList($0) }),
             onDelete: askToDeleteSelected,
-            empty: .pasteboards
+            empty: .searched(
+                total: model.boards.count, visible: model.visibleBoards.count,
+                usual: .pasteboards)
         ) { board in
             AreaListRowContent(
                 leading: .symbol("rectangle.stack"), title: board.name,

@@ -23,6 +23,8 @@ public final class NotesAreaModel {
         subsystem: "li.wuermli.clipknot", category: "notes")
 
     public private(set) var notes: [Note] = []
+    /// What the list is filtered by; not stored. Survives `reload()`.
+    public var searchText = ""
     public private(set) var selectedID: Int64?
     /// The editor of the selected note; nil when nothing is selected or the note is open as a
     /// floating panel.
@@ -38,9 +40,28 @@ public final class NotesAreaModel {
     @ObservationIgnored public var detachPanel: ((Int64) -> Void)?
 
     private let store: NoteStore
+    /// The folded plain text of each note for the search, so a keystroke never parses RTF. An
+    /// entry is reused while the note's `updatedAt` and RTF size are unchanged.
+    @ObservationIgnored private var searchIndex: [Int64: IndexedText] = [:]
+
+    private struct IndexedText {
+        let updatedAt: Date
+        let rtfSize: Int
+        let folded: String
+    }
 
     public init(store: NoteStore) {
         self.store = store
+    }
+
+    /// The notes whose text matches the search, in list order. Text typed in the open editor is
+    /// searchable once the editor wrote it and the list was reloaded.
+    public var visibleNotes: [Note] {
+        let terms = SearchTerms(searchText)
+        guard !terms.isEmpty else { return notes }
+        return notes.filter { note in
+            searchIndex[note.id].map { terms.matches(folded: $0.folded) } ?? false
+        }
     }
 
     public var selected: Note? { notes.first { $0.id == selectedID } }
@@ -62,6 +83,7 @@ public final class NotesAreaModel {
             notes = []
             loadFailed = true
         }
+        refreshSearchIndex()
         if let selectedID, !notes.contains(where: { $0.id == selectedID }) {
             self.selectedID = nil
         }
@@ -76,12 +98,27 @@ public final class NotesAreaModel {
         reload()
     }
 
+    /// The list's selection setter. The list writes nil when the selected note drops out of the
+    /// filtered rows; that must not close the editor, so the selection stays. Any other change
+    /// selects as `select(_:)` does.
+    public func selectFromList(_ id: Int64?) {
+        if id == nil, isSelectionHiddenBySearch { return }
+        select(id)
+    }
+
+    /// Whether a note is selected that the search hides.
+    public var isSelectionHiddenBySearch: Bool {
+        guard let selectedID else { return false }
+        return !visibleNotes.contains { $0.id == selectedID }
+    }
+
     /// Writes the pending edits of the open editor; used when the window closes or the app quits.
     public func flush() { editor?.flush() }
 
     /// Adds an empty note to the list and selects it. It is not shown as a panel.
     public func createNote() {
         editor?.flush()
+        searchText = ""
         do {
             let note = try store.create(color: nextColor())
             try store.setOpen(id: note.id, false)
@@ -136,7 +173,7 @@ public final class NotesAreaModel {
 
     /// The first line of the note's text, or a stand-in for an empty note.
     public static func title(of note: Note) -> String {
-        let text = NSAttributedString(rtf: note.rtf, documentAttributes: nil)?.string ?? ""
+        let text = plainText(of: note)
         let line =
             text.split(whereSeparator: \.isNewline)
             .map { $0.trimmingCharacters(in: .whitespaces) }
@@ -145,7 +182,28 @@ public final class NotesAreaModel {
         return line.count > 60 ? String(line.prefix(59)) + "…" : line
     }
 
+    /// The text of the note without formatting.
+    static func plainText(of note: Note) -> String {
+        NSAttributedString(rtf: note.rtf, documentAttributes: nil)?.string ?? ""
+    }
+
     // MARK: - Private
+
+    private func refreshSearchIndex() {
+        var index: [Int64: IndexedText] = [:]
+        for note in notes {
+            if let known = searchIndex[note.id], known.updatedAt == note.updatedAt,
+                known.rtfSize == note.rtf.count
+            {
+                index[note.id] = known
+            } else {
+                index[note.id] = IndexedText(
+                    updatedAt: note.updatedAt, rtfSize: note.rtf.count,
+                    folded: SearchText.fold(Self.plainText(of: note)))
+            }
+        }
+        searchIndex = index
+    }
 
     private func nextColor() -> NoteColor {
         let colors = NoteColor.allCases
