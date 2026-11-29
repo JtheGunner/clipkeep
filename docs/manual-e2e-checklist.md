@@ -221,10 +221,10 @@ Needs the `bw` CLI and a test vault; never use your main vault.
 
 ## 10. Pasteboards
 
-- [ ] "Pasteboards" > "Neues Pasteboard …" creates one; an empty name or an existing name (any case) is refused with a message.
+- [ ] "Pasteboards verwalten …" in the menu bar menu opens the main window on Pasteboards (⌘4 does too). The plus button asks for a name and creates the pasteboard; an empty name or an existing name (any case) is refused with a message in the sheet.
 - [ ] In the history window, "Pasteboard" on an entry adds it (checkmark) and a second click removes it; "Neues Pasteboard …" there creates one and adds the entry.
-- [ ] The pasteboard submenu renames and deletes it; after deleting, its entries are still in the history.
-- [ ] An entry's "Kürzel festlegen …" sets a shortcut; the same shortcut on another entry is refused and names the pasteboard; "Kürzel entfernen" frees it.
+- [ ] The pencil button renames the selected pasteboard, the trash button asks "Pasteboard … löschen?" and deletes it only after "Löschen"; after deleting, its entries are still in the history. The list shows each pasteboard with its entry count, the entries show their first line and their shortcut.
+- [ ] An entry's context menu (right click) "Kürzel festlegen …" sets a shortcut; the same shortcut on another entry is refused and names the pasteboard; "Kürzel entfernen" frees it; "Aus Pasteboard entfernen" takes the entry out of the pasteboard.
 - [ ] Typing the shortcut in the palette shows that entry first; Return pastes it. "@Name" and "@Name text" limit the palette to that pasteboard.
 - [ ] Pinned entries are at the top of the palette and say "angeheftet".
 - [ ] The toolbar filter in the history window shows only the entries of the chosen pasteboard, also while searching.

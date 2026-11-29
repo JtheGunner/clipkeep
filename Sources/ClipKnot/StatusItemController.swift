@@ -76,11 +76,11 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let templateManagerItem = NSMenuItem()
     private let templatePaletteItem = NSMenuItem()
     private let historyItem = NSMenuItem()
+    private let pasteboardsItem = NSMenuItem()
     private let importItem = NSMenuItem()
     private let removeImportItem = NSMenuItem()
     private var importer: ImportWindowController?
     private var history: HistoryWindowController?
-    private var pasteboardMenu: PasteboardMenuController?
     private let exceptionsItem = NSMenuItem()
     private var secrets: SecretParker?
     private var control: CaptureControl?
@@ -127,6 +127,11 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         historyItem.action = #selector(openHistory)
         historyItem.isEnabled = false
         menu.addItem(historyItem)
+
+        pasteboardsItem.title = "Pasteboards verwalten …"
+        pasteboardsItem.target = self
+        pasteboardsItem.action = #selector(openPasteboards)
+        menu.addItem(pasteboardsItem)
         restoreClipboardItem.title = "Zwischenablage nach dem Einfügen wiederherstellen"
         restoreClipboardItem.target = self
         restoreClipboardItem.action = #selector(toggleRestoreClipboard)
@@ -230,6 +235,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         paletteItem.image = Symbols.image("magnifyingglass", nil)
         snippetPaletteItem.image = Symbols.image("text.magnifyingglass", nil)
         historyItem.image = Symbols.image("clock", nil)
+        pasteboardsItem.image = Symbols.image("rectangle.stack", nil)
         snippetExplorerItem.image = Symbols.image("curlybraces", nil)
         templateManagerItem.image = Symbols.image("doc.text", nil)
         importItem.image = Symbols.image("square.and.arrow.down", nil)
@@ -737,6 +743,10 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         DispatchQueue.main.async { [notes] in notes?.showAll() }
     }
 
+    @objc private func openPasteboards() {
+        DispatchQueue.main.async { [mainWindow] in mainWindow.show(.pasteboards) }
+    }
+
     @objc private func openTemplateManager() {
         DispatchQueue.main.async { [mainWindow] in mainWindow.show(.templates) }
     }
@@ -773,13 +783,6 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     func attach(history: HistoryWindowController) {
         self.history = history
         historyItem.isEnabled = true
-    }
-
-    /// Adds the "Pasteboards" submenu below the history item once the database is open.
-    func attach(pasteboards: PasteboardMenuController) {
-        pasteboardMenu = pasteboards
-        guard let menu = statusItem.menu else { return }
-        menu.insertItem(pasteboards.item, at: menu.index(of: historyItem) + 1)
     }
 
     func attach(importer: ImportWindowController) {

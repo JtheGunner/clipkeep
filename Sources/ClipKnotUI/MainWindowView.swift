@@ -42,6 +42,8 @@ public struct MainWindowView: View {
         switch (state.selectedArea, services.services) {
         case (.templates, let services?):
             TemplatesAreaView(model: services.templates)
+        case (.pasteboards, let services?):
+            PasteboardsAreaView(model: services.pasteboards)
         default:
             AreaPlaceholderView(area: state.selectedArea)
         }

@@ -209,7 +209,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     snippets: snippetStore,
                     templates: TemplateStore(database: database),
                     snippetPromoter: snippetPromoter,
-                    pasteboards: PasteboardStore(database: database),
                     appearance: AppearanceStore(settings: SettingsStore(database: database)),
                     history: HistoryWindowController(
                         browser: HistoryBrowser(database: database),
@@ -265,7 +264,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         loadImage: @escaping (Int64) throws -> PasteboardImage?, suggestions: PasteSuggestions,
         snippets: SnippetStore,
         templates: TemplateStore,
-        snippetPromoter: SnippetPromoter, pasteboards: PasteboardStore,
+        snippetPromoter: SnippetPromoter,
         appearance: AppearanceStore, history: HistoryWindowController,
         importer: ImportWindowController
     ) {
@@ -285,7 +284,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItemController?.attach(secrets: secrets)
         self.history = history
         statusItemController?.attach(history: history)
-        statusItemController?.attach(pasteboards: PasteboardMenuController(store: pasteboards))
         self.importer = importer
         statusItemController?.attach(importer: importer)
         let palette = PaletteController(
