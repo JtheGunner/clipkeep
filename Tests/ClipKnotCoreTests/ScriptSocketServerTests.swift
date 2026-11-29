@@ -15,7 +15,10 @@ import Testing
         let handler: ScriptCommandHandler
 
         /// Uses a short directory under `/tmp` so the normal tests stay below the socket path limit.
-        init(timeout: TimeInterval = 5, nestedDirectories: [String] = []) throws {
+        init(
+            timeout: TimeInterval = 5, nestedDirectories: [String] = [],
+            isEnabled: @escaping @Sendable () -> Bool = { true }
+        ) throws {
             database = try TemporaryDatabase()
             let root = URL(fileURLWithPath: "/tmp/ck-\(UUID().uuidString.prefix(8))")
             directory = nestedDirectories.reduce(root) {
@@ -30,7 +33,8 @@ import Testing
                 filters: { [CustomFilter]() }, pipeline: CapturePipeline(store: store),
                 clipboard: RecordingScriptClipboard())
             server = ScriptSocketServer(
-                socketURL: socketURL, handler: handler, requestTimeoutSeconds: timeout)
+                socketURL: socketURL, handler: handler, requestTimeoutSeconds: timeout,
+                isEnabled: isEnabled)
         }
 
         var rootDirectory: URL {
@@ -265,7 +269,7 @@ import Testing
         defer { next.close() }
         try next.send(try ScriptFraming.encode(ScriptRequest.filters))
         if trickle {
-            DispatchQueue.global().async { stalled.trickleRead(seconds: 4) }
+            stalled.startTrickleRead(seconds: 4)
         }
 
         let started = Date()
@@ -273,6 +277,40 @@ import Testing
 
         #expect(reply == .filters([]))
         #expect(Date().timeIntervalSince(started) < 2)
+    }
+
+    @Test func switchedOffServerAnswersInterfaceOffWithoutCallingTheHandler() throws {
+        let fixture = try Fixture(isEnabled: { false })
+        defer { fixture.remove() }
+        try fixture.server.start()
+
+        let client = try TestSocketClient(connectingTo: fixture.socketURL)
+        defer { client.close() }
+        try client.send(try ScriptFraming.encode(ScriptRequest.add(text: "must not be stored")))
+
+        #expect(client.readReply() == .failure(.interfaceOff))
+        let rows = try fixture.database.open().read { connection in
+            try connection.query("SELECT text FROM contents") { $0.text(0) }
+        }
+        #expect(rows.isEmpty)
+    }
+
+    @Test func serverChecksTheSwitchForEveryRequest() throws {
+        let enabled = LockedFlag(true)
+        let fixture = try Fixture(isEnabled: { enabled.value })
+        defer { fixture.remove() }
+        try fixture.server.start()
+
+        let first = try TestSocketClient(connectingTo: fixture.socketURL)
+        defer { first.close() }
+        try first.send(try ScriptFraming.encode(ScriptRequest.filters))
+        #expect(first.readReply() == .filters([]))
+
+        enabled.value = false
+        let second = try TestSocketClient(connectingTo: fixture.socketURL)
+        defer { second.close() }
+        try second.send(try ScriptFraming.encode(ScriptRequest.filters))
+        #expect(second.readReply() == .failure(.interfaceOff))
     }
 
     @Test func garbageRequestGetsInvalidArgument() throws {
@@ -304,11 +342,26 @@ import Testing
     }
 }
 
+/// A flag that tests flip while a server thread reads it.
+final class LockedFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var current: Bool
+
+    init(_ value: Bool) { current = value }
+
+    var value: Bool {
+        get { lock.withLock { current } }
+        set { lock.withLock { current = newValue } }
+    }
+}
+
 /// A plain `AF_UNIX` client, independent of the command-line tool.
-private final class TestSocketClient: @unchecked Sendable {
+final class TestSocketClient: @unchecked Sendable {
     struct Failure: Error {}
 
     private var descriptor: Int32
+    private let readerStopped = LockedFlag(false)
+    private let readerFinished = DispatchGroup()
 
     init(connectingTo url: URL) throws {
         descriptor = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
@@ -340,6 +393,9 @@ private final class TestSocketClient: @unchecked Sendable {
     }
 
     func close() {
+        // A background reader must be gone before the descriptor is closed and its number reused.
+        readerStopped.value = true
+        readerFinished.wait()
         guard descriptor >= 0 else { return }
         Darwin.close(descriptor)
         descriptor = -1
@@ -392,11 +448,19 @@ private final class TestSocketClient: @unchecked Sendable {
         return nil
     }
 
-    /// Reads a little every 0.1 s, as a client that is barely keeping up.
-    func trickleRead(seconds: TimeInterval) {
+    /// Reads a little every 0.1 s in the background until `seconds` pass or `close()` is called.
+    func startTrickleRead(seconds: TimeInterval) {
+        readerFinished.enter()
+        DispatchQueue.global().async { [self] in
+            defer { readerFinished.leave() }
+            trickleRead(seconds: seconds)
+        }
+    }
+
+    private func trickleRead(seconds: TimeInterval) {
         let started = Date()
         var buffer = [UInt8](repeating: 0, count: 100)
-        while Date().timeIntervalSince(started) < seconds {
+        while Date().timeIntervalSince(started) < seconds, !readerStopped.value {
             let count = Darwin.recv(descriptor, &buffer, buffer.count, MSG_DONTWAIT)
             if count == 0 || (count < 0 && errno != EAGAIN) { return }
             Thread.sleep(forTimeInterval: 0.1)

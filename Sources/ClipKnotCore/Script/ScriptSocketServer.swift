@@ -21,6 +21,7 @@ public final class ScriptSocketServer: @unchecked Sendable {
     private let socketURL: URL
     private let handler: ScriptCommandHandler
     private let requestTimeoutSeconds: TimeInterval
+    private let isEnabled: @Sendable () -> Bool
     private let queue = DispatchQueue(label: "clipknot.script-socket-server")
     private let stateLock = NSLock()
     private var listener: DispatchSourceRead?
@@ -39,10 +40,15 @@ public final class ScriptSocketServer: @unchecked Sendable {
         }
     }
 
+    /// - Parameter isEnabled: asked for every request. While it answers false the request is
+    ///   answered with `interfaceOff` and never reaches the handler, so a request accepted
+    ///   between the switch turning off and the server stopping is not served.
     public init(
         socketURL: URL, handler: ScriptCommandHandler,
-        requestTimeoutSeconds: TimeInterval = TimeInterval(ScriptLimits.requestTimeoutSeconds)
+        requestTimeoutSeconds: TimeInterval = TimeInterval(ScriptLimits.requestTimeoutSeconds),
+        isEnabled: @escaping @Sendable () -> Bool = { true }
     ) {
+        self.isEnabled = isEnabled
         self.socketURL = socketURL
         self.handler = handler
         self.requestTimeoutSeconds = requestTimeoutSeconds
@@ -161,7 +167,7 @@ public final class ScriptSocketServer: @unchecked Sendable {
         }
         let reply: ScriptReply
         if let request = try? ScriptFraming.decode(ScriptRequest.self, from: line) {
-            reply = handler.handle(request)
+            reply = isEnabled() ? handler.handle(request) : .failure(.interfaceOff)
         } else {
             reply = .failure(.invalidArgument)
         }
