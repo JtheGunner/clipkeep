@@ -48,6 +48,7 @@ Everything stays on your Mac. There is no cloud, no account and no AI at runtime
 | 📥 | Import | Split a text file into entries, dated by its date headings (the Import section of the Settings area); an import can be deleted again there, with undo |
 | 📤 | Export | A session, a topic or a day as Markdown (clipboard area); all data from the Settings area as a backup ClipKnot can import again (`.clipknot-backup`, with images and formatted notes), as JSON, or as CSV (one file per module). Parked secrets and detected secrets are never exported; a backup merges into existing data and importing it twice adds nothing. CSV cells that start with `=`, `+`, `-` or `@` get a leading apostrophe so spreadsheets do not run them |
 | 🧩 | Modules | Snippets, Notes, Pasteboards and Templates can be switched off in the Settings area. A switched-off module leaves the sidebar, the menus, the palette and the shortcut list, and snippet collection stops; its data stays and returns when the module is switched on again |
+| 💻 | Scripting | The `clipknot` command searches, reads and adds clipboard history entries from the terminal and from scripts. Off by default; see [Scripting](#-scripting) |
 | 🧹 | Upkeep | Sessions, topics and ranking are maintained in the background |
 
 ---
@@ -67,6 +68,46 @@ Each paste from the palette is logged with the entry id, the time and the target
 
 > [!NOTE]
 > Apple Intelligence could rank the suggestions better, but it needs macOS 26 and a model at runtime, which ClipKnot does not use. It stays a possible, optional follow-up that would sit behind its own switch, with this heuristic as the fallback.
+
+---
+
+## 💻 Scripting
+
+The `clipknot` command talks to the running app over a local socket. It is **off by default**: switch on "Skript-Schnittstelle aktivieren" in the Skript-Schnittstelle section of the Settings area. The app must be running; while the switch is off or the app is closed, the command exits with code 3.
+
+The command ships inside the app as `ClipKnot.app/Contents/Helpers/clipknot`. To call it as `clipknot`, link it onto your `PATH` (or use a shell alias):
+
+```sh
+ln -s /Applications/ClipKnot.app/Contents/Helpers/clipknot /usr/local/bin/clipknot
+```
+
+| | Command | Purpose |
+|---|---|---|
+| 🔎 | `clipknot search <query> [--kind KIND] [--limit N]` | Search the clipboard history. `--kind` is an entry kind such as `text`, `url`, `command` or `json`; `--limit` is 1 to 100 (default 20) |
+| 📄 | `clipknot get <id> [--filter NAME]` | Print an entry's text, optionally through a filter |
+| ➕ | `clipknot add (--stdin \| <text>)` | Add text as a new entry: `added <id>`, `duplicate <id>` or `not stored: <reason>` |
+| 📋 | `clipknot copy <id> [--filter NAME]` | Put an entry on the system clipboard (prints `copied`) |
+| 🪄 | `clipknot filters` | List the filter names, one per line |
+
+Add `--json` to any command to get the reply as JSON on standard output (dates are seconds since 1970). `search` prints one line per entry: `id`, kind, date (ISO 8601, UTC) and preview, separated by tabs.
+
+```sh
+clipknot search "kubectl rollout" --limit 5
+clipknot search deploy --kind command --json | jq -r '.entries._0[0].id'
+clipknot get 1234 > snippet.txt
+clipknot get 1234 --filter lowercase
+pbpaste | clipknot add --stdin
+clipknot copy 1234
+```
+
+| Exit code | Meaning |
+|---|---|
+| `0` | Success (also for `add` replies such as `duplicate` or `not stored`) |
+| `1` | The app answered with an error, for example an unknown id, a secret or an unknown filter |
+| `2` | Usage error: unknown command or option, missing or invalid argument |
+| `3` | The interface is switched off or ClipKnot is not running |
+
+Set `CLIPKNOT_SOCKET` to an absolute path to use a different socket than the default one in `~/Library/Application Support/ClipKnot/run/`.
 
 ---
 
@@ -174,6 +215,7 @@ The two key errors show a short menu line ("Aufzeichnung inaktiv: Schlüssel pas
 ## 🔒 Privacy
 
 - **Local only.** ClipKnot makes no network connections and uses no AI model.
+- **Scripting interface, off by default.** While "Skript-Schnittstelle aktivieren" is on, every program that runs under your macOS user account can read the non-secret clipboard history and add entries through the socket. Secrets are never handed out, only their placeholder. On a terminal, control characters in the output are written as escapes such as `\x1B`, so a copied entry cannot drive your terminal. The socket is a local file (directory mode 0700, socket 0600) and is removed when the switch goes off or the app quits; the interface makes no network connection.
 - **Encrypted clipboard history.** The database is SQLCipher-encrypted at `~/Library/Application Support/ClipKnot/clipknot.db`. Its key is stored in the macOS Keychain.
 - **Secrets are parked.** Passwords, tokens and keys that ClipKnot recognises are stored in the Keychain; the database only holds a placeholder and a fingerprint for duplicate detection.
 - **Optional Bitwarden transfer.** If the `bw` command-line client is installed, a parked secret can be handed to your Bitwarden vault. If it is missing and Homebrew is available, the Bitwarden section of the Settings area offers to install it.
@@ -217,6 +259,7 @@ The code is split into a testable library and thin app targets:
 | 📦 | `ClipKnotCore` | Capture, storage, sessions, topics, ranking, search, import, export, evaluation |
 | 🧩 | `ClipKnotUI` | SwiftUI main window: navigation model and views |
 | 🖥️ | `ClipKnot` | macOS app: menu-bar item, Dock icon, main window host |
+| ⌨️ | `clipknot-cli` | The `clipknot` command-line tool (product name; installed as `Contents/Helpers/clipknot`) |
 | 📏 | `clipknot-eval` | Command-line evaluation harness |
 
 ---
