@@ -30,6 +30,9 @@ struct ClipboardSidebarView: View {
             }
         }
         .listStyle(.sidebar)
+        // The window sidebar already carries the sidebar material. A second one in the content area
+        // would be a lighter grey than the real sidebar; the list shows the window colour instead.
+        .scrollContentBackground(.hidden)
     }
 
     @ViewBuilder

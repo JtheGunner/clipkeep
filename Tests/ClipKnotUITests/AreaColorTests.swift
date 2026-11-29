@@ -20,9 +20,9 @@ import Testing
     /// The roles of the doc table, each with the system colour it documents.
     @Test func theRoleTableIsComplete() {
         let documented: [AreaColor: NSColor] = [
-            .card: .controlBackgroundColor,
+            .card: .quaternarySystemFill,
             .field: .quaternarySystemFill,
-            .chip: .tertiarySystemFill,
+            .chip: .secondarySystemFill,
             .textInput: .textBackgroundColor,
             .placeholder: .quaternarySystemFill,
             .separator: .separatorColor,

@@ -11,9 +11,9 @@ import SwiftUI
 ///
 /// | Role | System colour | Why |
 /// | --- | --- | --- |
-/// | `card` | `controlBackgroundColor` | System Settings groups sit on this colour over the window background. |
+/// | `card` | `quaternarySystemFill` | The groups of System Settings are a light fill on the window background; in dark mode this fill measures within one level of them (8-bit sRGB). `controlBackgroundColor` is darker than the window in dark mode, so it does not match. |
 /// | `field` | `quaternarySystemFill` | The search field of System Settings is a light fill that works on any background. |
-/// | `chip` | `tertiarySystemFill` | A small tag in a row needs a little more contrast than a field. |
+/// | `chip` | `secondarySystemFill` | A small tag needs a little more contrast than a field or a card. |
 /// | `textInput` | `textBackgroundColor` | The standard background of an editable text; matches NSTextView. |
 /// | `placeholder` | `quaternarySystemFill` | An empty image area is a neutral fill like a field. |
 /// | `separator` | `separatorColor` | The standard hairline of borders and outlines. |
@@ -40,9 +40,9 @@ enum AreaColor: CaseIterable {
 
     var nsColor: NSColor {
         switch self {
-        case .card: .controlBackgroundColor
+        case .card: .quaternarySystemFill
         case .field: .quaternarySystemFill
-        case .chip: .tertiarySystemFill
+        case .chip: .secondarySystemFill
         case .textInput: .textBackgroundColor
         case .placeholder: .quaternarySystemFill
         case .separator: .separatorColor
