@@ -47,7 +47,7 @@ clipknot (CLI) --JSON line--> Unix socket --> ScriptServer (in the app)
 
 - **Command layer in `ClipKnotCore`**: pure request/response types and a `CommandHandler` that works against the existing services. This is where tests live; it needs no socket.
 - **`ScriptServer` in the app target**: listens on a Unix domain socket, one JSON request per connection, one JSON reply, then closes. The socket sits in the Application Support folder of ClipKnot with mode `0600`, in a directory with mode `0700`.
-- **`clipknot` CLI**: a new executable target. `bundle-app.sh` copies it into the bundle (`Contents/MacOS/clipknot`). It parses arguments, validates them, sends the request and prints the reply. Exit codes: `0` ok, `1` error, `2` usage, `3` interface off or app not running.
+- **`clipknot` CLI**: a new executable target. `bundle-app.sh` copies it into the bundle (`Contents/Helpers/clipknot`). It parses arguments, validates them, sends the request and prints the reply. Exit codes: `0` ok, `1` error, `2` usage, `3` interface off or app not running.
 - **Settings switch** "Skript-Schnittstelle" in the Settings area, default off. While off, the server does not listen and the socket file is removed. Switching on creates the socket; quitting the app removes it.
 
 ### Commands
@@ -85,7 +85,7 @@ Error replies carry a code and a fixed message ("interface off", "not found", "s
 
 - Authorization is the Settings switch only; the socket is restricted to the macOS user by file mode. A same-user process that can reach the socket while the switch is on can read non-secret history. The README states this plainly.
 - The command set above is the minimum from the ticket plus `filters`.
-- The CLI lives in the app bundle at `Contents/MacOS/clipknot`; a shell alias or symlink instructions go into the README.
+- The CLI lives in the app bundle at `Contents/Helpers/clipknot`, not in `Contents/MacOS`, where `clipknot` and `ClipKnot` would be the same file name on a case-insensitive volume; a shell alias or symlink instructions go into the README.
 - The German setting label follows the existing Settings texts.
 - `add` does not touch the system pasteboard. It returns the id of the new entry, or the id of the existing entry when duplicate detection matches (the reply says which), or "not stored as text" for a secret.
 - `search --kind` accepts the kinds the store already knows; an unknown kind is an `invalid argument` error. Images appear in `search` with a short description and are refused by `get`.
