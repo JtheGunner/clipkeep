@@ -41,7 +41,9 @@ struct PasteboardsAreaView: View {
                     .disabled(selectedBoard == nil)
             }
         }
-        .sheet(item: $request) { request in sheet(for: request) }
+        .sheet(item: $request, onDismiss: { model.problem = nil }) { request in
+            sheet(for: request)
+        }
         .confirmationDialog(
             "Pasteboard „\(selectedBoard?.name ?? "")“ löschen?", isPresented: $confirmsDeletion,
             titleVisibility: .visible
