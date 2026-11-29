@@ -24,6 +24,7 @@ public final class HistoryModel {
     let topics: TopicService
     let pasteboards: PasteboardStore
     let services: HistoryServices
+    let thumbnails: ThumbnailCache
 
     // MARK: - Sidebar
 
@@ -72,8 +73,9 @@ public final class HistoryModel {
 
     public init(
         database: Database, services: HistoryServices = HistoryServices(),
-        calendar: Calendar = .current
+        thumbnails: ThumbnailCache = .shared, calendar: Calendar = .current
     ) {
+        self.thumbnails = thumbnails
         browser = HistoryBrowser(database: database)
         search = SearchService(database: database)
         actions = ItemActions(database: database)
@@ -83,6 +85,22 @@ public final class HistoryModel {
         self.services = services
         self.calendar = calendar
         timeline = DayTimeline(calendar: calendar)
+    }
+
+    // MARK: - Previews
+
+    /// The thumbnail of a stored image. It is made off the main thread and cached, so a list of
+    /// images never waits for a decode; nil when the entry holds no readable image.
+    public func thumbnail(contentID: Int64, maxPixel: Int) async -> Thumbnail? {
+        let load = services.loadImage
+        return await thumbnails.thumbnail(contentID: contentID, maxPixel: maxPixel) {
+            try load(contentID)?.data
+        }
+    }
+
+    /// The subtitle of a row; an image adds its pixel size once that is known.
+    public static func subtitle(of row: HistoryRow, imageSize: PixelSize?) -> String {
+        imageSize.map { row.subtitle + " · " + $0.label } ?? row.subtitle
     }
 
     // MARK: - Derived state
@@ -518,9 +536,10 @@ public final class HistoryModel {
     }
 
     /// The lines under the entry text: copies, formatting, secret state, places, entities, score.
-    public static func infoLines(for entry: EntryDetail) -> [String] {
+    public static func infoLines(for entry: EntryDetail, imageSize: PixelSize? = nil) -> [String] {
         let format = HistoryFormat()
-        var lines = ["\(entry.occurrenceCount)× kopiert"]
+        var lines = imageSize.map { ["Grösse: \($0.label)"] } ?? []
+        lines.append("\(entry.occurrenceCount)× kopiert")
         if !entry.flavourTypes.isEmpty {
             let names = entry.flavourTypes.map { $0 == RichFlavour.rtf ? "RTF" : "HTML" }
             lines.append("Enthält Formatierung (\(names.joined(separator: ", "))).")

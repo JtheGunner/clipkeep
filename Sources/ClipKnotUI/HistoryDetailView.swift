@@ -8,10 +8,19 @@ struct HistoryDetailView: View {
     let onExport: () -> Void
     @State private var asksAboutSnippetLanguage = false
     @State private var asksAboutNotSecret = false
+    @State private var imageSize: PixelSize?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             buttons
+            if let detail = model.detail, detail.preview != .none {
+                EntryPreviewView(
+                    model: model, preview: detail.preview, contentID: detail.contentID,
+                    maxPixel: 1_600, onPixelSize: { imageSize = $0 }
+                )
+                .frame(height: 200)
+                .padding(.horizontal, 12)
+            }
             VSplitView {
                 card {
                     ReadOnlyTextView(
@@ -21,7 +30,9 @@ struct HistoryDetailView: View {
                 .frame(minHeight: 80)
                 ReadOnlyTextView(
                     text: model.detail.map {
-                        HistoryModel.infoLines(for: $0).joined(separator: "\n")
+                        HistoryModel.infoLines(
+                            for: $0, imageSize: $0.preview == .image ? imageSize : nil
+                        ).joined(separator: "\n")
                     }
                         ?? "",
                     monospaced: false

@@ -1,3 +1,4 @@
+import AppKit
 import ClipKnotCore
 import Foundation
 import Testing
@@ -12,7 +13,9 @@ import Testing
         let model: HistoryModel
         let directory: URL
 
-        init() throws {
+        init(loadImage: @escaping @Sendable (Int64) throws -> PasteboardImage? = { _ in nil })
+            throws
+        {
             directory = FileManager.default.temporaryDirectory
                 .appendingPathComponent("HistoryModelTests-\(UUID().uuidString)")
             try FileManager.default.createDirectory(
@@ -22,7 +25,9 @@ import Testing
                 key: Data(repeating: 7, count: 32))
             try Schema.migrator.migrate(database)
             store = ContentStore(database: database)
-            model = HistoryModel(database: database)
+            model = HistoryModel(
+                database: database, services: HistoryServices(loadImage: loadImage),
+                thumbnails: ThumbnailCache())
         }
 
         /// One copy per text, a minute apart, starting `daysAgo` days before now.
@@ -145,6 +150,71 @@ import Testing
         let detail = try #require(fixture.model.detail)
         #expect(HistoryModel.displayedText(of: detail) == "Hallo Welt")
         #expect(HistoryModel.infoLines(for: detail).first == "1× kopiert")
+    }
+
+    // MARK: - Previews
+
+    private func pngData(width: Int, height: Int) throws -> Data {
+        let bitmap = try #require(
+            NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8,
+                samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+        return try #require(bitmap.representation(using: .png, properties: [:]))
+    }
+
+    @Test func colourAndImageRowsCarryAPreview() throws {
+        let fixture = try Fixture()
+        try fixture.copy(["#ff8800", "plain"])
+        let data = try pngData(width: 40, height: 20)
+        try fixture.store.recordImage(PasteboardImage(data: data, format: .png))
+        fixture.model.open()
+        let previews = fixture.model.rows.map(\.row.preview)
+        #expect(previews.contains(.image))
+        #expect(previews.contains { $0.colorHex == "#FF8800" })
+        #expect(previews.filter { $0 == .none }.count == 1)
+        let colour = try #require(fixture.model.rows.first { $0.row.preview.colorHex != nil })
+        #expect(colour.row.subtitle.hasSuffix("#FF8800"))
+    }
+
+    @Test func theDetailOfAColourAndAnImageHasAPreview() throws {
+        let fixture = try Fixture()
+        try fixture.copy(["#ff8800"])
+        fixture.model.open()
+        fixture.model.selectRow(fixture.model.rows.first?.id)
+        #expect(fixture.model.detail?.preview.colorHex == "#FF8800")
+    }
+
+    @Test func aThumbnailComesFromTheStoredImageAndTheSubtitleGainsItsSize() async throws {
+        let data = try pngData(width: 40, height: 20)
+        let image = PasteboardImage(data: data, format: .png)
+        let fixture = try Fixture(loadImage: { _ in image })
+        let id = try fixture.store.recordImage(image).contentID
+        let thumbnail = try #require(await fixture.model.thumbnail(contentID: id, maxPixel: 16))
+        #expect(thumbnail.originalSize == PixelSize(width: 40, height: 20))
+        #expect(thumbnail.image.width == 16)
+        fixture.model.open()
+        let row = try #require(fixture.model.rows.first?.row)
+        #expect(
+            HistoryModel.subtitle(of: row, imageSize: thumbnail.originalSize)
+                == row.subtitle + " · 40 × 20 px")
+        #expect(HistoryModel.subtitle(of: row, imageSize: nil) == row.subtitle)
+    }
+
+    @Test func noThumbnailWhenTheImageCannotBeRead() async throws {
+        let fixture = try Fixture()
+        #expect(await fixture.model.thumbnail(contentID: 99, maxPixel: 16) == nil)
+    }
+
+    @Test func theInfoLeadsWithThePixelSizeOfAnImage() throws {
+        let fixture = try Fixture()
+        try fixture.copy(["Hallo"])
+        fixture.model.open()
+        fixture.model.selectRow(fixture.model.rows.first?.id)
+        let detail = try #require(fixture.model.detail)
+        let lines = HistoryModel.infoLines(
+            for: detail, imageSize: PixelSize(width: 640, height: 480))
+        #expect(lines.prefix(2) == ["Grösse: 640 × 480 px", "1× kopiert"])
     }
 
     @Test func theSameTextCopiedTwiceInASessionGivesTwoDistinctRows() throws {
