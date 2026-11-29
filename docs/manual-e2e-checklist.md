@@ -81,7 +81,7 @@ Settings → Privacy & Security → Paste from Other Apps → ClipKnot. Only mac
 
 - [ ] The first secret copy asks for notification permission.
 - [ ] Copying a token or private key shows "Secret gesichert" and the history shows only a placeholder.
-- [ ] The "Kein Secret" action works from the notification without a prompt, as long as the Mac is unlocked, and the text is then stored normally. Reopen the history window afterwards to see it (the window does not refresh by itself yet).
+- [ ] The "Kein Secret" action works from the notification without a prompt, as long as the Mac is unlocked, and the text is then stored normally. The history area shows it within a few seconds.
 - [ ] After the undo window has passed, "Rückgängig nicht mehr möglich" appears.
 - [ ] "Secret-Ausnahmen" lists the exception; removing it parks the next copy again.
 - [ ] With notifications denied, secrets are still parked and nothing breaks.
@@ -113,7 +113,7 @@ Needs the Accessibility permission for the ClipKnot build under test (menu entry
 - [ ] Checked, and the previous clipboard content is an API key copied from a plain text editor (no password manager): after the paste and the restore the clipboard is empty.
 - [ ] Checked, and something else is copied within half a second after the paste: that copy stays on the clipboard and is not overwritten.
 - [ ] Without the permission (remove ClipKnot under Privacy & Security → Accessibility): <kbd>Return</kbd> only copies, the palette closes and a short note "Nur kopiert – zum Einfügen Bedienungshilfen im Menü erlauben." appears at the bottom of the screen; <kbd>⌘</kbd><kbd>V</kbd> then pastes the entry by hand.
-- [ ] With only a ClipKnot window in front (for example the history window) when the palette opens, <kbd>Return</kbd> only copies and the note "Nur kopiert – keine andere App im Vordergrund." appears.
+- [ ] With only a ClipKnot window in front (for example the main window) when the palette opens, <kbd>Return</kbd> only copies and the note "Nur kopiert – keine andere App im Vordergrund." appears.
 - [ ] "Nächste Einfügung vorschlagen" is checked by default. Paste entry A and then entry B into one app from the palette on three separate occasions, paste A once more and reopen the palette within half an hour: B stands at the top with the subtitle "Vorschlag: Folge · …", and A itself is not suggested.
 - [ ] Open the palette over an app you often paste the same entry into: that entry shows "Vorschlag: Ziel-App". Typing a query replaces the suggestions with the normal results, and an entry is never listed twice.
 - [ ] Unchecking "Nächste Einfügung vorschlagen" removes every "Vorschlag" row, and pasting from the palette no longer logs anything. The choice survives a restart.
@@ -134,43 +134,58 @@ Needs the Accessibility permission, like section 5b. Uses a web form or a text e
 - [ ] Without the Accessibility permission <kbd>⌃</kbd><kbd>⌥</kbd><kbd>N</kbd> only copies the first entry ("Nur kopiert – …") and the queue moves on.
 - [ ] After a restart of ClipKnot the queue is empty and the sequence mode is off.
 
-## 5a. Snippet explorer and menu
+## 5d. Shortcuts
 
-- [ ] The menu groups "Suchpalette öffnen" and "Verlauf öffnen …" in one block (followed by "Zwischenablage nach dem Einfügen wiederherstellen") and everything about snippets ("Snippet-Suche öffnen", "Snippet-Explorer öffnen …", "Snippets automatisch erfassen", "Snippets aus Verlauf übernehmen …") in a second block, with a separator between the two blocks and another before "Textdatei importieren …".
+Needs the Accessibility permission for the paste steps, like section 5b.
+
+- [ ] Copy "eins", then "zwei", then "drei". With the cursor in a text field press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>P</kbd>: "zwei" is pasted and the pasteboard history gets no new entry. Pressing it again pastes "zwei" again.
+- [ ] With a history of one entry <kbd>⌃</kbd><kbd>⌥</kbd><kbd>P</kbd> says "Es gibt kein vorheriges Element." and pastes nothing. A previous image entry is pasted as an image; formatted text keeps its formatting.
+- [ ] Before any filter was used, <kbd>⌃</kbd><kbd>⌥</kbd><kbd>F</kbd> says "Noch kein Filter benutzt – …". After <kbd>⌥</kbd><kbd>Return</kbd> with "Grossbuchstaben" in the palette, <kbd>⌃</kbd><kbd>⌥</kbd><kbd>F</kbd> pastes the newest entry in capitals; after a restart it still does. Picking another filter changes what it applies. With an image as the newest entry it says "Filter gelten nicht für Bilder."
+- [ ] The menu lists "Vorheriges Element einfügen (⌃⌥P)" and "Aktuellen Eintrag mit letztem Filter einfügen (⌃⌥F)" below "Suchpalette öffnen"; both work from the menu. When another app owns a combination the item reads "(Kurzbefehl … ist belegt)" and still works.
+- [ ] "Kurzbefehle …" opens a window with all six actions. Clicking one shows "Taste drücken …"; pressing ⌃⌥B sets it, the menu shows the new combination and it triggers the action; the old combination does nothing. Esc cancels.
+- [ ] Assigning a combination another action uses (for example ⌃⌥V to the note shortcut) shows "Der Kurzbefehl ist schon für «Suchpalette öffnen» belegt." and changes nothing. A key without ⌃/⌘ and ⌘Space are refused with a message too. A combination another app holds shows "Eine andere App nutzt diesen Kurzbefehl schon." and the old one stays.
+- [ ] The changed combinations survive a restart. "Zurücksetzen" restores ⌃⌥V, S, N, K, P and F.
+
+## 5a. Snippets area and menu
+
+- [ ] The menu groups "Suchpalette öffnen" and "Verlauf öffnen …" in one block (followed by "Zwischenablage nach dem Einfügen wiederherstellen") and everything about snippets ("Snippet-Suche öffnen", "Snippets öffnen …", "Snippets automatisch erfassen", "Snippets aus Verlauf übernehmen …") in a second block, with a separator between the two blocks and another before "Textdatei importieren …".
 - [ ] The menu reads "Snippet-Suche öffnen (⌃⌥S)" and opens the palette in snippet mode; when another app owns the shortcut it reads "Snippet-Suche öffnen (Kurzbefehl ⌃⌥S ist belegt)" and still works.
-- [ ] "Snippet-Explorer öffnen …" opens a window listing every snippet with the columns Snippet, Sprache, Thema, Zuletzt genutzt, Angelegt and Häufigkeit; the count under the list reads "N Snippets". Light and dark appearance both look right.
+- [ ] "Snippets öffnen …" opens the main window on Snippets (⌘2 does too) and the table lists every snippet with the columns Snippet, Sprache, Thema, Zuletzt genutzt, Angelegt and Häufigkeit; the count under the table reads "N Snippets". Light and dark appearance both look right.
 - [ ] Clicking a column header sorts by it and a second click reverses it (Snippet, Sprache and Thema start A to Z, Zuletzt genutzt and Häufigkeit start newest or most first); a snippet without a topic stays at the end of a Thema sort.
-- [ ] The language menu limits the list to Shell, SQL or YAML and the topic menu then lists only that language's topics with their counts; the search field narrows the list by text and topic as you type, and the count reads "N von M Snippets".
-- [ ] Selecting a snippet shows its full text and a line with language, topic, created, last used, origin and source app. "Kopieren" and a double click put it on the clipboard without adding a history entry.
+- [ ] The language and topic pop-ups in the toolbar limit the list to Shell, SQL or YAML and the topic pop-up then lists only that language's topics with their counts; the toolbar search field narrows the list by text and topic as you type, and the count reads "N von M Snippets".
+- [ ] Selecting a snippet shows its full text and a line with language, topic, created, last used, origin and source app. "Kopieren" and a double click and the context menu put it on the clipboard without adding a history entry.
 - [ ] Narrowing the filters so the selected snippet disappears leaves nothing selected (the text area is empty and "Kopieren" and "Löschen …" are disabled) instead of selecting another snippet; relaxing the filters afterwards removes the "Kein Snippet passt zu den Filtern." message.
-- [ ] After copying `ls -la /tmp/a/` and `ls -la /tmp/b/ 2>/dev/null`, the explorer lists one row for them, the info line says "2 Varianten" and a variant menu appears next to it. Choosing a variant shows exactly that text in the text area and "Kopieren" puts that same text on the clipboard; selecting another snippet and back resets the menu to the first entry. A snippet with one text shows no menu. The search field finds the row by the text of any variant, and the palette row reads "… · 2 Varianten".
-- [ ] "Neu …" opens a sheet with Text, Sprache, Kommentar, "Speichern" and "Abbrechen"; no second sheet opens while it is showing. Return in the text adds a new line, <kbd>⌘</kbd><kbd>↩</kbd> saves, <kbd>Esc</kbd> cancels. Typing `SELECT 1;` switches Sprache to SQL until a language is picked by hand; after that it stays.
+- [ ] After copying `ls -la /tmp/a/` and `ls -la /tmp/b/ 2>/dev/null`, the table lists one row for them, the info line says "2 Varianten" and a variant menu appears next to it. Choosing a variant shows exactly that text in the text area and "Kopieren" puts that same text on the clipboard; selecting another snippet and back resets the menu to the first entry. A snippet with one text shows no menu. The search field finds the row by the text of any variant, and the palette row reads "… · 2 Varianten".
+- [ ] The plus button "Snippet hinzufügen" opens a sheet with Text, Sprache, Kommentar, "Speichern" and "Abbrechen"; no second sheet opens while it is showing. Return in the text adds a new line, <kbd>⌘</kbd><kbd>↩</kbd> saves, <kbd>Esc</kbd> cancels. Typing `SELECT 1;` switches Sprache to SQL until a language is picked by hand; after that it stays.
 - [ ] Saving an empty text shows "Der Text ist leer." and keeps the sheet open; a text over the size limit shows "Der Text ist zu gross für ein Snippet."; a text with a secret (for example an API key) is saved with a placeholder instead of the value. A new snippet is selected in the list (filters cleared) and its info line says "von Hand hinzugefügt".
 - [ ] With `ls -la /tmp/a/` already collected, adding `ls -la /tmp/b/` by hand joins it: "2 Varianten" and the line "Zu einem bestehenden Snippet hinzugefügt."; an existing comment is kept. Adding a snippet that was deleted before brings it back.
-- [ ] With `ls -la /tmp/a/` collected and commented "erste Notiz", adding `ls -la /tmp/c/` by hand with the comment "zweite Notiz" joins it with the line "Zu einem bestehenden Snippet hinzugefügt. Der bestehende Kommentar wurde beibehalten." and the comment stays "erste Notiz". In "Neu …", a comment holding an API key is saved with a placeholder; one the anonymiser cannot clean shows "Der Kommentar enthält ein Geheimnis, das nicht entfernt werden konnte." and nothing is saved.
-- [ ] Explorer "Kommentar" field: type a comment, then press Tab, press Return, or click another row: each time it is saved, and the explorer search and the snippet palette find the snippet by it. Clearing the field and leaving it removes the comment. A pasted comment longer than 2000 characters is cut to 2000. Typing a comment and closing the window without leaving the field keeps it (reopen the explorer and check); so does switching to another app mid-edit. A comment with an API key is stored with a placeholder (for example `<GITHUB_TOKEN>`), and one with a secret that cannot be removed shows "Der Kommentar enthält ein Geheimnis, das nicht entfernt werden konnte." with the typed text still in the field.
-- [ ] Open the snippet explorer in light and in dark appearance (System Settings > Appearance, with the window open). A shell snippet such as `grep -rn "foo" $HOME # note` shows the command, `-rn`, `$HOME`, the string and the comment in different, readable colours; a SQL snippet colours keywords, strings, numbers and `--` comments; a YAML snippet colours keys, numbers and comments. Switching appearance recolours the text. "Kopieren" pastes the exact text shown, and the text cannot be edited.
-- [ ] The info line of `ls -la | grep foo` starts with "✓ Syntax gültig"; a snippet `echo "abc` (shell), `SELECT id FROM t WHERE (a = 1` (SQL) or `a: [1, 2` (YAML) starts with "✗ Syntax ungültig: …" and a short reason; a shell function such as `f() { echo a; }` shows no check at all. With variants, choosing another variant updates the check for that text. In "Neu …" the same line appears under the text and changes as you type or switch Sprache; "Speichern" still saves a snippet marked invalid.
+- [ ] With `ls -la /tmp/a/` collected and commented "erste Notiz", adding `ls -la /tmp/c/` by hand with the comment "zweite Notiz" joins it with the line "Zu einem bestehenden Snippet hinzugefügt. Der bestehende Kommentar wurde beibehalten." and the comment stays "erste Notiz". In the plus button, a comment holding an API key is saved with a placeholder; one the anonymiser cannot clean shows "Der Kommentar enthält ein Geheimnis, das nicht entfernt werden konnte." and nothing is saved.
+- [ ] "Kommentar" field: type a comment, then press Tab, press Return, or click another row: each time it is saved, and the search field and the snippet palette find the snippet by it. Clearing the field and leaving it removes the comment. A pasted comment longer than 2000 characters is cut to 2000. Typing a comment and closing the window without leaving the field keeps it (reopen the Snippets area and check); so does switching to another app mid-edit. A comment with an API key is stored with a placeholder (for example `<GITHUB_TOKEN>`), and one with a secret that cannot be removed shows "Der Kommentar enthält ein Geheimnis, das nicht entfernt werden konnte." with the typed text still in the field.
+- [ ] Open the Snippets area in light and in dark appearance (System Settings > Appearance, with the window open). A shell snippet such as `grep -rn "foo" $HOME # note` shows the command, `-rn`, `$HOME`, the string and the comment in different, readable colours; a SQL snippet colours keywords, strings, numbers and `--` comments; a YAML snippet colours keys, numbers and comments. Switching appearance recolours the text. "Kopieren" pastes the exact text shown, and the text cannot be edited.
+- [ ] The info line of `ls -la | grep foo` starts with "✓ Syntax gültig"; a snippet `echo "abc` (shell), `SELECT id FROM t WHERE (a = 1` (SQL) or `a: [1, 2` (YAML) starts with "✗ Syntax ungültig: …" and a short reason; a shell function such as `f() { echo a; }` shows no check at all. With variants, choosing another variant updates the check for that text. In the add sheet the same line appears under the text and changes as you type or switch Sprache; "Speichern" still saves a snippet marked invalid.
 - [ ] "Löschen …" asks first; after confirming the snippet is gone, copying the same text again does not bring it back.
 - [ ] A snippet captured while the window is open appears after clicking out of and back into the window. With no snippets the window says so instead of showing an empty table.
 
-## 6. History window
+## 6. History area
 
-- [ ] "Verlauf öffnen …" lists days, sessions and topics; the detail view shows the entry with its context.
-- [ ] The window has a toolbar with the sidebar toggle, the "Tag"/"Themen" switch, the entity filter and the search field. The sidebar collapses and expands from the toolbar, keeps its width after reopening the window, and reaches under the toolbar. Light and dark appearance both look right.
-- [ ] Both dividers on the right can be dragged: between the entry list and the detail, and between the copied text and the details of the copy. Neither pane collapses to nothing, and the list header never touches the toolbar.
-- [ ] Every row of the entry list starts with an icon for its type (text, link, e-mail, path, command, JSON, stacktrace, code, number, color, phone number, secret). Hovering the icon shows the type name. Icons look right in light and dark appearance.
+- [ ] "Verlauf öffnen …" opens the main window on Verlauf (⌘1 does too) and lists days, sessions and topics; the detail view shows the entry with its context. No separate history window exists any more.
+- [ ] The toolbar offers the "Tag"/"Themen" switch, the entity filter, the pasteboard filter and the search field. Switching the mode or the entity filter selects "Alle Einträge" again.
+- [ ] Both dividers on the right can be dragged: between the entry list and the detail, and between the copied text and the details of the copy. Neither pane collapses to nothing.
+- [ ] Every row of the entry list starts with an icon for its type (text, link, e-mail, path, command, JSON, stacktrace, code, number, color, phone number, secret). Hovering the icon shows the type name. Icons look right in light and dark appearance (they use the system accent colour).
 - [ ] Selecting a session fills the entry list with its entries and their text; selecting an entry shows its text and the importance breakdown. The list and the detail text keep a visible height when the window is resized.
 - [ ] Copy, pin, star and delete work; the undo restores a deleted entry.
 - [ ] "Als Snippet speichern" on a SQL statement stores it as a SQL snippet and the header reads "Als Snippet gespeichert."; the snippet appears in the palette's snippet mode. On a short text like `ls` a dialog asks for Shell, SQL or YAML; "Abbrechen" stores nothing. A snippet removed in the palette can be saved again this way. The button is disabled for a parked secret, and the history entry stays unchanged.
-- [ ] Search inside the window finds entries by substring.
+- [ ] Search inside the area finds entries by substring; it looks in the selected day, session or topic, or everywhere with "Alle Einträge". Leaving the area and coming back starts with an empty search.
+- [ ] Scroll the sidebar and the entry list to the end of a long history: further days, topics and entries load without the selection jumping.
+- [ ] A copy made while the area is open shows up within a few seconds without losing the selected entry or the scroll position. While a search text is typed the lists stay as they are.
+- [ ] The chevron of a day or topic opens and closes it without selecting it; the arrow keys move through the sidebar and the entry list.
 - [ ] Right-click a topic: "Thema umbenennen …" renames it (an empty name restores the automatic label) and "Mit anderem Thema zusammenführen …" moves all its sessions into the chosen topic.
 - [ ] Right-click a session: "In anderes Thema verschieben …" and "Eigenes Thema daraus machen" work; a manual change is not undone by the next rebuild of the topics.
 - [ ] While more days can still be loaded, the header of the last day reads "N+ Sessions"; after scrolling to the end it shows the exact number.
 - [ ] A parked secret shows "Aus Bitwarden abrufen": the value lands in the clipboard, is not recorded again, is skipped by a clipboard manager and is cleared after 60 seconds unless something else was copied.
-- [ ] With Bitwarden locked, without the CLI or offline, the window header explains it instead of failing silently.
+- [ ] With Bitwarden locked, without the CLI or offline, the header above the entries explains it instead of failing silently.
 - [ ] "Kein Secret" in the window asks for confirmation and restores the entry as a normal one.
-- [ ] "Exportieren …" writes a Markdown file for a session, a day and a topic; the window stays responsive during a large export; parked secrets are not in the file.
+- [ ] "Exportieren …" asks for a folder (greyed out for "Alle Einträge"), writes a Markdown file for a session, a day and a topic and shows it in the Finder; the window stays responsive during a large export; parked secrets are not in the file.
 
 ## 7. Import
 
@@ -206,15 +221,18 @@ Needs the `bw` CLI and a test vault; never use your main vault.
 - [ ] The colour menu offers five colours and the note changes colour at once.
 - [ ] Quit and relaunch: every open note comes back with its text (formatting, ticks, table), position, size and colour.
 - [ ] Move a note to a second display, unplug it and relaunch: the note appears on the main screen.
-- [ ] The close button hides a note; after a relaunch it stays hidden, and «Alle Notizen anzeigen» brings it back.
+- [ ] The close button hides a note; after a relaunch it stays hidden. «Alle Notizen anzeigen» opens the main window on Notizen (⌘3 does too), where the hidden note is listed with its first line and age.
+- [ ] In the notes area, selecting a hidden note shows it on its coloured paper with the same toolbar (bold, italic, list, checklist, table, colour, trash); edits are saved after a moment, also when switching to another note, closing the window or quitting.
+- [ ] A note that is open as a floating panel shows a window symbol in the list; selecting it says "Als Fenster geöffnet" with a button that brings the panel to the front. After closing the panel, the note becomes editable in the area.
+- [ ] The plus button in the area adds an empty note (it does not open a panel); the trash button deletes it without asking while it is empty.
 - [ ] The trash button asks before deleting a note with text and deletes an empty one without asking; the note does not return after a relaunch.
 - [ ] Copying text out of a note creates a normal history entry; creating, editing and closing a note never creates one.
-- [ ] Notes do not show up in the palette, the history window, the export or after the maintenance pass; the database file stays unreadable as plain text.
+- [ ] Notes do not show up in the palette, the history area, the export or after the maintenance pass; the database file stays unreadable as plain text.
 
 ## 9. Upkeep and quit
 
 - [ ] "Aufbewahrung" offers "Für immer" (checked by default), "30 Tage", "90 Tage" and "365 Tage". Choosing a period when entries older than that exist (not pinned or starred) shows an alert with their number; "Abbrechen" keeps "Für immer", "Bereinigen" checks the period. Choosing the same period again later asks nothing; choosing a period when nothing would be deleted asks nothing. The choice survives a restart.
-- [ ] After the next maintenance pass (about a minute after launch) the old entries are gone from the palette and history window; pinned and starred entries, snippets and entries in the bin remain. "Für immer" deletes nothing.
+- [ ] After the next maintenance pass (about a minute after launch) the old entries are gone from the palette and history area; pinned and starred entries, snippets and entries in the bin remain. "Für immer" deletes nothing.
 - [ ] After a few minutes of use, sessions and topics are rebuilt without visible lag.
 - [ ] Quitting and relaunching keeps the history; the database file is not readable as plain text.
 - [ ] "ClipKnot beenden" quits cleanly; no stray `bw` process remains.
@@ -222,12 +240,12 @@ Needs the `bw` CLI and a test vault; never use your main vault.
 ## 10. Pasteboards
 
 - [ ] "Pasteboards verwalten …" in the menu bar menu opens the main window on Pasteboards (⌘4 does too). The plus button asks for a name and creates the pasteboard; an empty name or an existing name (any case) is refused with a message in the sheet.
-- [ ] In the history window, "Pasteboard" on an entry adds it (checkmark) and a second click removes it; "Neues Pasteboard …" there creates one and adds the entry.
+- [ ] In the history area, "Pasteboard" on an entry adds it (checkmark) and a second click removes it; "Neues Pasteboard …" there creates one and adds the entry.
 - [ ] The pencil button renames the selected pasteboard, the trash button asks "Pasteboard … löschen?" and deletes it only after "Löschen"; after deleting, its entries are still in the history. The list shows each pasteboard with its entry count, the entries show their first line and their shortcut.
 - [ ] An entry's context menu (right click) "Kürzel festlegen …" sets a shortcut; the same shortcut on another entry is refused and names the pasteboard; "Kürzel entfernen" frees it; "Aus Pasteboard entfernen" takes the entry out of the pasteboard.
 - [ ] Typing the shortcut in the palette shows that entry first; Return pastes it. "@Name" and "@Name text" limit the palette to that pasteboard.
 - [ ] Pinned entries are at the top of the palette and say "angeheftet".
-- [ ] The toolbar filter in the history window shows only the entries of the chosen pasteboard, also while searching.
+- [ ] The toolbar filter in the history area shows only the entries of the chosen pasteboard, also while searching.
 
 ## 10b. Pasting images
 
@@ -235,22 +253,22 @@ Needs the `bw` CLI and a test vault; never use your main vault.
 - [ ] The paste adds no new history entry and does not raise the copy count of the image.
 - [ ] With "Vorherige Zwischenablage wiederherstellen" on: copy some text, paste an image from the palette, and the text is back on the clipboard. Then copy an image, paste a text entry from the palette, and the image is back.
 - [ ] <kbd>⌥</kbd><kbd>Return</kbd> on an image says "Filter gelten nicht für Bilder.", <kbd>⌘</kbd><kbd>Return</kbd> says "Bilder lassen sich nicht in die Warteschlange legen."; nothing is pasted or queued.
-- [ ] In the history window, select an image entry and click the copy button, then paste into an image-capable app: the image appears, not its label.
+- [ ] In the history area, select an image entry and click the copy button, then paste into an image-capable app: the image appears, not its label.
 - [ ] A TIFF source (for example an image copied from Preview) pastes as an image as well.
 
 ## 10c. Text in images
 
 - [ ] Take a screenshot of a page with a distinctive word and search for that word in the palette within a few seconds: the "Bild" entry is found and its subtitle says "Text aus Bild".
-- [ ] In the history window the detail of that entry shows "Text aus Bild:" and the recognised text below the label.
+- [ ] In the history area the detail of that entry shows "Text aus Bild:" and the recognised text below the label.
 - [ ] Screenshot a page that shows an API key or password: the entry stays, but a search for words on it finds nothing, and the detail says the text was not stored.
 - [ ] «Text in Bildern erkennen» off: the earlier hits for words inside images are gone, the entries are still found by their label. On again: after a short while they are found by their text again.
 - [ ] After upgrading with images already in the history, they become searchable by text within a few minutes, and the app stays responsive meanwhile.
 
 ## 10c2. Previews of colours and images
 
-- [ ] Copy a colour (for example `#ff8800` or `rgb(255, 136, 0)`) and open the palette: the row shows a swatch instead of the type icon, and the subtitle ends in `#FF8800`. The history list shows the same.
-- [ ] Copy a screenshot: the palette and the history list show a thumbnail, and the subtitle gains the pixel size (for example "1440 × 900 px") a moment later. The palette opens without delay even with many images in the history.
-- [ ] Select a colour in the history window: a large swatch sits above the text. Select an image: the picture is shown large above the label, and the details start with "Grösse: … px". Select a text entry: the preview area is gone.
+- [ ] Copy a colour (for example `#ff8800` or `rgb(255, 136, 0)`) and open the palette: the row shows a swatch instead of the type icon, and the subtitle ends in `#FF8800`. The history area's list shows the same.
+- [ ] Copy a screenshot: the palette and the history area's list show a thumbnail, and the subtitle gains the pixel size (for example "1440 × 900 px") a moment later. The palette opens without delay even with many images in the history.
+- [ ] Select a colour in the history area: a large swatch sits above the text. Select an image: the picture is shown large above the label, and the info below starts with "Grösse: … px". Select a text entry: the preview area is gone.
 - [ ] Switch between light and dark appearance: the swatch and the border follow.
 
 ## 10d. Formatting

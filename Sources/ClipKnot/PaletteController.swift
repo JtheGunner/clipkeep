@@ -48,6 +48,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     private let pasteCoordinator: PasteCoordinator
     private let pasteControl: PasteControl
     private let suggestions: PasteSuggestions?
+    private let lastFilter: LastFilterStore?
     private let loadImage: (Int64) throws -> PasteboardImage?
     private let loadFlavours: (Int64) throws -> [String: Data]
     private let notice = NoticeHUD()
@@ -65,6 +66,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         queue: PasteQueue,
         deleteSnippet: @escaping (Int64) throws -> Void,
         pasteControl: PasteControl, suggestions: PasteSuggestions? = nil,
+        lastFilter: LastFilterStore? = nil,
         loadImage: @escaping (Int64) throws -> PasteboardImage? = { _ in nil },
         loadFlavours: @escaping (Int64) throws -> [String: Data] = { _ in [:] },
         pasteCoordinator: PasteCoordinator = PasteCoordinator(
@@ -78,6 +80,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         self.deleteSnippet = deleteSnippet
         self.pasteControl = pasteControl
         self.suggestions = suggestions
+        self.lastFilter = lastFilter
         self.loadImage = loadImage
         self.loadFlavours = loadFlavours
         self.pasteCoordinator = pasteCoordinator
@@ -326,6 +329,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
             return
         }
         let text = filter?.apply(to: row.text) ?? row.text
+        if let filter { rememberFilter(filter) }
         let isTemplate = mode == .templates
         hide()
         guard isTemplate else {
@@ -365,6 +369,16 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
             Self.logger.error(
                 "Reading the formatting failed: \(String(describing: error), privacy: .public)")
             return .text(text)
+        }
+    }
+
+    /// Keeps the filter for the shortcut that pastes with the filter used last.
+    private func rememberFilter(_ filter: TextFilter) {
+        do {
+            try lastFilter?.record(filter)
+        } catch {
+            Self.logger.error(
+                "Saving the last filter failed: \(String(describing: error), privacy: .public)")
         }
     }
 

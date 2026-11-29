@@ -91,7 +91,8 @@ public struct ColorSwatch: Sendable, Equatable {
     {
         let s = clamp(saturation)
         let l = clamp(lightness)
-        let h = (hue.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360)
+        let h = (hue.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(
+            dividingBy: 360)
         let chroma = s * min(l, 1 - l)
         func component(_ offset: Double) -> Double {
             let k = (offset + h / 30).truncatingRemainder(dividingBy: 12)

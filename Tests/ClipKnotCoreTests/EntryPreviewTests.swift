@@ -36,7 +36,9 @@ import Testing
         #expect(try #require(ColorSwatch(parsing: text)).hex == hex)
     }
 
-    @Test(arguments: ["", "#", "#12", "#12345", "#GGGGGG", "red", "rgb(1,2)", "rgb(a,b,c)", "hsl()"])
+    @Test(arguments: [
+        "", "#", "#12", "#12345", "#GGGGGG", "red", "rgb(1,2)", "rgb(a,b,c)", "hsl()",
+    ])
     func textThatIsNoColourHasNoSwatch(text: String) {
         #expect(ColorSwatch(parsing: text) == nil)
     }

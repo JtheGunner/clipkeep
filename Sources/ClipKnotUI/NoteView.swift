@@ -1,0 +1,84 @@
+import ClipKnotCore
+import SwiftUI
+
+/// One note: a small toolbar and the text on coloured paper. The same view fills a floating note
+/// panel and the notes area. The text is always dark, whatever the system appearance.
+public struct NoteView: View {
+    let model: NoteEditorModel
+    @State private var confirmsDeletion = false
+
+    public init(model: NoteEditorModel) {
+        self.model = model
+    }
+
+    public var body: some View {
+        VStack(spacing: 2) {
+            toolbar
+                .padding(.top, 4)
+                .padding(.horizontal, 6)
+                .frame(height: 28)
+            NoteEditorView(model: model)
+        }
+        .background(Color(nsColor: model.color.paperColor))
+        .environment(\.colorScheme, .light)
+        .confirmationDialog("Notiz löschen?", isPresented: $confirmsDeletion) {
+            Button("Löschen", role: .destructive) { model.delete() }
+            Button("Abbrechen", role: .cancel) {}
+        } message: {
+            Text("Die Notiz wird endgültig gelöscht.")
+        }
+    }
+
+    private var toolbar: some View {
+        HStack(spacing: 2) {
+            symbolButton("bold", "Fett") { model.toggleBold() }
+            symbolButton("italic", "Kursiv") { model.toggleItalic() }
+            symbolButton("list.bullet", "Liste") { model.toggleBullets() }
+            symbolButton("checklist", "Checkliste") { model.toggleChecklist() }
+            Menu {
+                ForEach(Array(NoteEditorModel.tableSizeTitles.enumerated()), id: \.offset) {
+                    index, title in
+                    Button(title) { model.insertTable(sizeIndex: index) }
+                }
+            } label: {
+                Image(systemName: "tablecells")
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("Tabelle einfügen")
+            .accessibilityLabel("Tabelle einfügen")
+            Spacer()
+            Menu {
+                ForEach(NoteColor.allCases, id: \.self) { color in
+                    Toggle(
+                        color.displayName,
+                        isOn: Binding(
+                            get: { model.color == color }, set: { _ in model.setColor(color) }))
+                }
+            } label: {
+                Image(systemName: "paintpalette")
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("Farbe")
+            .accessibilityLabel("Farbe")
+            symbolButton("trash", "Notiz löschen …") {
+                if model.isEmpty { model.delete() } else { confirmsDeletion = true }
+            }
+        }
+        .foregroundStyle(.black)
+    }
+
+    private func symbolButton(
+        _ symbol: String, _ label: String, action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+        }
+        .buttonStyle(.borderless)
+        .help(label)
+        .accessibilityLabel(label)
+    }
+}
