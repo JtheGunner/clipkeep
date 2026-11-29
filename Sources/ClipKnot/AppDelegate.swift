@@ -19,7 +19,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var history: HistoryWindowController?
     private var snippetExplorer: SnippetExplorerWindowController?
     private var importer: ImportWindowController?
-    private var templateManager: TemplateManagerWindowController?
     private var paletteHotKey: GlobalHotKey?
     private var snippetHotKey: GlobalHotKey?
     private var notes: NotesController?
@@ -306,9 +305,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let explorer = SnippetExplorerWindowController(store: snippets)
         snippetExplorer = explorer
         statusItemController?.attach(snippetExplorer: explorer)
-        let templateManager = TemplateManagerWindowController(store: templates)
-        self.templateManager = templateManager
-        statusItemController?.attach(templateManager: templateManager)
     }
 
     /// Opens the stored sticky notes and enables the menu items and the shortcut for new ones.

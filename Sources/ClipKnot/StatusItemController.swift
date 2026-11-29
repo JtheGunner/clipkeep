@@ -71,7 +71,6 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private var notes: NotesController?
     private let templateManagerItem = NSMenuItem()
     private let templatePaletteItem = NSMenuItem()
-    private var templateManager: TemplateManagerWindowController?
     private let historyItem = NSMenuItem()
     private let importItem = NSMenuItem()
     private let removeImportItem = NSMenuItem()
@@ -160,7 +159,6 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         templateManagerItem.title = "Templates verwalten …"
         templateManagerItem.target = self
         templateManagerItem.action = #selector(openTemplateManager)
-        templateManagerItem.isEnabled = false
         menu.addItem(templateManagerItem)
         snippetCaptureItem.title = "Snippets automatisch erfassen"
         snippetCaptureItem.target = self
@@ -688,6 +686,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             snippetHotKeyRegistered
             ? "Snippet-Suche öffnen (⌃⌥S)" : "Snippet-Suche öffnen (Kurzbefehl ⌃⌥S ist belegt)"
         snippetPaletteItem.isEnabled = true
+        templatePaletteItem.isEnabled = true
     }
 
     func attach(snippetExplorer: SnippetExplorerWindowController) {
@@ -711,14 +710,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         DispatchQueue.main.async { [notes] in notes?.showAll() }
     }
 
-    func attach(templateManager: TemplateManagerWindowController) {
-        self.templateManager = templateManager
-        templateManagerItem.isEnabled = true
-        templatePaletteItem.isEnabled = palette != nil
-    }
-
     @objc private func openTemplateManager() {
-        DispatchQueue.main.async { [templateManager] in templateManager?.show() }
+        DispatchQueue.main.async { [mainWindow] in mainWindow.show(.templates) }
     }
 
     @objc private func openTemplatePalette() {

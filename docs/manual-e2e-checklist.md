@@ -45,6 +45,14 @@ Record the macOS version, the app version and the date next to each run.
 - [ ] After quitting and starting again the window opens on the same area, with the same size and position.
 - [ ] ⌘Q and "ClipKnot beenden" in the menu bar menu quit the app.
 
+## 1c. Templates area
+
+- [ ] "Templates verwalten …" in the menu bar menu opens the main window on Templates; there is no separate templates window any more.
+- [ ] The list shows the templates by name; with none stored it reads "Keine Templates". Selecting one fills name and text; "Neues Template" (plus in the toolbar) empties both.
+- [ ] "Speichern" (<kbd>⌘</kbd><kbd>S</kbd>) adds a new template or updates the selected one; an empty or too long name or text shows the problem in red and keeps what was typed.
+- [ ] The trash button asks "Template löschen?" and removes the template only after "Löschen"; "Abbrechen" keeps it.
+- [ ] Templates saved here show up in the palette (<kbd>Tab</kbd> to the templates view); <kbd>Return</kbd> opens the form: one input per field, the first text field has the focus, <kbd>Tab</kbd> moves on, a choice field is a pop-up, a date field a date picker, a clipboard field is pre-filled (empty when the clipboard holds a secret), "Einfügen" pastes the result and "Abbrechen" or <kbd>Esc</kbd> pastes nothing.
+
 ## 2. Clipboard access (macOS 15.4 and later)
 
 Settings → Privacy & Security → Paste from Other Apps → ClipKnot. Only macOS versions that offer this setting can run this section; if it is missing, note the macOS version and skip the section.

@@ -34,6 +34,15 @@ public struct MainWindowView: View {
                 systemImage: "exclamationmark.triangle",
                 description: Text(message))
         case .ready:
+            area
+        }
+    }
+
+    @ViewBuilder private var area: some View {
+        switch (state.selectedArea, services.services) {
+        case (.templates, let services?):
+            TemplatesAreaView(model: services.templates)
+        default:
             AreaPlaceholderView(area: state.selectedArea)
         }
     }

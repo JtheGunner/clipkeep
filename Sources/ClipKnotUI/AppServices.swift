@@ -4,8 +4,11 @@ import ClipKnotCore
 /// stateful instance (one that must not exist twice) adds it here when it is migrated.
 public final class AppServices: Sendable {
     public let database: Database
+    let templates: TemplatesModel
 
+    @MainActor
     public init(database: Database) {
         self.database = database
+        templates = TemplatesModel(store: TemplateStore(database: database))
     }
 }
