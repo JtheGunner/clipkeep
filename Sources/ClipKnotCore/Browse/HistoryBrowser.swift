@@ -35,6 +35,10 @@ public struct EntryDetail: Sendable, Equatable {
     public let occurrences: [EntryOccurrence]
     public let entities: [SessionSummary.EntityShare]
     public let score: ScoreExplanation?
+    /// The text recognised in an image entry, or nil when there is none (yet).
+    public let imageText: String?
+    /// True when the text in an image was recognised but kept out because it held a secret.
+    public let imageTextWithheld: Bool
 }
 
 /// Read side of the history window: sessions by day or topic, the entries of a session and the
@@ -231,7 +235,8 @@ public struct HistoryBrowser: Sendable {
             contentID: contentID, text: stored.text, kind: stored.kind, isPinned: stored.isPinned,
             isStarred: stored.isStarred, occurrenceCount: stored.occurrenceCount,
             occurrences: stored.occurrences, entities: stored.entities,
-            score: try ranking.explain(contentID: contentID, now: now))
+            score: try ranking.explain(contentID: contentID, now: now),
+            imageText: stored.imageText, imageTextWithheld: stored.imageTextWithheld)
     }
 
     private struct StoredDetail {
@@ -242,14 +247,27 @@ public struct HistoryBrowser: Sendable {
         let occurrenceCount: Int
         let occurrences: [EntryOccurrence]
         let entities: [SessionSummary.EntityShare]
+        let imageText: String?
+        let imageTextWithheld: Bool
     }
 
     private static func load(_ contentID: Int64, in connection: Connection) throws -> StoredDetail?
     {
         let rows = try connection.query(
-            "SELECT text, kind, pinned, starred FROM contents WHERE id = ? AND deleted_at IS NULL",
+            """
+            SELECT text, kind, pinned, starred,
+                CASE WHEN kind = 'image' AND image_text_state = 1 AND image_text <> ''
+                    THEN image_text END,
+                kind = 'image' AND image_text_state = 2
+            FROM contents WHERE id = ? AND deleted_at IS NULL
+            """,
             [.int(contentID)]
-        ) { ($0.text(0), $0.text(1), $0.int(2) != 0, $0.int(3) != 0) }
+        ) {
+            (
+                $0.text(0), $0.text(1), $0.int(2) != 0, $0.int(3) != 0, $0.optionalText(4),
+                $0.int(5) != 0
+            )
+        }
         guard let content = rows.first else { return nil }
         let count =
             try connection.query(
@@ -273,7 +291,8 @@ public struct HistoryBrowser: Sendable {
         ) { SessionSummary.EntityShare(kind: $0.text(0), value: $0.text(1), count: 1) }
         return StoredDetail(
             text: content.0, kind: content.1, isPinned: content.2, isStarred: content.3,
-            occurrenceCount: count, occurrences: occurrences, entities: entities)
+            occurrenceCount: count, occurrences: occurrences, entities: entities,
+            imageText: content.4, imageTextWithheld: content.5)
     }
 }
 

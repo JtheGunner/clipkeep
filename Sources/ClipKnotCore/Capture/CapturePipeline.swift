@@ -163,6 +163,7 @@ public struct CapturePipeline: Sendable {
     private let contextDetails: (any ContextDetailProviding)?
     private let snippets: SnippetCapture?
     private let onRecorded: (@Sendable (String) -> Void)?
+    private let onImageRecorded: (@Sendable (RecordedCopy) -> Void)?
     /// Pause state and ignore rules this pipeline obeys.
     public let control: CaptureControl
 
@@ -171,9 +172,11 @@ public struct CapturePipeline: Sendable {
         detector: SecretDetector = SecretDetector(), secretSink: (any SecretSink)? = nil,
         contextDetails: (any ContextDetailProviding)? = nil,
         control: CaptureControl = CaptureControl(), snippets: SnippetCapture? = nil,
-        limits: CaptureLimits? = nil, onRecorded: (@Sendable (String) -> Void)? = nil
+        limits: CaptureLimits? = nil, onRecorded: (@Sendable (String) -> Void)? = nil,
+        onImageRecorded: (@Sendable (RecordedCopy) -> Void)? = nil
     ) {
         self.onRecorded = onRecorded
+        self.onImageRecorded = onImageRecorded
         self.limits = limits
         self.snippets = snippets
         self.contextDetails = contextDetails
@@ -266,7 +269,9 @@ public struct CapturePipeline: Sendable {
         if control.isPaused || control.pauseGeneration != pauseGeneration {
             return .skipped(.paused)
         }
-        return .recorded(try store.recordImage(image, copiedAt: copiedAt, context: context))
+        let recorded = try store.recordImage(image, copiedAt: copiedAt, context: context)
+        onImageRecorded?(recorded)
+        return .recorded(recorded)
     }
 
     /// Hands a detected secret to the sink unless capture was paused meanwhile.

@@ -150,6 +150,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                             "Retention setting not loaded: \(String(describing: error), privacy: .public)"
                         )
                     })
+                let imageTextControl = ImageTextControl.loadOrDefault(
+                    settings: SettingsStore(database: database),
+                    onError: { error in
+                        Self.logger.error(
+                            "Image text setting not loaded: \(String(describing: error), privacy: .public)"
+                        )
+                    })
+                let imageTextIndexer = ImageTextIndexer(
+                    database: database, recognizer: VisionTextRecognizer(),
+                    control: imageTextControl,
+                    textGuard: ImageTextGuard(control: control))
+                let imageTextWorker = ImageTextWorker(indexer: imageTextIndexer)
                 let snippetStore = SnippetStore(database: database)
                 let snippetPromoter = SnippetPromoter(database: database, store: snippetStore)
                 let snippetCapture = SnippetCapture(
@@ -168,7 +180,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                             environment: systemContext.environment,
                             readsSafari: { StatusItemController.readsSafari }),
                         control: control, snippets: snippetCapture, limits: captureLimits,
-                        onRecorded: { pasteQueue.appendCopy($0) }),
+                        onRecorded: { pasteQueue.appendCopy($0) },
+                        onImageRecorded: { imageTextWorker.schedule(contentID: $0.contentID) }),
                     onError: { error in
                         // Never log copied content, only the error.
                         Self.logger.error(
@@ -176,6 +189,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     })
                 let watcher = ClipboardWatcher(poller: poller)
                 watcher.start()
+                // The images stored before text recognition existed are read in the background.
+                imageTextWorker.startBackfill()
                 await MaintenanceScheduler.start(
                     database: database, historyRetention: historyRetention)
                 let imageStore = ContentStore(database: database, sessions: nil)
@@ -185,6 +200,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 await self?.captureStarted(
                     watcher, control: control, snippetControl: snippetControl,
                     pasteControl: pasteControl, captureLimits: captureLimits,
+                    imageText: imageTextIndexer, imageTextWorker: imageTextWorker,
                     historyRetention: historyRetention,
                     bitwarden: bitwarden, secrets: parker,
                     search: PaletteSearch(database: database),
@@ -243,7 +259,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func captureStarted(
         _ watcher: ClipboardWatcher, control: CaptureControl,
         snippetControl: SnippetCaptureControl, pasteControl: PasteControl,
-        captureLimits: CaptureLimits, historyRetention: HistoryRetention, bitwarden: BitwardenSync,
+        captureLimits: CaptureLimits, imageText: ImageTextIndexer, imageTextWorker: ImageTextWorker,
+        historyRetention: HistoryRetention, bitwarden: BitwardenSync,
         secrets: SecretParker, search: PaletteSearch,
         loadImage: @escaping (Int64) throws -> PasteboardImage?, suggestions: PasteSuggestions,
         snippets: SnippetStore,
@@ -260,6 +277,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItemController?.attach(snippetControl: snippetControl)
         statusItemController?.attach(pasteControl: pasteControl)
         statusItemController?.attach(captureLimits: captureLimits)
+        statusItemController?.attach(imageText: imageText)
+        statusItemController?.onImageTextEnabled = { imageTextWorker.startBackfill(after: .zero) }
         statusItemController?.attach(historyRetention: historyRetention)
         statusItemController?.attach(snippetPromoter: snippetPromoter)
         statusItemController?.attach(bitwarden: bitwarden)

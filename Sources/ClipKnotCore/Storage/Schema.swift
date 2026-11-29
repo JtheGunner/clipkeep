@@ -1,9 +1,9 @@
 public enum Schema {
-    public static let latestVersion = 19
+    public static let latestVersion = 20
     public static let migrations = [
         version1, version2, version3, version4, version5, version6, version7, version8, version9,
         version10, version11, version12, version13, version14, version15, version16, version17,
-        version18, version19,
+        version18, version19, version20,
     ]
     public static let migrator = Migrator(migrations: migrations)
 
@@ -502,5 +502,23 @@ public enum Schema {
             """,
             "CREATE INDEX paste_events_pasted_at ON paste_events(pasted_at)",
             "CREATE INDEX paste_events_content_id ON paste_events(content_id)",
+        ])
+
+    /// Text recognised in images. `image_text_state` is 0 (not recognised yet), 1 (done), 2 (kept
+    /// out because it held a secret or matched an ignore rule) or 3 (failed, retried up to
+    /// `ImageTextIndexer.maximumAttempts` times); it only means something for rows of the kind
+    /// `image`. The recognised text is searchable through `search_text`. Invariant: no code may
+    /// rebuild `search_text` from `text` alone for an image, or it drops that text, and the
+    /// text and `search_text` are always written in one UPDATE.
+    private static let version20 = Migration(
+        version: 20,
+        statements: [
+            "ALTER TABLE contents ADD COLUMN image_text TEXT",
+            "ALTER TABLE contents ADD COLUMN image_text_state INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE contents ADD COLUMN image_text_attempts INTEGER NOT NULL DEFAULT 0",
+            """
+            CREATE INDEX contents_image_text_pending ON contents(id)
+            WHERE kind = 'image' AND image_text_state IN (0, 3)
+            """,
         ])
 }

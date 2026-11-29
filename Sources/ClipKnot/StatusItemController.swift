@@ -28,7 +28,11 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private var snippetControl: SnippetCaptureControl?
     private let restoreClipboardItem = NSMenuItem()
     private let suggestNextPasteItem = NSMenuItem()
+    private let recogniseImageTextItem = NSMenuItem()
     private var pasteControl: PasteControl?
+    private var imageText: ImageTextIndexer?
+    /// Called after the user switched recognition on, so the stored images are recognised.
+    var onImageTextEnabled: (() -> Void)?
     private let queueItem = NSMenuItem()
     private let sequenceModeItem = NSMenuItem()
     private let pasteNextItem = NSMenuItem()
@@ -133,6 +137,11 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         suggestNextPasteItem.action = #selector(toggleSuggestNextPaste)
         suggestNextPasteItem.isEnabled = false
         menu.addItem(suggestNextPasteItem)
+        recogniseImageTextItem.title = "Text in Bildern erkennen"
+        recogniseImageTextItem.target = self
+        recogniseImageTextItem.action = #selector(toggleRecogniseImageText)
+        recogniseImageTextItem.isEnabled = false
+        menu.addItem(recogniseImageTextItem)
         makeQueueMenu()
         menu.addItem(queueItem)
         // The clipboard history and the snippet collection are separate features.
@@ -390,6 +399,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         snippetCaptureItem.state = (snippetControl?.isEnabled ?? false) ? .on : .off
         restoreClipboardItem.state = (pasteControl?.restoresClipboard ?? false) ? .on : .off
         suggestNextPasteItem.state = (pasteControl?.suggestsNextPaste ?? false) ? .on : .off
+        recogniseImageTextItem.state = (imageText?.control.isEnabled ?? false) ? .on : .off
         let front = Self.frontmostForeignApp()
         ignoreAppItem.title = front.map { "„\($0.name)“ ignorieren" } ?? "Frontmost-App ignorieren"
         ignoreAppItem.isEnabled = control != nil && front != nil
@@ -442,6 +452,12 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         self.pasteControl = pasteControl
         restoreClipboardItem.isEnabled = true
         suggestNextPasteItem.isEnabled = true
+    }
+
+    /// Enables the image text item once the database is open.
+    func attach(imageText: ImageTextIndexer) {
+        self.imageText = imageText
+        recogniseImageTextItem.isEnabled = true
     }
 
     /// Enables the capture limit items once the database is open.
@@ -613,6 +629,17 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         guard let pasteControl else { return }
         do {
             try pasteControl.setSuggestsNextPaste(!pasteControl.suggestsNextPaste)
+        } catch {
+            showSaveProblem()
+        }
+    }
+
+    @objc private func toggleRecogniseImageText() {
+        guard let imageText else { return }
+        let enable = !imageText.control.isEnabled
+        do {
+            try imageText.setEnabled(enable)
+            if enable { onImageTextEnabled?() }
         } catch {
             showSaveProblem()
         }

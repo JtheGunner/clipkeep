@@ -238,6 +238,14 @@ Needs the `bw` CLI and a test vault; never use your main vault.
 - [ ] In the history window, select an image entry and click the copy button, then paste into an image-capable app: the image appears, not its label.
 - [ ] A TIFF source (for example an image copied from Preview) pastes as an image as well.
 
+## 10c. Text in images
+
+- [ ] Take a screenshot of a page with a distinctive word and search for that word in the palette within a few seconds: the "Bild" entry is found and its subtitle says "Text aus Bild".
+- [ ] In the history window the detail of that entry shows "Text aus Bild:" and the recognised text below the label.
+- [ ] Screenshot a page that shows an API key or password: the entry stays, but a search for words on it finds nothing, and the detail says the text was not stored.
+- [ ] «Text in Bildern erkennen» off: the earlier hits for words inside images are gone, the entries are still found by their label. On again: after a short while they are found by their text again.
+- [ ] After upgrading with images already in the history, they become searchable by text within a few minutes, and the app stays responsive meanwhile.
+
 ## 11. Upgrade from Clipkeep
 
 Needs a Mac that still has Clipkeep 0.2.0 installed, or can install it. Never launch a ClipKnot build that does not contain the migration (any build before the migration commit on the rename branch) against real data: it would create an empty `ClipKnot/` folder and a new key, and the migration would then treat the upgrade as already done. The old data is never changed, so a run can be repeated after removing `~/Library/Application Support/ClipKnot/` and the ClipKnot Keychain items.

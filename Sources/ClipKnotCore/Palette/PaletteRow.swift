@@ -48,6 +48,7 @@ public struct PaletteRow: Sendable, Equatable {
         if let app = hit.lastAppName { parts.append(app) }
         parts.append(Self.age(of: hit.lastCopiedAt, now: now, calendar: calendar))
         parts.append(Self.typeName(hit.kind))
+        if hit.hasImageText { parts.append("Text aus Bild") }
         if hit.occurrenceCount > 1 { parts.append("\(hit.occurrenceCount)×") }
         subtitle = parts.joined(separator: " · ")
     }
