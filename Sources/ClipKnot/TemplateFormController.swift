@@ -5,15 +5,10 @@ import ClipKnotCore
 /// and "Abbrechen" cancel, Tab moves between the fields.
 @MainActor
 enum TemplateFormController {
-    /// The text on the clipboard, unless it looks like a secret: a template must not quietly
-    /// show a copied password in a form field.
-    static func clipboardText(
-        pasteboard: NSPasteboard = .general, detector: SecretDetector = SecretDetector()
-    ) -> String {
-        guard let text = pasteboard.string(forType: .string),
-            !detector.containsSecret(in: text)
-        else { return "" }
-        return text
+    /// The text on the clipboard, unless it is marked concealed or transient or looks like a
+    /// secret: a template must not quietly show a copied password in a form field.
+    static func clipboardText() -> String {
+        OwnCopyWriter.shareableText() ?? ""
     }
 
     /// Shows the form and returns the filled values by field name, or nil when cancelled.
