@@ -286,8 +286,22 @@ import Testing
         #expect(description.contains("Clipkeep"))
         #expect(description.contains("Schlüsselbund"))
         #expect(
-            CaptureProblem.menuText(for: LegacyMigrationError.legacyKeyMissing)
-                == "Aufzeichnung inaktiv: " + description)
+            CaptureProblem.detailText(for: LegacyMigrationError.legacyKeyMissing) == description)
+    }
+
+    @Test func longMigrationMessagesGetAShortMenuTitleAndTheFullDialogText() {
+        for error in [LegacyMigrationError.legacyKeyMissing, .databaseKeyMismatch] {
+            let title = CaptureProblem.menuText(for: error)
+            #expect(title.hasPrefix("Aufzeichnung inaktiv: "))
+            #expect(title.hasSuffix("Details …"))
+            #expect(title.count <= 60)
+            #expect(CaptureProblem.detailText(for: error) == error.errorDescription)
+        }
+    }
+
+    @Test func shortAndGenericProblemsHaveNoDialogText() {
+        #expect(CaptureProblem.detailText(for: LegacyMigrationError.legacyAppRunning) == nil)
+        #expect(CaptureProblem.detailText(for: KeyStoreError.missingKey) == nil)
     }
 
     @Test func legacyAppRunningErrorTellsTheUserWhatToDo() throws {
