@@ -138,7 +138,7 @@ public final class SnippetsModel {
             return
         }
         selectedID = nil
-        commentTargetID = nil
+        selectionChanged()
         load(selecting: nil)
     }
 
@@ -166,8 +166,8 @@ public final class SnippetsModel {
             return
         }
         let message = notice
-        commentTargetID = nil
         load(selecting: selectedID)
+        commentDraft = edited
         notice = message
     }
 
@@ -248,7 +248,7 @@ public final class SnippetsModel {
         }
         shown = SnippetExplorer.apply(query, to: all)
         let kept = id.flatMap { id in shown.contains { $0.id == id } ? id : nil }
-        let changed = kept != selectedID || commentTargetID != kept
+        let changed = kept != selectedID
         selectedID = kept
         if changed { selectionChanged() }
     }

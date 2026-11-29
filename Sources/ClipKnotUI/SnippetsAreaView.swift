@@ -61,7 +61,18 @@ struct SnippetsAreaView: View {
         ) {
             _ in model.reload()
         }
+        // A comment still being typed is saved when the window closes, the app goes to the
+        // background or it quits, not only when the field loses focus.
         .onDisappear { model.commitComment() }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) {
+            _ in model.commitComment()
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(for: NSApplication.willResignActiveNotification)
+        ) { _ in model.commitComment() }
+        .onReceive(
+            NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)
+        ) { _ in model.commitComment() }
         .onChange(of: sortOrder) {
             if let first = sortOrder.first {
                 model.setSort(first.key, ascending: first.order == .forward)

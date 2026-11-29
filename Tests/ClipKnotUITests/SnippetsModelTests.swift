@@ -177,13 +177,92 @@ import Testing
             fixture.model.create(
                 text: "cd /Users/ben/projekt && make", language: .shell, comment: "") == nil)
         fixture.model.select(id)
-        if fixture.model.variants.count > 1 {
-            fixture.model.variantIndex = 1
-            #expect(fixture.model.displayedText == fixture.model.variants[1].text)
-            #expect(!fixture.model.variantTitle(at: 1).isEmpty)
-        } else {
-            #expect(fixture.model.displayedText == fixture.model.selected?.text)
-        }
+        #expect(fixture.model.variants.count == 2)
+        fixture.model.variantIndex = 1
+        #expect(fixture.model.displayedText == fixture.model.variants[1].text)
+        #expect(!fixture.model.variantTitle(at: 1).isEmpty)
+    }
+
+    @Test func committingACommentKeepsTheChosenVariant() throws {
+        let fixture = try Fixture()
+        let id = try fixture.add("cd /Users/anna/projekt && make")
+        _ = fixture.model.create(
+            text: "cd /Users/ben/projekt && make", language: .shell, comment: "")
+        fixture.model.select(id)
+        fixture.model.variantIndex = 1
+        fixture.model.commentDraft = "Notiz"
+        fixture.model.commitComment()
+        #expect(fixture.model.variantIndex == 1)
+        #expect(fixture.model.commentDraft == "Notiz")
+        #expect(try fixture.store.snippet(id: id)?.comment == "Notiz")
+    }
+
+    @Test func aPendingCommentGoesToItsSnippetWhenAFilterHidesIt() throws {
+        let fixture = try Fixture()
+        let shellID = try fixture.add("ls -la")
+        try fixture.add("SELECT 1;", .sql)
+        fixture.model.reload()
+        fixture.model.select(shellID)
+        fixture.model.commentDraft = "bleibt am Shell-Snippet"
+        fixture.model.query.language = .sql
+        #expect(fixture.model.selectedID == nil)
+        #expect(try fixture.store.snippet(id: shellID)?.comment == "bleibt am Shell-Snippet")
+    }
+
+    @Test func aPendingCommentIsSavedByAReload() throws {
+        let fixture = try Fixture()
+        let id = try fixture.add("ls -la")
+        fixture.model.reload()
+        fixture.model.select(id)
+        fixture.model.commentDraft = "vor dem Neuladen"
+        fixture.model.reload()
+        #expect(try fixture.store.snippet(id: id)?.comment == "vor dem Neuladen")
+        #expect(fixture.model.selectedID == id)
+    }
+
+    @Test func aPendingCommentGoesToItsSnippetWhenTheSortOrderMovesIt() throws {
+        let fixture = try Fixture()
+        let first = try fixture.add("alpha --help")
+        try fixture.add("zebra --help")
+        fixture.model.reload()
+        fixture.model.select(first)
+        fixture.model.commentDraft = "Notiz"
+        fixture.model.setSort(.title, ascending: false)
+        #expect(try fixture.store.snippet(id: first)?.comment == "Notiz")
+        #expect(fixture.model.selectedID == first)
+    }
+
+    @Test func descendingSortReversesTheOrder() throws {
+        let fixture = try Fixture()
+        try fixture.add("zebra --help")
+        try fixture.add("alpha --help")
+        fixture.model.reload()
+        fixture.model.setSort(.title, ascending: false)
+        #expect(
+            fixture.model.shown.map { PaletteRow(snippet: $0).title }
+                == ["zebra --help", "alpha --help"])
+    }
+
+    @Test func theInfoLineLeadsWithTheSyntaxCheck() throws {
+        let fixture = try Fixture()
+        let valid = try fixture.add("ls -la | grep foo")
+        let broken = try fixture.add("echo \"abc")
+        fixture.model.reload()
+        fixture.model.select(valid)
+        #expect(fixture.model.infoLine.hasPrefix("✓ Syntax gültig"))
+        fixture.model.select(broken)
+        #expect(fixture.model.infoLine.hasPrefix("✗ Syntax ungültig"))
+    }
+
+    @Test func topicsAreCountedPerLanguage() throws {
+        let fixture = try Fixture()
+        try fixture.add("SELECT name FROM users;", .sql)
+        try fixture.add("SELECT id FROM users;", .sql)
+        try fixture.add("kubectl get pods")
+        fixture.model.reload()
+        #expect(fixture.model.topics.contains { $0.name.contains("users") && $0.count == 2 })
+        fixture.model.query.language = .shell
+        #expect(!fixture.model.topics.contains { $0.name.contains("users") })
     }
 
     @Test func sortingByTitleOrdersAscending() throws {
