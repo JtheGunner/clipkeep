@@ -94,6 +94,12 @@ public struct ContentStore: Sendable {
         }
     }
 
+    /// The stored image of an entry with its format, or nil for a text entry, an unknown ID or
+    /// bytes that are neither PNG nor TIFF.
+    public func image(contentID: Int64) throws -> PasteboardImage? {
+        try imageData(contentID: contentID).flatMap { PasteboardImage(detecting: $0) }
+    }
+
     /// - Parameters:
     ///   - kind: replaces the classified kind of a text stored for the first time.
     ///   - inTransaction: runs in the same transaction after the copy was stored; if it throws,

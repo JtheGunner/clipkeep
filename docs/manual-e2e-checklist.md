@@ -206,6 +206,15 @@ Needs the `bw` CLI and a test vault; never use your main vault.
 - [ ] Pinned entries are at the top of the palette and say "angeheftet".
 - [ ] The toolbar filter in the history window shows only the entries of the chosen pasteboard, also while searching.
 
+## 10b. Pasting images
+
+- [ ] Copy a screenshot (<kbd>⌘</kbd><kbd>⌃</kbd><kbd>⇧</kbd><kbd>4</kbd>), open the palette over an editor that accepts images and press <kbd>Return</kbd> on the "Bild" entry: the image is pasted, not the label text. Without the Accessibility permission the image is only copied and the palette says so.
+- [ ] The paste adds no new history entry and does not raise the copy count of the image.
+- [ ] With "Vorherige Zwischenablage wiederherstellen" on: copy some text, paste an image from the palette, and the text is back on the clipboard. Then copy an image, paste a text entry from the palette, and the image is back.
+- [ ] <kbd>⌥</kbd><kbd>Return</kbd> on an image says "Filter gelten nicht für Bilder.", <kbd>⌘</kbd><kbd>Return</kbd> says "Bilder lassen sich nicht in die Warteschlange legen."; nothing is pasted or queued.
+- [ ] In the history window, select an image entry and click the copy button, then paste into an image-capable app: the image appears, not its label.
+- [ ] A TIFF source (for example an image copied from Preview) pastes as an image as well.
+
 ## 11. Upgrade from Clipkeep
 
 Needs a Mac that still has Clipkeep 0.2.0 installed, or can install it. Never launch a ClipKnot build that does not contain the migration (any build before the migration commit on the rename branch) against real data: it would create an empty `ClipKnot/` folder and a new key, and the migration would then treat the upgrade as already done. The old data is never changed, so a run can be repeated after removing `~/Library/Application Support/ClipKnot/` and the ClipKnot Keychain items.

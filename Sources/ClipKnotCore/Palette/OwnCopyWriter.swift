@@ -23,6 +23,17 @@ public struct OwnCopyWriter: @unchecked Sendable {
         return pasteboard.setString(text, forType: .string)
     }
 
+    /// Puts an image on the pasteboard in the format it was captured in, with the same marker as
+    /// a text copy. The type and the marker are declared in one step for the same reason.
+    @discardableResult
+    public func copyImage(_ image: PasteboardImage) -> Bool {
+        let marker = NSPasteboard.PasteboardType(Self.markerType)
+        let type: NSPasteboard.PasteboardType = image.format == .png ? .png : .tiff
+        pasteboard.declareTypes([type, marker], owner: nil)
+        pasteboard.setData(Data(), forType: marker)
+        return pasteboard.setData(image.data, forType: type)
+    }
+
     /// The pasteboard's change count; it grows with every write by any app.
     public var changeCount: Int { pasteboard.changeCount }
 

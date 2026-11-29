@@ -155,12 +155,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 watcher.start()
                 await MaintenanceScheduler.start(
                     database: database, historyRetention: historyRetention)
+                let imageStore = ContentStore(database: database, sessions: nil)
+                let loadImage: @Sendable (Int64) throws -> PasteboardImage? = {
+                    try imageStore.image(contentID: $0)
+                }
                 await self?.captureStarted(
                     watcher, control: control, snippetControl: snippetControl,
                     pasteControl: pasteControl, captureLimits: captureLimits,
                     historyRetention: historyRetention,
                     bitwarden: bitwarden, secrets: parker,
                     search: PaletteSearch(database: database),
+                    loadImage: loadImage,
                     suggestions: PasteSuggestions(database: database, control: pasteControl),
                     snippets: snippetStore,
                     templates: TemplateStore(database: database),
@@ -174,7 +179,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         exporter: MarkdownExporter(database: database),
                         topics: TopicService(database: database), secrets: parker,
                         bitwarden: bitwarden, promoter: snippetPromoter,
-                        pasteboards: PasteboardStore(database: database)),
+                        pasteboards: PasteboardStore(database: database),
+                        loadImage: loadImage),
                     importer: ImportWindowController(
                         remover: ImportRemover(database: database),
                         importer: TextImporter(
@@ -214,7 +220,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _ watcher: ClipboardWatcher, control: CaptureControl,
         snippetControl: SnippetCaptureControl, pasteControl: PasteControl,
         captureLimits: CaptureLimits, historyRetention: HistoryRetention, bitwarden: BitwardenSync,
-        secrets: SecretParker, search: PaletteSearch, suggestions: PasteSuggestions,
+        secrets: SecretParker, search: PaletteSearch,
+        loadImage: @escaping (Int64) throws -> PasteboardImage?, suggestions: PasteSuggestions,
         snippets: SnippetStore,
         templates: TemplateStore,
         snippetPromoter: SnippetPromoter, pasteboards: PasteboardStore,
@@ -243,7 +250,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             templates: TemplatePaletteSearch(store: templates), queue: pasteQueue,
             deleteSnippet: { id in _ = try snippets.delete(id: id) },
             pasteControl: pasteControl,
-            suggestions: suggestions)
+            suggestions: suggestions,
+            loadImage: loadImage)
         self.palette = palette
         // Control + Option + V.
         paletteHotKey = GlobalHotKey(
