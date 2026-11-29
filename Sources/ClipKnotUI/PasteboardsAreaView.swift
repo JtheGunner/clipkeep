@@ -1,8 +1,7 @@
 import ClipKnotCore
 import SwiftUI
 
-/// The pasteboards area: the pasteboards on the left, the entries of the selected one on the
-/// right. Entries are added to a pasteboard from the clipboard history.
+/// The pasteboards area: the pasteboards on top, the entries of the selected one below. Entries are added to a pasteboard from the clipboard history.
 struct PasteboardsAreaView: View {
     @Bindable var model: PasteboardsModel
     @State private var request: Request?
@@ -25,7 +24,7 @@ struct PasteboardsAreaView: View {
     }
 
     var body: some View {
-        AreaColumns(area: "pasteboards", isEmpty: model.boards.isEmpty) {
+        AreaListDetail(area: "pasteboards", isEmpty: model.boards.isEmpty) {
             AreaEmptyState.pasteboards
         } list: {
             boards
@@ -114,7 +113,7 @@ struct PasteboardsAreaView: View {
         if selectedBoard == nil {
             ContentUnavailableView(
                 "Kein Pasteboard gewählt", systemImage: "rectangle.stack",
-                description: Text("Wähle links ein Pasteboard."))
+                description: Text("Wähle oben ein Pasteboard."))
         } else if model.entries.isEmpty {
             ContentUnavailableView(
                 "Keine Einträge", systemImage: "tray",

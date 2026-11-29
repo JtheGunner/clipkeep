@@ -28,6 +28,33 @@ public enum SnippetCommentOutcome: Sendable, Equatable {
     case notFound
 }
 
+public enum SnippetTopicOutcome: Sendable, Equatable {
+    /// The topic was stored, anonymised, trimmed and lower-cased.
+    case saved
+    /// The topic was empty, so the snippet is filed under its derived topic again.
+    case cleared
+    /// The anonymised topic still contained something the detector flags; the stored topic is
+    /// unchanged.
+    case residualSecret
+    /// No snippet has this id.
+    case notFound
+}
+
+public enum SnippetLanguageChangeOutcome: Sendable, Equatable {
+    /// The language and the structure hash were changed.
+    case changed
+    /// The snippet already has this language; nothing was written.
+    case unchanged
+    /// The variants no longer share one structure under the new language, so the snippet
+    /// cannot move as a whole.
+    case differentShape
+    /// The snippet with this id already has the structure in the new language, so the two
+    /// would have to merge; nothing was changed.
+    case shapeTaken(Int64)
+    /// No snippet has this id.
+    case notFound
+}
+
 public enum SnippetTextEditOutcome: Sendable, Equatable {
     /// The text of the variant was replaced.
     case saved
@@ -136,6 +163,35 @@ public struct SnippetCreator: Sendable {
         }
         guard try store.setComment(id: id, comment: stored) else { return .notFound }
         return stored == nil ? .cleared : .saved
+    }
+
+    /// Sets or clears the topic of a snippet. Like the comment it is free text: it is
+    /// anonymised, and one with a residual secret is refused. An empty topic clears it.
+    public func setTopic(id: Int64, topic: String?) throws -> SnippetTopicOutcome {
+        let stored: String?
+        switch preparedTopic(topic) {
+        case .refused: return .residualSecret
+        case .none: stored = nil
+        case .text(let text): stored = text
+        }
+        guard try store.setTopic(id: id, topic: stored) else { return .notFound }
+        return stored == nil ? .cleared : .saved
+    }
+
+    /// Moves a snippet to another language; see `SnippetStore.changeLanguage`.
+    public func changeLanguage(
+        of id: Int64, to language: SnippetLanguage
+    ) throws -> SnippetLanguageChangeOutcome {
+        try store.changeLanguage(of: id, to: language)
+    }
+
+    private func preparedTopic(_ topic: String?) -> PreparedComment {
+        guard let topic, !topic.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return .none
+        }
+        let anonymised = anonymizer.anonymize(topic)
+        guard !residualDetector.containsSecret(in: anonymised) else { return .refused }
+        return SnippetTopic.normalised(anonymised).map(PreparedComment.text) ?? .none
     }
 
     private enum PreparedComment {

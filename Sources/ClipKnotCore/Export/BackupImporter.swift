@@ -178,6 +178,13 @@ public struct BackupImporter: Sendable {
             if let storedID, added, let comment = snippet.comment {
                 _ = try creator.setComment(id: storedID, comment: comment)
             }
+            // Like the comment, a topic is only applied to a snippet this import added to, and
+            // never replaces one the user already chose.
+            if let storedID, added, let topic = snippet.topic,
+                try store.snippet(id: storedID)?.topicOverride == nil
+            {
+                _ = try creator.setTopic(id: storedID, topic: topic)
+            }
             if added { report.snippets += 1 } else { report.skipped += 1 }
         }
     }

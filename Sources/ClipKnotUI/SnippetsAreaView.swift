@@ -11,8 +11,8 @@ private struct ColumnOrder: SortComparator, Hashable {
     func compare(_ lhs: Snippet, _ rhs: Snippet) -> ComparisonResult { .orderedSame }
 }
 
-/// The snippets area: filters, the table of snippets and the selected snippet beside it. The
-/// divider between them is draggable and its position is remembered (see `AreaColumns`).
+/// The snippets area: filters, the table of snippets and the selected snippet below it. The
+/// divider between them is draggable and its position is remembered (see `AreaListDetail`).
 struct SnippetsAreaView: View {
     @Bindable var model: SnippetsModel
     @State private var sortOrder = [ColumnOrder(key: .lastUsed, order: .reverse)]
@@ -22,9 +22,10 @@ struct SnippetsAreaView: View {
     @State private var editDraft = ""
     @State private var editError: String?
     @State private var editTarget: EditTarget?
+    @State private var topicSheetSnippet: Snippet?
 
     var body: some View {
-        AreaColumns(area: "snippets") {
+        AreaListDetail(area: "snippets", listShare: 0.45) {
             table
         } detail: {
             detail
@@ -50,10 +51,12 @@ struct SnippetsAreaView: View {
                         selection: $model.query.topic
                     )
                     .areaToolbarPicker()
-                    .help("Das Thema steht im Text: Programm, Tabelle oder Schlüssel")
+                    .help(
+                        "Ohne eigenes Thema steht es im Text: Programm, Tabelle oder Schlüssel")
                 })
         }
         .sheet(isPresented: $showsCreateSheet) { SnippetCreateSheet(model: model) }
+        .sheet(item: $topicSheetSnippet) { SnippetTopicSheet(model: model, snippet: $0) }
         .confirmationDialog("Snippet löschen?", isPresented: $confirmsDeletion) {
             Button("Löschen", role: .destructive) { model.deleteSelected() }
             Button("Abbrechen", role: .cancel) {}
@@ -178,6 +181,21 @@ struct SnippetsAreaView: View {
                     model.select(id)
                     startEditing()
                 }
+                Menu("Sprache ändern", systemImage: "chevron.left.forwardslash.chevron.right") {
+                    ForEach(SnippetLanguage.allCases, id: \.self) { language in
+                        Toggle(
+                            SnippetsModel.languageName(language),
+                            isOn: Binding(
+                                get: { model.all.first { $0.id == id }?.language == language },
+                                set: { _ in model.changeLanguage(of: id, to: language) }))
+                    }
+                }
+                .disabled(isEditing)
+                EntryMenuButton(title: "Thema festlegen …", systemImage: "tag") {
+                    model.select(id)
+                    topicSheetSnippet = model.selected
+                }
+                .disabled(isEditing)
                 EntryDeleteMenuButton {
                     model.select(id)
                     confirmsDeletion = true
@@ -244,6 +262,7 @@ struct SnippetsAreaView: View {
                         .help("Die Variante, die angezeigt und mit „Kopieren“ kopiert wird")
                     }
                 }
+                SnippetClassificationRow(model: model, snippet: snippet, isDisabled: isEditing)
                 InputTextArea(
                     text: $model.commentDraft, accessibilityTitle: "Kommentar",
                     minHeight: InputMetrics.commentHeight, maxHeight: InputMetrics.commentHeight,
@@ -270,7 +289,13 @@ struct SnippetsAreaView: View {
                 }
             }
             if let notice = editError ?? model.notice {
-                ToneLabel(tone: .failure, text: notice)
+                HStack {
+                    ToneLabel(tone: .failure, text: notice)
+                    if editError == nil, model.collidingSnippetID != nil {
+                        Button("Zum vorhandenen Snippet") { model.showCollidingSnippet() }
+                            .font(AreaFont.detail)
+                    }
+                }
             }
             Text(model.countText).font(AreaFont.detail).foregroundStyle(.secondary)
         }

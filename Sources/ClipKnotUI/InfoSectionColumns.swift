@@ -9,9 +9,19 @@ enum DetailInfoLayout {
     static func columnCount(
         forWidth width: CGFloat, sectionCount: Int, spacing: CGFloat = AreaSpacing.section
     ) -> Int {
-        guard sectionCount > 1, width > 0 else { return 1 }
+        // An unbounded width (a scroll view measuring its content) or NaN cannot be turned into a
+        // column count; `Int(_:)` traps on it.
+        guard sectionCount > 1, width.isFinite, width > 0 else { return 1 }
         let fitting = Int((width + spacing) / (minimumColumnWidth + spacing))
         return min(max(fitting, 1), sectionCount)
+    }
+
+    /// The width to lay out for when a parent proposes `proposed`: the proposal itself if it is a
+    /// usable finite width, otherwise the narrowest column width. A parent proposes no width, an
+    /// infinite one or an invalid one while it only measures the content.
+    static func usableWidth(proposed: CGFloat?) -> CGFloat {
+        guard let proposed, proposed.isFinite, proposed >= 0 else { return minimumColumnWidth }
+        return proposed
     }
 }
 
@@ -38,7 +48,7 @@ struct SectionColumns: Layout {
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? DetailInfoLayout.minimumColumnWidth
+        let width = DetailInfoLayout.usableWidth(proposed: proposal.width)
         let rows = arrangement(width: width, subviews: subviews).rowHeights
         let gaps = AreaSpacing.section * CGFloat(max(rows.count - 1, 0))
         return CGSize(width: width, height: rows.reduce(0, +) + gaps)

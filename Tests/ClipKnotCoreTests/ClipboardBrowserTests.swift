@@ -62,7 +62,7 @@ import Testing
         #expect(try fixture.browser.changeToken() != before)
     }
 
-    // MARK: - Day timeline
+    // MARK: - Days
 
     private var zurich: Calendar {
         var calendar = Calendar(identifier: .gregorian)
@@ -70,31 +70,129 @@ import Testing
         return calendar
     }
 
-    private func summary(_ id: Int64, at start: Date) -> SessionSummary {
-        SessionSummary(
-            id: id, startedAt: start, endedAt: start.addingTimeInterval(60), eventCount: 1,
-            start: .first, dominantApps: [], topEntities: [], topicID: nil)
+    @Test func daysListEveryDayWithASessionNewestFirstAndCountTheSessions() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        // Two sessions on one day (hours apart), one a day before, one years back.
+        try copy(fixture, ["same day morning"], start: base)
+        try copy(fixture, ["same day evening"], start: base.addingTimeInterval(5 * 3_600))
+        try copy(fixture, ["the day before"], start: base.addingTimeInterval(-86_400))
+        try copy(fixture, ["long ago"], start: base.addingTimeInterval(-1_500 * 86_400))
+        let days = try fixture.browser.days(calendar: zurich)
+        #expect(days.count == 3)
+        #expect(days.map(\.sessionCount) == [2, 1, 1])
+        #expect(days.map(\.day) == days.map(\.day).sorted(by: >))
+        #expect(days[0].day == zurich.startOfDay(for: base))
     }
 
-    @Test func theTimelineGroupsSessionsByDayAndExtendsTheLastSectionAcrossPages() {
-        var timeline = DayTimeline(calendar: zurich)
-        // 1_800_000_000 is 2027-01-15 09:00 in Zurich.
-        let today = base
-        timeline.append([summary(3, at: today), summary(2, at: today.addingTimeInterval(-3_600))])
-        timeline.append([
-            summary(1, at: today.addingTimeInterval(-7_200)),
-            summary(0, at: today.addingTimeInterval(-86_400)),
-        ])
-        #expect(timeline.sections.count == 2)
-        #expect(timeline.sections.map { $0.sessions.map(\.id) } == [[3, 2, 1], [0]])
-        #expect(timeline.last?.id == 0)
-        #expect(timeline.sessionCount == 4)
+    @Test func daysAreCutAtTheMidnightsOfTheGivenCalendar() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        try copy(fixture, ["something"], start: base)
+        let day = try #require(try fixture.browser.days(calendar: zurich).first?.day)
+        #expect(day == zurich.startOfDay(for: base))
     }
 
-    @Test func anEmptyTimelineHasNoCursor() {
-        let timeline = DayTimeline(calendar: zurich)
-        #expect(timeline.last == nil)
-        #expect(timeline.sections.isEmpty)
+    @Test func theEntityFilterNarrowsTheDays() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        try copy(fixture, [repoA + "alpha text"], start: base)
+        try copy(fixture, ["no entities here"], start: base.addingTimeInterval(-3 * 86_400))
+        let filter = EntityFilter(kind: "repo", value: "github.com/acme/api")
+        #expect(try fixture.browser.days(entity: filter).count == 1)
+        #expect(try fixture.browser.days().count == 2)
+        #expect(
+            try fixture.browser.days(entity: EntityFilter(kind: "repo", value: "none")).isEmpty)
+        try expectEveryOfferedDayListsEntries(fixture, calendar: zurich, entity: filter)
+    }
+
+    @Test func aDeletedItemWithTheEntityDoesNotOfferItsDay() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let copied = try copy(fixture, [repoA + "only match"], start: base)
+        let filter = EntityFilter(kind: "repo", value: "github.com/acme/api")
+        #expect(try fixture.browser.days(entity: filter).count == 1)
+        try ItemActions(database: fixture.database).delete(contentID: copied[0].contentID)
+        #expect(try fixture.browser.days(entity: filter).isEmpty)
+    }
+
+    /// The contract between the day picker and the list: a day is offered exactly when the list
+    /// filtered by that day has an entry.
+    private func expectEveryOfferedDayListsEntries(
+        _ fixture: Fixture, calendar: Calendar, entity: EntityFilter? = nil
+    ) throws {
+        for choice in try fixture.browser.days(entity: entity, calendar: calendar) {
+            let hits = try SearchService(database: fixture.database).search(
+                "", filter: .copiedOn(choice.day, limit: 50, calendar: calendar))
+            #expect(!hits.isEmpty, "\(choice.day) is offered but lists nothing")
+        }
+    }
+
+    @Test func aSessionRunningPastMidnightOffersBothDays() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        // 23:30 and 00:30 (Zurich), an hour apart, one session or two.
+        let evening = zurich.startOfDay(for: base).addingTimeInterval(23.5 * 3_600)
+        try copy(fixture, ["before midnight", "after midnight"], start: evening, minutes: 60)
+        let days = try fixture.browser.days(calendar: zurich)
+        #expect(days.count == 2)
+        #expect(days.allSatisfy { $0.sessionCount >= 1 })
+        for choice in days {
+            let hits = try SearchService(database: fixture.database).search(
+                "", filter: .copiedOn(choice.day, limit: 50, calendar: zurich))
+            #expect(hits.count == 1)
+        }
+        try expectEveryOfferedDayListsEntries(fixture, calendar: zurich)
+    }
+
+    @Test func aDayWhoseEntriesAreAllDeletedIsNotOffered() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let gone = try copy(fixture, ["gone one", "gone two"], start: base)
+        try copy(fixture, ["stays"], start: base.addingTimeInterval(-3 * 86_400))
+        for copied in gone {
+            try ItemActions(database: fixture.database).delete(contentID: copied.contentID)
+        }
+        let days = try fixture.browser.days(calendar: zurich)
+        #expect(days.map(\.day) == [zurich.startOfDay(for: base.addingTimeInterval(-3 * 86_400))])
+        try expectEveryOfferedDayListsEntries(fixture, calendar: zurich)
+    }
+
+    @Test func aDayWithKeptAndDeletedEntriesIsStillOffered() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let copies = try copy(fixture, ["kept", "deleted"], start: base)
+        try ItemActions(database: fixture.database).delete(contentID: copies[1].contentID)
+        let days = try fixture.browser.days(calendar: zurich)
+        #expect(days.count == 1)
+        #expect(days[0].sessionCount == 1)
+        try expectEveryOfferedDayListsEntries(fixture, calendar: zurich)
+    }
+
+    @Test func theDayFollowsTheCalendarTimeZoneNotTheSystemOne() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        var nepal = Calendar(identifier: .gregorian)
+        nepal.timeZone = TimeZone(secondsFromGMT: 5 * 3_600 + 45 * 60) ?? .gmt
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = .gmt
+        // Two minutes around a midnight in Nepal; the same two minutes lie on one day in UTC.
+        let midnight = nepal.startOfDay(for: base).addingTimeInterval(86_400)
+        try copy(fixture, ["last minute"], start: midnight.addingTimeInterval(-60))
+        try copy(fixture, ["first minute"], start: midnight.addingTimeInterval(60))
+        let nepalDays = try fixture.browser.days(calendar: nepal)
+        #expect(nepalDays.map(\.day) == [midnight, midnight.addingTimeInterval(-86_400)])
+        try expectEveryOfferedDayListsEntries(fixture, calendar: nepal)
+        let utcDays = try fixture.browser.days(calendar: utc)
+        #expect(utcDays.count == 1)
+        #expect(utcDays[0].day == utc.startOfDay(for: midnight))
+        try expectEveryOfferedDayListsEntries(fixture, calendar: utc)
+    }
+
+    @Test func aHistoryWithoutSessionsHasNoDays() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        #expect(try fixture.browser.days().isEmpty)
     }
 
     // MARK: - Sessions
@@ -121,66 +219,19 @@ import Testing
         #expect(startTimes == startTimes.sorted(by: >))
     }
 
-    @Test func aSessionOpensWithItsEntriesInOrderOfCopying() throws {
+    @Test func aSessionCountsItsCopies() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
         try copy(fixture, ["first thing", "second thing", "third thing"], start: base)
         let session = try #require(try fixture.browser.sessions().first)
         #expect(session.eventCount == 3)
-        let entries = try fixture.browser.entries(inSession: session.id)
-        #expect(entries.map(\.preview) == ["first thing", "second thing", "third thing"])
     }
 
-    @Test func entryPagesFollowACursor() throws {
-        let fixture = try Fixture()
-        defer { fixture.temp.remove() }
-        try copy(fixture, (0..<5).map { "entry number \($0)" }, start: base)
-        let session = try #require(try fixture.browser.sessions().first)
-        let first = try fixture.browser.entries(inSession: session.id, limit: 2)
-        let second = try fixture.browser.entries(inSession: session.id, limit: 2, after: first.last)
-        let third = try fixture.browser.entries(inSession: session.id, limit: 2, after: second.last)
-        #expect((first + second + third).map(\.preview) == (0..<5).map { "entry number \($0)" })
-        #expect(third.count == 1)
-        #expect(try fixture.browser.entries(inSession: session.id, limit: 0).isEmpty)
-    }
-
-    @Test func entriesCarryTheirContextAndFlags() throws {
-        let fixture = try Fixture()
-        defer { fixture.temp.remove() }
-        let copied = try copy(
-            fixture, ["note for later"], start: base,
-            context: CopyContext(
-                appBundleID: "com.apple.Safari", appName: "Safari", windowTitle: "Docs",
-                url: "https://example.com/a"))
-        try ItemActions(database: fixture.database).setPinned(
-            true, contentID: copied[0].contentID)
-        let session = try #require(try fixture.browser.sessions().first)
-        let entry = try #require(try fixture.browser.entries(inSession: session.id).first)
-        #expect(entry.appName == "Safari")
-        #expect(entry.windowTitle == "Docs")
-        #expect(entry.url == "https://example.com/a")
-        #expect(entry.isPinned)
-        #expect(!entry.isStarred)
-    }
-
-    @Test func deletedItemsDisappearFromTheEntryList() throws {
-        let fixture = try Fixture()
-        defer { fixture.temp.remove() }
-        let copied = try copy(fixture, ["keep this one", "drop this one"], start: base)
-        try ItemActions(database: fixture.database).delete(contentID: copied[1].contentID)
-        let session = try #require(try fixture.browser.sessions().first)
-        #expect(
-            try fixture.browser.entries(inSession: session.id).map(\.preview) == ["keep this one"])
-    }
-
-    @Test func longTextsAreCutInTheListButComeWholeInTheDetail() throws {
+    @Test func longTextsComeWholeInTheDetail() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
         let long = String(repeating: "word ", count: 1_000)
         let copied = try copy(fixture, [long], start: base)
-        let session = try #require(try fixture.browser.sessions().first)
-        let entry = try #require(try fixture.browser.entries(inSession: session.id).first)
-        #expect(entry.preview.count == ClipboardBrowser.previewLength)
         let detail = try #require(try fixture.browser.detail(contentID: copied[0].contentID))
         #expect(detail.text == long)
     }
@@ -263,8 +314,7 @@ import Testing
         let filter = EntityFilter(kind: "repo", value: "github.com/acme/api")
         let sessions = try fixture.browser.sessions(entity: filter)
         #expect(sessions.count == 1)
-        let entries = try fixture.browser.entries(inSession: sessions[0].id)
-        #expect(entries.map(\.preview) == [repoA + "alpha text"])
+        #expect(sessions[0].eventCount == 1)
         #expect(try fixture.browser.sessions(limit: 1, after: sessions[0], entity: filter).isEmpty)
     }
 
@@ -279,7 +329,7 @@ import Testing
         return try fixture.browser.topics()
     }
 
-    @Test func topicsFilterByEntityAndListTheirSessions() throws {
+    @Test func topicsFilterByEntity() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
         let all = try clusteredTopics(fixture)
@@ -287,12 +337,9 @@ import Testing
         let swift = EntityFilter(kind: "domain", value: "docs.swift.org")
         let filtered = try fixture.browser.topics(entity: swift)
         #expect(filtered.count == 1)
-        let sessions = try fixture.browser.sessions(inTopic: filtered[0].id)
-        #expect(sessions.count == 1)
-        #expect(sessions[0].topicID == filtered[0].id)
-        #expect(try fixture.browser.sessions(inTopic: filtered[0].id, entity: swift).count == 1)
-        let other = EntityFilter(kind: "domain", value: "kubernetes.io")
-        #expect(try fixture.browser.sessions(inTopic: filtered[0].id, entity: other).isEmpty)
+        #expect(
+            try fixture.browser.topics(entity: EntityFilter(kind: "domain", value: "kubernetes.io"))
+                .map(\.id) != filtered.map(\.id))
         #expect(
             try fixture.browser.topics(entity: EntityFilter(kind: "repo", value: "none")).isEmpty)
     }
@@ -301,7 +348,8 @@ import Testing
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
         let topics = try clusteredTopics(fixture)
-        let session = try #require(try fixture.browser.sessions(inTopic: topics[0].id).first)
+        let session = try #require(
+            try fixture.browser.sessions().first { $0.topicID == topics[0].id })
         let info = try #require(try fixture.browser.topicInfo(ofSession: session.id))
         #expect(info.topicID == topics[0].id)
         #expect(info.label == topics[0].label)
@@ -412,21 +460,30 @@ import Testing
             ])
     }
 
-    @Test func aDayScopeCoversExactlyThatCalendarDay() {
-        let filter = ClipboardScope.day(base).filter(limit: 10, calendar: zurich)
+    @Test func aTopicIsFoundByItsId() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let topics = try clusteredTopics(fixture)
+        let found = try #require(
+            try TopicService(database: fixture.database).topic(id: topics[0].id))
+        #expect(found == topics[0])
+        #expect(try TopicService(database: fixture.database).topic(id: 9_999) == nil)
+        // A topic that was merged away is gone.
+        let service = TopicService(database: fixture.database)
+        #expect(try service.merge(topic: topics[0].id, into: topics[1].id))
+        #expect(try service.topic(id: topics[0].id) == nil)
+        #expect(try service.topic(id: topics[1].id)?.sessionCount == 2)
+    }
+
+    @Test func aDayFilterCoversExactlyThatCalendarDay() {
+        let filter = SearchFilter.copiedOn(base, limit: 10, calendar: zurich)
         // 1_800_000_000 is 2027-01-15 09:00 in Zurich.
         #expect(filter.copiedAfter == base.addingTimeInterval(-9 * 3_600))
         #expect(filter.copiedBefore == base.addingTimeInterval(15 * 3_600))
         #expect(filter.limit == 10)
     }
 
-    @Test func otherScopesSetOneField() {
-        #expect(ClipboardScope.all.filter(limit: 5) == SearchFilter(limit: 5))
-        #expect(ClipboardScope.session(4).filter(limit: 5).sessionID == 4)
-        #expect(ClipboardScope.topic(6).filter(limit: 5).topicID == 6)
-    }
-
-    @Test func rowsFromEntriesAndHitsShowFlagsAppAndType() throws {
+    @Test func rowsFromHitsShowFlagsAppTypeAndCopyTime() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
         let copied = try copy(
@@ -436,18 +493,15 @@ import Testing
         try ItemActions(database: fixture.database).setStarred(true, contentID: copied[0].contentID)
         let format = ClipboardFormat(now: base, calendar: zurich)
 
-        let session = try #require(try fixture.browser.sessions().first)
-        let entry = try #require(try fixture.browser.entries(inSession: session.id).first)
-        let fromEntry = ClipboardRow(entry: entry, format: format)
         let hit = try #require(try SearchService(database: fixture.database).search("pinned").first)
         let fromHit = ClipboardRow(hit: hit, format: format)
 
-        #expect(fromEntry == fromHit)
-        #expect(fromEntry.title == "pinned note text")
-        #expect(fromEntry.subtitle == "15.01.2027 09:00 · Notes · Text · angeheftet · markiert")
+        #expect(fromHit.title == "pinned note text")
+        #expect(fromHit.subtitle == "15.01.2027 09:00 · Notes · Text · angeheftet · markiert")
+        #expect(fromHit.copiedAt == base)
         #expect(fromHit.isPinned && fromHit.isStarred)
-        #expect(fromEntry.typeName == "Text")
-        #expect(fromEntry.symbolName == "text.alignleft")
+        #expect(fromHit.typeName == "Text")
+        #expect(fromHit.symbolName == "text.alignleft")
     }
 
     @Test func everyContentKindHasItsOwnSymbol() {
@@ -529,13 +583,10 @@ import Testing
                 try best {
                     let day = Date(timeIntervalSince1970: 7_200 * 10)
                     _ = try SearchService(database: fixture.database).search(
-                        "", filter: ClipboardScope.day(day).filter(limit: 200))
+                        "", filter: SearchFilter.copiedOn(day, limit: 200))
                 }
             ),
-            (
-                "entries of a session",
-                try best { _ = try fixture.browser.entries(inSession: firstPage[0].id, limit: 100) }
-            ),
+            ("every day with a session", try best { _ = try fixture.browser.days() }),
         ]
         for (name, seconds) in timings {
             #expect(

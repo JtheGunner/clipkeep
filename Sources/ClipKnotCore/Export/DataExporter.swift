@@ -185,7 +185,7 @@ public struct DataExporter: Sendable {
         let snippets = try database.read { connection in
             try connection.query(
                 """
-                SELECT id, language, origin, app_name, comment, created_at
+                SELECT id, language, origin, app_name, comment, created_at, topic_override
                 FROM snippets ORDER BY id
                 """
             ) { row in
@@ -194,6 +194,7 @@ public struct DataExporter: Sendable {
                     ExportDocument.Snippet(
                         language: row.text(1), origin: row.text(2),
                         appName: row.optionalText(3), comment: row.optionalText(4),
+                        topic: row.optionalText(6),
                         createdAt: Date(timeIntervalSince1970: row.double(5)), variants: [])
                 )
             }
@@ -221,7 +222,7 @@ public struct DataExporter: Sendable {
             let own = (byID[id] ?? []).map(\.1)
             let safe = own.filter { !flagged($0.text) }
             withheld += own.count - safe.count
-            if flagged(snippet.comment) {
+            if flagged(snippet.comment) || flagged(snippet.topic) {
                 withheld += 1
                 continue
             }

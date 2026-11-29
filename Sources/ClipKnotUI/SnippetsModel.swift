@@ -26,6 +26,9 @@ public final class SnippetsModel {
     /// A message about the last action, in words for the user; nil when there is none.
     public private(set) var notice: String?
     public private(set) var loadFailed = false
+    /// The snippet that already has the structure a refused language change would have
+    /// produced, while the notice about it is shown.
+    public private(set) var collidingSnippetID: Int64?
 
     public var query = SnippetExplorerQuery() {
         didSet { if query != oldValue { queryChanged(from: oldValue) } }
@@ -125,6 +128,7 @@ public final class SnippetsModel {
 
     public func select(_ id: Int64?) {
         notice = nil
+        collidingSnippetID = nil
         commitComment()
         selectedID = id.flatMap { id in shown.contains { $0.id == id } ? id : nil }
         selectionChanged()
@@ -159,12 +163,15 @@ public final class SnippetsModel {
 
     /// Saves the edited comment to the snippet it was loaded for, then reloads so the list and
     /// its search text pick it up.
-    public func commitComment() {
+    /// Returns false when the comment could not be saved and the draft is still unsaved, so an
+    /// action that must not lose it can stop.
+    @discardableResult
+    public func commitComment() -> Bool {
         guard let id = commentTargetID, let snippet = all.first(where: { $0.id == id }) else {
-            return
+            return true
         }
         let edited = commentDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard edited != (snippet.comment ?? "") else { return }
+        guard edited != (snippet.comment ?? "") else { return true }
         do {
             switch try creator.setComment(id: id, comment: edited) {
             case .saved, .cleared: notice = nil
@@ -172,18 +179,97 @@ public final class SnippetsModel {
             case .residualSecret:
                 // Nothing is stored; the typed text stays in the field so it can be fixed.
                 notice = "Der Kommentar enthält ein Geheimnis, das nicht entfernt werden konnte."
-                return
+                return false
             }
         } catch {
             Self.logger.error(
                 "Saving a snippet comment failed: \(String(describing: error), privacy: .public)")
             notice = "Der Kommentar konnte nicht gespeichert werden."
-            return
+            return false
         }
         let message = notice
         load(selecting: selectedID)
         syncDraftFromSelected()
         notice = message
+        return true
+    }
+
+    /// Moves a snippet to another language. Returns why it was refused, or nil when it was
+    /// changed (or already had that language). A collision with another snippet is refused and
+    /// remembered in `collidingSnippetID`, so the view can offer to show it.
+    @discardableResult
+    public func changeLanguage(of id: Int64, to language: SnippetLanguage) -> String? {
+        guard commitComment() else { return notice }
+        collidingSnippetID = nil
+        let outcome: SnippetLanguageChangeOutcome
+        do {
+            outcome = try creator.changeLanguage(of: id, to: language)
+        } catch {
+            Self.logger.error(
+                "Changing a snippet language failed: \(String(describing: error), privacy: .public)"
+            )
+            return refuse("Die Sprache konnte nicht geändert werden.")
+        }
+        switch outcome {
+        case .changed: break
+        case .unchanged: return nil
+        case .differentShape:
+            return refuse(
+                "Die Varianten dieses Snippets haben als \(Self.languageName(language)) nicht mehr denselben Aufbau. Die Sprache bleibt, wie sie ist."
+            )
+        case .shapeTaken(let existingID):
+            collidingSnippetID = existingID
+            return refuse(
+                "Ein anderes Snippet hat als \(Self.languageName(language)) schon diesen Aufbau. Die Sprache bleibt, wie sie ist."
+            )
+        case .notFound: return refuse("Das Snippet existiert nicht mehr.")
+        }
+        notice = nil
+        reloadKeepingVisible(id)
+        return nil
+    }
+
+    /// Files a snippet under a topic of the user's choosing; nil, empty or blank goes back to
+    /// the topic read from the text. Returns why it was refused, or nil when it was stored.
+    @discardableResult
+    public func setTopic(_ topic: String?, ofSnippet id: Int64) -> String? {
+        guard commitComment() else { return notice }
+        collidingSnippetID = nil
+        let outcome: SnippetTopicOutcome
+        do {
+            outcome = try creator.setTopic(id: id, topic: topic)
+        } catch {
+            Self.logger.error(
+                "Setting a snippet topic failed: \(String(describing: error), privacy: .public)")
+            return refuse("Das Thema konnte nicht gespeichert werden.")
+        }
+        switch outcome {
+        case .saved, .cleared: break
+        case .residualSecret:
+            return refuse("Das Thema enthält ein Geheimnis, das nicht entfernt werden konnte.")
+        case .notFound: return refuse("Das Snippet existiert nicht mehr.")
+        }
+        notice = nil
+        reloadKeepingVisible(id)
+        return nil
+    }
+
+    /// Selects the snippet a refused language change collided with, clearing the filters when
+    /// they hide it.
+    public func showCollidingSnippet() {
+        guard let id = collidingSnippetID else { return }
+        notice = nil
+        collidingSnippetID = nil
+        reloadKeepingVisible(id)
+    }
+
+    /// The topic read from the text, which applies while none is chosen.
+    public func derivedTopic(of snippet: Snippet) -> String? { SnippetTopic.derived(snippet) }
+
+    /// Every topic in use over all languages, most frequent first, as suggestions for the topic
+    /// field.
+    public var topicSuggestions: [String] {
+        SnippetExplorer.topics(in: all, language: nil).map(\.name)
     }
 
     /// Replaces the text of the shown variant. Returns why it was refused, or nil when it was
@@ -255,15 +341,39 @@ public final class SnippetsModel {
                 ? "Zu einem bestehenden Snippet hinzugefügt. Der bestehende Kommentar wurde beibehalten."
                 : "Zu einem bestehenden Snippet hinzugefügt."
         }
-        query.text = ""
-        query.language = nil
-        query.topic = nil
+        clearFilters()
         load(selecting: snippetID)
         notice = message
         return nil
     }
 
     // MARK: - Private
+
+    /// Sets the message and returns it.
+    private func refuse(_ message: String) -> String {
+        notice = message
+        return message
+    }
+
+    /// Reads the snippets again and selects this one. A change can move a snippet out of the
+    /// active filters (its topic or language no longer matches), so the filters are cleared
+    /// then, as `create` does, and the snippet stays selected and visible.
+    private func reloadKeepingVisible(_ id: Int64) {
+        load(selecting: id)
+        if !shown.contains(where: { $0.id == id }) {
+            clearFilters()
+            load(selecting: id)
+        }
+        // Dropping a vanished topic filter refilters with the old selection, so it may be lost.
+        if selectedID != id { select(id) }
+        loadVariants(of: selected)
+    }
+
+    private func clearFilters() {
+        query.text = ""
+        query.language = nil
+        query.topic = nil
+    }
 
     private func load(selecting id: Int64?) {
         loadFailed = false
