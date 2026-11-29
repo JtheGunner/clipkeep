@@ -17,11 +17,6 @@ struct NotesAreaView: View {
         .toolbar {
             AreaToolbar(help: HelpTexts.notes) {
                 Button("Neue Notiz", systemImage: "plus") { model.createNote() }
-                Button("Als schwebende Notiz lösen", systemImage: "macwindow.badge.plus") {
-                    model.detachSelectedAsPanel()
-                }
-                .disabled(!model.canDetachSelected)
-                .help("Die gewählte Notiz als schwebende Notiz in einem eigenen Fenster öffnen")
             }
         }
         .confirmationDialog("Notiz löschen?", isPresented: $confirmsDeletion) {
@@ -53,11 +48,22 @@ struct NotesAreaView: View {
                 leading: .dot(Color(nsColor: note.color.paperColor)),
                 title: NotesAreaModel.title(of: note),
                 subtitle: SnippetsModel.relativeDate(note.updatedAt))
-        } accessory: { note in
-            if model.openPanelIDs.contains(note.id) {
-                Image(systemName: "macwindow")
-                    .foregroundStyle(.secondary)
-                    .help("Als Fenster geöffnet")
+        } rowActions: { note in
+            // The button of an open note shows the same macwindow symbol the old status
+            // accessory did, so that accessory is gone.
+            switch model.rowAction(for: note.id) {
+            case .bringForward:
+                EntryRowButton(title: "Fenster nach vorn holen", systemImage: "macwindow") {
+                    model.performRowAction(for: note.id)
+                }
+            case .detach:
+                EntryRowButton(
+                    title: "Als schwebende Notiz lösen", systemImage: "macwindow.badge.plus"
+                ) {
+                    model.performRowAction(for: note.id)
+                }
+            case .unavailable:
+                EmptyView()
             }
         } menu: { note in
             rowMenu(for: note)
@@ -67,21 +73,20 @@ struct NotesAreaView: View {
     /// The menu of a note row: what the detail offers, acting on the clicked note. A note open as
     /// a window has no editor here, so it can be brought forward but not deleted from the list.
     @ViewBuilder private func rowMenu(for note: Note) -> some View {
-        if model.openPanelIDs.contains(note.id) {
+        switch model.rowAction(for: note.id) {
+        case .bringForward:
             EntryMenuButton(
                 title: "Fenster nach vorn holen", systemImage: "macwindow"
             ) {
-                model.select(note.id)
-                model.showSelectedPanel()
+                model.performRowAction(for: note.id)
             }
-        } else {
+        case .detach, .unavailable:
             EntryMenuButton(
                 title: "Als schwebende Notiz lösen", systemImage: "macwindow.badge.plus"
             ) {
-                model.select(note.id)
-                model.detachSelectedAsPanel()
+                model.performRowAction(for: note.id)
             }
-            .disabled(model.detachPanel == nil)
+            .disabled(model.rowAction(for: note.id) == .unavailable)
             EntryDeleteMenuButton("Notiz löschen …") {
                 model.select(note.id)
                 if model.editor != nil { confirmsDeletion = true }

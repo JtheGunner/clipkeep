@@ -28,3 +28,24 @@ struct EntryDeleteMenuButton: View {
         Button(title, systemImage: "trash", role: .destructive, action: action)
     }
 }
+
+/// An action of one list entry as an icon button at the trailing edge of its row. Borderless,
+/// with the title as tooltip and accessibility label. The secondary style is adapted by the
+/// system on a selected row, so the symbol stays legible on the selection highlight.
+struct EntryRowButton: View {
+    let title: LocalizedStringKey
+    let systemImage: String
+    var role: ButtonRole?
+    let action: () -> Void
+
+    var body: some View {
+        Button(role: role, action: action) {
+            Image(systemName: systemImage)
+        }
+        .buttonStyle(.borderless)
+        .foregroundStyle(.secondary)
+        .fixedSize()
+        .help(title)
+        .accessibilityLabel(title)
+    }
+}

@@ -17,8 +17,6 @@ public final class TemplatesModel {
     /// The last problem, in words for the user; nil when there is none.
     public private(set) var message: String?
 
-    public var canDelete: Bool { editingID != nil }
-
     private let store: TemplateStore
 
     public init(store: TemplateStore) {
@@ -79,17 +77,19 @@ public final class TemplatesModel {
         }
     }
 
-    public func delete() {
-        guard let editingID else { return }
+    /// Deletes a template by id without selecting it first: selecting overwrites the unsaved
+    /// name and text of the editor, so deleting another row must not go through it. Deleting the
+    /// template being edited resets the editor to a new draft.
+    public func delete(id: Int64) {
         do {
-            try store.delete(id: editingID)
+            try store.delete(id: id)
         } catch {
             Self.logger.error(
                 "Deleting a template failed: \(String(describing: error), privacy: .public)")
             message = "Das Template konnte nicht gelöscht werden."
             return
         }
-        startNew()
+        if editingID == id { startNew() }
         reload()
     }
 

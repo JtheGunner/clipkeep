@@ -215,4 +215,67 @@ import Testing
         fixture.model.select(nil)
         #expect(!fixture.model.canDetachSelected)
     }
+
+    // MARK: - Row actions
+
+    @Test func theRowActionFollowsThePanelStateAndTheApp() throws {
+        let fixture = try Fixture()
+        let loose = try fixture.add("lose")
+        let open = try fixture.add("offen", isOpen: true)
+        fixture.model.reload()
+        #expect(fixture.model.rowAction(for: loose.id) == .unavailable)
+        fixture.model.detachPanel = { _ in }
+        #expect(fixture.model.rowAction(for: loose.id) == .detach)
+        fixture.model.openPanelIDs = [open.id]
+        #expect(fixture.model.rowAction(for: open.id) == .bringForward)
+        #expect(fixture.model.rowAction(for: loose.id) == .detach)
+    }
+
+    @Test func detachingAfterSelectingAnotherNoteUsesTheRightID() throws {
+        let fixture = try Fixture()
+        let first = try fixture.add("eins")
+        let second = try fixture.add("zwei")
+        var opened: [Int64] = []
+        fixture.model.detachPanel = { opened.append($0) }
+        fixture.model.reload()
+        fixture.model.select(first.id)
+        fixture.model.select(second.id)
+        fixture.model.detachSelectedAsPanel()
+        #expect(opened == [second.id])
+    }
+
+    @Test func theRowActionActsOnThatRowNotOnTheSelectedOne() throws {
+        let fixture = try Fixture()
+        let first = try fixture.add("eins")
+        let second = try fixture.add("zwei")
+        var opened: [Int64] = []
+        fixture.model.detachPanel = { opened.append($0) }
+        fixture.model.reload()
+        fixture.model.select(first.id)
+        fixture.model.performRowAction(for: second.id)
+        #expect(opened == [second.id])
+        #expect(fixture.model.selectedID == second.id)
+    }
+
+    @Test func theRowActionOfAnOpenNoteBringsItsWindowForward() throws {
+        let fixture = try Fixture()
+        let first = try fixture.add("eins")
+        let open = try fixture.add("offen", isOpen: true)
+        var shown: [Int64] = []
+        fixture.model.showPanel = { shown.append($0) }
+        fixture.model.openPanelIDs = [open.id]
+        fixture.model.select(first.id)
+        fixture.model.performRowAction(for: open.id)
+        #expect(shown == [open.id])
+    }
+
+    @Test func theRowActionDoesNothingWithoutAnApp() throws {
+        let fixture = try Fixture()
+        let first = try fixture.add("eins")
+        let second = try fixture.add("zwei")
+        fixture.model.reload()
+        fixture.model.select(first.id)
+        fixture.model.performRowAction(for: second.id)
+        #expect(fixture.model.selectedID == first.id)
+    }
 }

@@ -21,4 +21,9 @@ struct HelpTextsTests {
         #expect(HelpTexts.templatesHelp.contains("Tab"))
         #expect(HelpTexts.templatesHelp.contains("{{name}}"))
     }
+
+    @Test func notesHelpPointsToTheRowButtonForDetaching() {
+        #expect(HelpTexts.notes.contains("in der Zeile"))
+        #expect(!HelpTexts.notes.contains("gewählte Notiz"))
+    }
 }

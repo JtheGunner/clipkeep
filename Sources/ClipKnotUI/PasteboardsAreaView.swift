@@ -6,12 +6,13 @@ import SwiftUI
 struct PasteboardsAreaView: View {
     @Bindable var model: PasteboardsModel
     @State private var request: Request?
-    @State private var confirmsDeletion = false
+    /// The pasteboard the open confirmation is about; nil while no deletion is asked.
+    @State private var pendingDeletion: NamedPasteboard?
 
     /// What the open sheet asks for.
     private enum Request: Identifiable {
         case create
-        case rename(current: String)
+        case rename(id: Int64, current: String)
         case shortcut(contentID: Int64)
 
         var id: String {
@@ -34,24 +35,20 @@ struct PasteboardsAreaView: View {
         .toolbar {
             AreaToolbar(help: HelpTexts.pasteboards) {
                 Button("Neues Pasteboard", systemImage: "plus") { open(.create) }
-                Button("Umbenennen", systemImage: "pencil") {
-                    if let board = selectedBoard { open(.rename(current: board.name)) }
-                }
-                .disabled(selectedBoard == nil)
-                Button("Löschen", systemImage: "trash") { confirmsDeletion = true }
-                    .disabled(selectedBoard == nil)
             }
         }
         .sheet(item: $request, onDismiss: { model.problem = nil }) { request in
             sheet(for: request)
         }
         .confirmationDialog(
-            "Pasteboard „\(selectedBoard?.name ?? "")“ löschen?", isPresented: $confirmsDeletion,
-            titleVisibility: .visible
-        ) {
-            Button("Löschen", role: .destructive) { model.deleteSelected() }
+            "Pasteboard „\(pendingDeletion?.name ?? "")“ löschen?",
+            isPresented: Binding(
+                get: { pendingDeletion != nil }, set: { if !$0 { pendingDeletion = nil } }),
+            titleVisibility: .visible, presenting: pendingDeletion
+        ) { board in
+            Button("Löschen", role: .destructive) { model.delete(id: board.id) }
             Button("Abbrechen", role: .cancel) {}
-        } message: {
+        } message: { _ in
             Text(
                 "Die Einträge bleiben in der Zwischenablage, sind aber nicht mehr vor dem automatischen Aufräumen geschützt und verlieren ihre Kürzel."
             )
@@ -73,23 +70,34 @@ struct PasteboardsAreaView: View {
         model.boards.first { $0.id == model.selectedID }
     }
 
+    /// The Delete key: asks about the selected pasteboard, if there is one.
+    private func askToDeleteSelected() {
+        pendingDeletion = selectedBoard
+    }
+
     private var boards: some View {
         AreaList(
             items: model.boards, id: \.id,
             selection: Binding(get: { model.selectedID }, set: { model.select($0) }),
+            onDelete: askToDeleteSelected,
             empty: .pasteboards
         ) { board in
             AreaListRowContent(
                 leading: .symbol("rectangle.stack"), title: board.name,
                 subtitle: PasteboardsModel.countLabel(board.entryCount))
+        } rowActions: { board in
+            EntryRowButton(title: "Umbenennen …", systemImage: "pencil") {
+                open(.rename(id: board.id, current: board.name))
+            }
+            EntryRowButton(title: "Löschen …", systemImage: "trash", role: .destructive) {
+                pendingDeletion = board
+            }
         } menu: { board in
             EntryMenuButton(title: "Umbenennen …", systemImage: "pencil") {
-                model.select(board.id)
-                open(.rename(current: board.name))
+                open(.rename(id: board.id, current: board.name))
             }
             EntryDeleteMenuButton {
-                model.select(board.id)
-                confirmsDeletion = true
+                pendingDeletion = board
             }
         }
     }
@@ -161,11 +169,11 @@ struct PasteboardsAreaView: View {
                 title: "Neues Pasteboard", detail: "Name des Pasteboards", confirmTitle: "Anlegen",
                 problem: model.problem
             ) { model.create(name: $0) }
-        case .rename(let current):
+        case .rename(let id, let current):
             TextInputSheet(
                 title: "Pasteboard umbenennen", detail: "Neuer Name", confirmTitle: "Umbenennen",
                 initialText: current, problem: model.problem
-            ) { model.renameSelected(to: $0) }
+            ) { model.rename(id: id, to: $0) }
         case .shortcut(let contentID):
             TextInputSheet(
                 title: "Kürzel festlegen",

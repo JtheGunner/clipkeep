@@ -57,15 +57,15 @@ public final class PasteboardsModel {
     }
 
     @discardableResult
-    public func renameSelected(to name: String) -> Bool {
-        guard let selectedID else { return false }
-        return change { try store.rename(id: selectedID, to: name) }
+    public func rename(id: Int64, to name: String) -> Bool {
+        change { try store.rename(id: id, to: name) }
     }
 
-    public func deleteSelected() {
-        guard let selectedID else { return }
-        if change({ try store.delete(id: selectedID) }) {
-            self.selectedID = nil
+    /// Deletes a pasteboard without selecting it first, so a row action on another row leaves
+    /// the selection alone. Deleting the selected one selects the first remaining one.
+    public func delete(id: Int64) {
+        if change({ try store.delete(id: id) }), selectedID == id {
+            selectedID = nil
             reload()
         }
     }
