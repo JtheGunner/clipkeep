@@ -7,10 +7,10 @@ struct AreaToolbarSearch {
 }
 
 /// The header bar every area builds from: actions first (add, rename, delete), then the help
-/// button, then the filters (pickers), then the search field. The actions and the help button share
-/// one group, with the help button always last, so the primary action is the first button. Each
-/// group is drawn by the system as a Finder-style capsule and moves into the overflow menu when it
-/// no longer fits in a narrow window.
+/// button, then the filters (pickers), then the search button (its popover holds the field). The
+/// actions and the help button share one group, with the help button always last, so the primary
+/// action is the first button. Each group is drawn by the system as a Finder-style capsule and
+/// moves into the overflow menu when it no longer fits in a narrow window.
 ///
 /// Pass the help text as `help:`; never put a `HelpButton` into `actions`.
 ///
@@ -21,7 +21,7 @@ struct AreaToolbarSearch {
 /// Gaps between the groups:
 /// - macOS 26 built with a Swift 6.2 toolchain or newer: a fixed `ToolbarSpacer`.
 /// - macOS 14 and 15, and builds with an older toolchain (such as the release runner): the same
-///   gap as leading padding on the filter and search content, next to the system's own item
+///   gap as leading padding on the filter content, next to the system's own item
 ///   spacing. The result is close to, but not pixel-identical with, the macOS 26 look.
 struct AreaToolbar<Actions: View, Filters: View>: ToolbarContent {
     /// Width shared by every picker in the filter group.
@@ -65,7 +65,6 @@ struct AreaToolbar<Actions: View, Filters: View>: ToolbarContent {
             #endif
             ToolbarItem {
                 ToolbarSearchField(text: search.text, prompt: search.prompt)
-                    .padding(.leading, Self.fallbackPadding)
             }
         }
     }
