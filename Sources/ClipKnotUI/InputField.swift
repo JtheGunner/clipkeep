@@ -114,7 +114,9 @@ struct InputTextArea: View {
     @FocusState private var isFocused: Bool
 
     /// Whether a Return key press with these modifiers sends the field instead of a newline.
-    static func submits(modifiers: EventModifiers) -> Bool {
+    /// Pure logic, so it is `nonisolated`: older SDKs isolate `View` members to the main actor,
+    /// which a plain test could not call.
+    nonisolated static func submits(modifiers: EventModifiers) -> Bool {
         modifiers == .command
     }
 
