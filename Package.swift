@@ -22,7 +22,8 @@ let package = Package(
             ]),
         .target(name: "ClipKnotWire"),
         .target(name: "ClipKnotUI", dependencies: ["ClipKnotCore"]),
-        .executableTarget(name: "ClipKnot", dependencies: ["ClipKnotCore", "ClipKnotUI"]),
+        .executableTarget(
+            name: "ClipKnot", dependencies: ["ClipKnotCore", "ClipKnotUI", "ClipKnotWire"]),
         .executableTarget(name: "ClipKnotEval", dependencies: ["ClipKnotCore"]),
         .executableTarget(name: "PasteboardProbe"),
         .testTarget(name: "ClipKnotCoreTests", dependencies: ["ClipKnotCore"]),

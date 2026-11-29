@@ -1,6 +1,7 @@
 import AppKit
 import ClipKnotCore
 import ClipKnotUI
+import ClipKnotWire
 import os
 
 @MainActor
@@ -21,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var quickPaste: QuickPasteController?
     private var notes: NotesController?
     private var modules: ModuleSwitches?
+    private var scriptInterface: ScriptInterfaceRunner?
     private var queueController: PasteQueueController?
     /// Lives as long as the app: copies are appended to it while sequence mode is on.
     private let pasteQueue = PasteQueue()
@@ -72,6 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         watcher?.stop()
         notes?.flush()
+        scriptInterface?.shutdown()
         MaintenanceScheduler.stop()
         lockBitwardenBeforeExit()
     }
@@ -184,21 +187,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                             "Snippet capture failed: \(String(describing: error), privacy: .public)"
                         )
                     })
+                let pipeline = CapturePipeline(
+                    store: store, secretSink: parker,
+                    contextDetails: ContextReader(
+                        environment: systemContext.environment,
+                        readsSafari: { SafariContextSetting.isEnabled }),
+                    control: control, snippets: snippetCapture, limits: captureLimits,
+                    onRecorded: { pasteQueue.appendCopy($0) },
+                    onImageRecorded: { imageTextWorker.schedule(contentID: $0.contentID) })
                 let poller = ClipboardPoller(
                     pasteboard: SystemPasteboard(), source: tracker,
-                    pipeline: CapturePipeline(
-                        store: store, secretSink: parker,
-                        contextDetails: ContextReader(
-                            environment: systemContext.environment,
-                            readsSafari: { SafariContextSetting.isEnabled }),
-                        control: control, snippets: snippetCapture, limits: captureLimits,
-                        onRecorded: { pasteQueue.appendCopy($0) },
-                        onImageRecorded: { imageTextWorker.schedule(contentID: $0.contentID) }),
+                    pipeline: pipeline,
                     onError: { error in
                         // Never log copied content, only the error.
                         Self.logger.error(
                             "Capture failed: \(String(describing: error), privacy: .public)")
                     })
+                // The very pipeline of the capture, secret sink included: `add` parks secrets.
+                let scriptInterface = Self.makeScriptInterface(
+                    database: database, pipeline: pipeline)
                 let watcher = ClipboardWatcher(poller: poller)
                 watcher.start()
                 // The images stored before text recognition existed are read in the background.
@@ -232,6 +239,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     pasteControl: pasteControl, captureLimits: captureLimits,
                     imageText: imageTextIndexer, imageTextWorker: imageTextWorker,
                     clipboardRetention: clipboardRetention,
+                    scriptInterface: scriptInterface,
                     bitwarden: bitwarden, secrets: parker,
                     search: PaletteSearch(
                         database: database, pasteboardsEnabled: { modules.isEnabled(.pasteboards) }),
@@ -263,6 +271,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Builds the scriptable interface: handler, socket server and the runner that follows the
+    /// Settings switch. A switch that cannot be read stays off. Starts the server when it is on.
+    private nonisolated static func makeScriptInterface(
+        database: Database, pipeline: CapturePipeline
+    ) -> ScriptInterfaceRunner {
+        let settings = SettingsStore(database: database)
+        let interfaceSwitch: ScriptInterfaceSwitch
+        do {
+            interfaceSwitch = try ScriptInterfaceSwitch(settings: settings)
+        } catch {
+            logger.error(
+                "Script interface switch not read, it stays off: \(String(describing: error), privacy: .public)"
+            )
+            interfaceSwitch = ScriptInterfaceSwitch(isOn: false)
+        }
+        let handler = ScriptCommandHandler(
+            database: database, search: SearchService(database: database),
+            filters: { try CustomFilterStore(settings: settings).load().filters },
+            pipeline: pipeline, clipboard: SystemScriptClipboard())
+        let server = ScriptSocketServer(socketURL: scriptSocketURL(), handler: handler)
+        let runner = ScriptInterfaceRunner(
+            interfaceSwitch: interfaceSwitch, server: server, logger: logger)
+        runner.apply()
+        return runner
+    }
+
+    /// A sandbox run keeps its socket inside its own directory, never next to the real one.
+    private nonisolated static func scriptSocketURL() -> URL {
+        let root: URL
+        if let sandbox = (try? Sandbox(environment: ProcessInfo.processInfo.environment)) ?? nil {
+            root = sandbox.directory
+        } else {
+            root =
+                (try? FileManager.default.url(
+                    for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil,
+                    create: true))
+                ?? FileManager.default.homeDirectoryForCurrentUser
+                .appendingPathComponent("Library/Application Support", isDirectory: true)
+        }
+        return ScriptSocketPath.url(applicationSupport: root)
+    }
+
     /// Locks the vault so the session key does not outlive the app; waits briefly for `bw`.
     private func lockBitwardenBeforeExit() {
         guard let bitwarden else { return }
@@ -278,7 +328,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _ watcher: ClipboardWatcher, control: CaptureControl,
         snippetControl: SnippetCaptureControl, modules: ModuleSwitches, pasteControl: PasteControl,
         captureLimits: CaptureLimits, imageText: ImageTextIndexer, imageTextWorker: ImageTextWorker,
-        clipboardRetention: ClipboardRetention, bitwarden: BitwardenSync,
+        clipboardRetention: ClipboardRetention, scriptInterface: ScriptInterfaceRunner,
+        bitwarden: BitwardenSync,
         secrets: SecretParker, search: PaletteSearch,
         loadImage: @escaping (Int64) throws -> PasteboardImage?,
         loadFlavours: @escaping (Int64) throws -> [String: Data], suggestions: PasteSuggestions,
@@ -291,6 +342,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Theme.configure(store: appearance)
         self.watcher = watcher
         self.modules = modules
+        self.scriptInterface = scriptInterface
         hotKeys.availability = { action in action.module.map(modules.isEnabled) ?? true }
         statusItemController?.attach(modules: modules)
         modules.observe { [weak self] in
@@ -328,6 +380,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             imageText: SettingsServices.ImageTextAccess(
                 isEnabled: { imageText.control.isEnabled },
                 setEnabled: { try imageText.setEnabled($0) }),
+            scriptInterface: SettingsServices.ScriptInterfaceAccess(
+                isOn: { scriptInterface.isOn },
+                setOn: { try scriptInterface.setOn($0) },
+                problem: { scriptInterface.problem }),
             appearance: SettingsServices.AppearanceAccess(
                 current: { Theme.settings }, update: { try Theme.update($0) }),
             launchAtLogin: launchAtLogin, promoter: snippetPromoter, secrets: secrets,
