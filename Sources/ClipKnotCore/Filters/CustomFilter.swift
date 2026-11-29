@@ -120,10 +120,18 @@ public struct CustomFilter: Equatable, Sendable, Codable, Identifiable {
     /// How many times larger than its input a result may grow, above the minimum.
     public static let growthFactor = 10
 
-    /// The largest result allowed for an input: ten times the input, at least 1 MB. A fixed cap
-    /// alone would block big inputs; a pure factor would block small ones that grow legitimately.
+    /// Absolute bounds, because filters run synchronously on the main thread: a longer input is
+    /// refused and no result may exceed the maximum, whatever the input size. Both are far above
+    /// what a clipboard entry that is pasted through a filter usually holds. Refusing is simpler
+    /// and more robust than a background run, which would also need cancellation and a paste
+    /// that waits.
+    public static let maximumInputBytes = 4_000_000
+    public static let maximumOutputLimit = 8_000_000
+
+    /// The largest result allowed for an input: ten times the input, at least 1 MB and at most
+    /// 8 MB. A pure factor would block small inputs that grow legitimately.
     public static func outputLimit(forInputBytes bytes: Int) -> Int {
-        max(bytes * growthFactor, minimumOutputLimit)
+        min(max(bytes * growthFactor, minimumOutputLimit), maximumOutputLimit)
     }
 
     /// Runs the steps in order. Throws `outputTooLarge` as soon as a step would produce more than
@@ -131,6 +139,9 @@ public struct CustomFilter: Equatable, Sendable, Codable, Identifiable {
     /// file) cannot exhaust memory. A replace step is checked before its result is built; the
     /// other steps grow the text by a bounded amount and are checked afterwards.
     public func apply(to text: String) throws -> String {
+        guard text.utf8.count <= Self.maximumInputBytes else {
+            throw CustomFilterError.inputTooLarge
+        }
         let limit = Self.outputLimit(forInputBytes: text.utf8.count)
         var current = text
         for step in steps {

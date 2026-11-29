@@ -207,20 +207,36 @@ public final class FilterEditorModel {
             id: id, name: name, group: group, shortcut: shortcut, steps: steps.map(\.step))
     }
 
-    /// The "After" text: the sample run through the steps as they stand now.
-    public var preview: String {
-        (try? previewFilter.apply(to: sample)) ?? ""
+    /// The longest part of the sample the preview runs on; it is recomputed on every keystroke on
+    /// the main thread, so a pasted megabyte must not reach the filter.
+    public static let maximumPreviewCharacters = 20_000
+
+    /// The "After" text and what went wrong.
+    public struct Preview: Equatable, Sendable {
+        /// The sample run through the steps as they stand now; empty when `error` is set.
+        public let text: String
+        /// "Ergebnis zu gross" when the steps blow the sample up beyond the size cap.
+        public let error: String?
+        /// The sample was cut to `maximumPreviewCharacters` for the preview.
+        public let isTruncated: Bool
     }
 
-    /// Set while the steps blow the sample up beyond the size cap; the preview is empty then.
-    public var previewError: String? {
+    /// Runs the filter once. Read it once per redraw rather than `preview` and `previewError`
+    /// separately.
+    public var previewResult: Preview {
+        let isTruncated = sample.count > Self.maximumPreviewCharacters
+        let input = isTruncated ? String(sample.prefix(Self.maximumPreviewCharacters)) : sample
         do {
-            _ = try previewFilter.apply(to: sample)
-            return nil
+            return Preview(
+                text: try previewFilter.apply(to: input), error: nil, isTruncated: isTruncated)
         } catch {
-            return Self.message(for: .outputTooLarge)
+            return Preview(
+                text: "", error: Self.message(for: .outputTooLarge), isTruncated: isTruncated)
         }
     }
+
+    public var preview: String { previewResult.text }
+    public var previewError: String? { previewResult.error }
 
     private var previewFilter: CustomFilter {
         CustomFilter(name: "", steps: steps.map(\.step))
@@ -342,6 +358,7 @@ public final class FilterEditorModel {
             "Das Kürzel «\(shortcut)» gehört schon zu «\(holder)»."
         case .notFound: "Der Filter existiert nicht mehr."
         case .outputTooLarge: "Ergebnis zu gross"
+        case .inputTooLarge: "Der Text ist zu gross"
         }
     }
 

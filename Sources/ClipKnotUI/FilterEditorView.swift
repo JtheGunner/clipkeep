@@ -126,19 +126,25 @@ public struct FilterEditorView: View {
     }
 
     private var previewPane: some View {
-        HStack(alignment: .top, spacing: 12) {
+        let result = model.previewResult
+        return HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading) {
                 Text("Before").font(.headline)
                 TextEditor(text: $model.sample)
                     .font(.system(.body, design: .monospaced))
                     .frame(minHeight: 120)
                     .accessibilityLabel("Beispieltext vorher")
+                if result.isTruncated {
+                    Text("Die Vorschau nutzt nur die ersten 20 000 Zeichen.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
             VStack(alignment: .leading) {
                 Text("After").font(.headline)
                 ScrollView {
-                    Text(model.previewError ?? model.preview)
-                        .foregroundStyle(model.previewError == nil ? Color.primary : Color.red)
+                    Text(result.error ?? result.text)
+                        .foregroundStyle(result.error == nil ? Color.primary : Color.red)
                         .font(.system(.body, design: .monospaced))
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)

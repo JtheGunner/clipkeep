@@ -334,7 +334,10 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         do {
             text = try filter?(row.text) ?? row.text
         } catch {
-            notice.show("Filter abgebrochen: Ergebnis zu gross.")
+            notice.show(
+                error as? CustomFilterError == .inputTooLarge
+                    ? "Filter abgebrochen: Der Text ist zu gross (über 4 MB)."
+                    : "Filter abgebrochen: Ergebnis zu gross.")
             return
         }
         let isTemplate = mode == .templates

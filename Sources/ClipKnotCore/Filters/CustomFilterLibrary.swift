@@ -15,6 +15,8 @@ public enum CustomFilterError: Error, Equatable {
     case notFound
     /// Running the filter would produce more text than `CustomFilter.outputLimit` allows.
     case outputTooLarge
+    /// The text is longer than `CustomFilter.maximumInputBytes`; a custom filter is not run on it.
+    case inputTooLarge
 }
 
 public enum FilterImportError: Error, Equatable {

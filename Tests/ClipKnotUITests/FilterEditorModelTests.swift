@@ -53,6 +53,20 @@ import Testing
         #expect(model.preview == "A")
     }
 
+    @Test func aHugeSampleIsCutForThePreviewButKept() throws {
+        let model = try Self.makeModel()
+        let limit = FilterEditorModel.maximumPreviewCharacters
+        model.sample = String(repeating: "a", count: limit + 500)
+        model.steps = [FilterStepDraft(kind: TextFilter.uppercase.rawValue)]
+        let result = model.previewResult
+        #expect(result.isTruncated)
+        #expect(result.error == nil)
+        #expect(result.text.count == limit)
+        #expect(model.sample.count == limit + 500)
+        model.sample = "kurz"
+        #expect(!model.previewResult.isTruncated)
+    }
+
     @Test func stepsCanBeReordered() throws {
         let model = try Self.makeModel()
         fill(model, name: "X")

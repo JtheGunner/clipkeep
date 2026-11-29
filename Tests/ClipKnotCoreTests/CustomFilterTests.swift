@@ -31,9 +31,27 @@ import Testing
     @Test func normalGrowthWithinTheLimitStillWorks() throws {
         let custom = filter("Liste", steps: [.builtIn(.listAsHTML), .prefix("x")])
         #expect(try custom.apply(to: "a\nb").hasPrefix("x<ul>"))
-        let limit = CustomFilter.outputLimit(forInputBytes: 5_000_000)
-        #expect(limit == 50_000_000)
+        #expect(CustomFilter.outputLimit(forInputBytes: 500_000) == 5_000_000)
         #expect(CustomFilter.outputLimit(forInputBytes: 10) == 1_000_000)
+    }
+
+    @Test func theOutputCapNeverExceedsTheAbsoluteMaximum() {
+        #expect(CustomFilter.outputLimit(forInputBytes: 3_000_000) == 8_000_000)
+        #expect(CustomFilter.outputLimit(forInputBytes: 4_000_000) == 8_000_000)
+    }
+
+    @Test func aHugeInputIsRefusedAtOnce() {
+        let custom = filter("X", steps: [.builtIn(.lowercase)])
+        let huge = String(repeating: "A", count: CustomFilter.maximumInputBytes + 1)
+        let started = Date()
+        #expect(throws: CustomFilterError.inputTooLarge) { try custom.apply(to: huge) }
+        #expect(Date().timeIntervalSince(started) < 1)
+    }
+
+    @Test func anInputAtTheLimitStillRuns() throws {
+        let custom = filter("X", steps: [.builtIn(.lowercase)])
+        let atLimit = String(repeating: "A", count: CustomFilter.maximumInputBytes)
+        #expect(try custom.apply(to: atLimit).utf8.count == CustomFilter.maximumInputBytes)
     }
 
     @Test func stepsRunInOrderWithTheirParameters() throws {
