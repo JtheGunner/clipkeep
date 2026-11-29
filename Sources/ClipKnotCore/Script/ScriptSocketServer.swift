@@ -12,6 +12,10 @@ public final class ScriptSocketServer: @unchecked Sendable {
         case socketUnavailable
         case bindFailed
         case listenFailed
+        /// Something that is not a socket sits at the socket path; it is left untouched.
+        case pathOccupied
+        /// Another instance answers on the socket path; it is left running.
+        case alreadyRunning
     }
 
     /// `sockaddr_un.sun_path` holds 104 bytes on macOS, including the terminating NUL.
@@ -25,6 +29,20 @@ public final class ScriptSocketServer: @unchecked Sendable {
     private let queue = DispatchQueue(label: "clipknot.script-socket-server")
     private let stateLock = NSLock()
     private var listener: DispatchSourceRead?
+    private var boundIdentity: FileIdentity?
+
+    /// Which file a path pointed to when the socket was bound.
+    private struct FileIdentity: Equatable {
+        let device: dev_t
+        let inode: ino_t
+
+        init?(path: String) {
+            var info = stat()
+            guard lstat(path, &info) == 0 else { return nil }
+            device = info.st_dev
+            inode = info.st_ino
+        }
+    }
 
     public init(
         socketURL: URL, handler: ScriptCommandHandler,
@@ -41,8 +59,7 @@ public final class ScriptSocketServer: @unchecked Sendable {
         try stateLock.withLock {
             guard listener == nil else { return }
             try prepareDirectory()
-            // A socket file left by a crashed run would make `bind` fail.
-            unlink(socketURL.path)
+            try removeStaleSocketFile()
             let descriptor = try openListeningSocket()
             let source = DispatchSource.makeReadSource(fileDescriptor: descriptor, queue: queue)
             source.setEventHandler { [weak self] in self?.acceptPendingConnection(on: descriptor) }
@@ -62,7 +79,14 @@ public final class ScriptSocketServer: @unchecked Sendable {
         source.cancel()
         // Waits for a request in progress, and for the cancel handler to close the descriptor.
         queue.sync {}
-        unlink(socketURL.path)
+        // Only the file this instance bound; the path may belong to someone else by now.
+        let identity = stateLock.withLock {
+            defer { boundIdentity = nil }
+            return boundIdentity
+        }
+        if let identity, FileIdentity(path: socketURL.path) == identity {
+            unlink(socketURL.path)
+        }
     }
 
     // MARK: - Setup
@@ -80,6 +104,22 @@ public final class ScriptSocketServer: @unchecked Sendable {
         guard chmod(directory.path, 0o700) == 0 else { throw StartError.directoryUnavailable }
     }
 
+    /// A socket file left by a crashed run would make `bind` fail, so it is replaced. A file of
+    /// another type, or a socket somebody still listens on, is never removed.
+    private func removeStaleSocketFile() throws {
+        var info = stat()
+        guard lstat(socketURL.path, &info) == 0 else { return }
+        guard (info.st_mode & S_IFMT) == S_IFSOCK else { throw StartError.pathOccupied }
+        let probe = socket(AF_UNIX, SOCK_STREAM, 0)
+        guard probe >= 0 else { throw StartError.socketUnavailable }
+        defer { Darwin.close(probe) }
+        let connected = Self.withSocketAddress(for: socketURL) { address, length in
+            Darwin.connect(probe, address, length)
+        }
+        guard connected != 0 else { throw StartError.alreadyRunning }
+        unlink(socketURL.path)
+    }
+
     private func openListeningSocket() throws -> Int32 {
         let descriptor = socket(AF_UNIX, SOCK_STREAM, 0)
         guard descriptor >= 0 else { throw StartError.socketUnavailable }
@@ -88,8 +128,11 @@ public final class ScriptSocketServer: @unchecked Sendable {
             Darwin.bind(descriptor, address, length)
         }
         if bound != 0 {
-            failure = .bindFailed
-        } else if chmod(socketURL.path, 0o600) != 0 {
+            Darwin.close(descriptor)
+            throw StartError.bindFailed
+        }
+        boundIdentity = FileIdentity(path: socketURL.path)
+        if chmod(socketURL.path, 0o600) != 0 {
             failure = .bindFailed
         } else if listen(descriptor, 16) != 0 {
             failure = .listenFailed
@@ -99,6 +142,7 @@ public final class ScriptSocketServer: @unchecked Sendable {
         if let failure {
             Darwin.close(descriptor)
             unlink(socketURL.path)
+            boundIdentity = nil
             throw failure
         }
         return descriptor
@@ -153,36 +197,55 @@ public final class ScriptSocketServer: @unchecked Sendable {
         let connection = accept(listenDescriptor, nil, nil)
         guard connection >= 0 else { return }
         defer { Darwin.close(connection) }
-        // The listening socket is non-blocking; the connection must block up to the timeout.
-        _ = fcntl(connection, F_SETFL, fcntl(connection, F_GETFL) & ~O_NONBLOCK)
+        // Every wait is bounded by `poll` against one deadline, so the connection never blocks.
+        _ = fcntl(connection, F_SETFL, fcntl(connection, F_GETFL) | O_NONBLOCK)
         var noSignal: Int32 = 1
         setsockopt(
             connection, SOL_SOCKET, SO_NOSIGPIPE, &noSignal, socklen_t(MemoryLayout<Int32>.size))
-        applyTimeout(to: connection)
+        let deadline = Deadline(seconds: requestTimeoutSeconds)
 
-        switch readRequestLine(from: connection) {
-        case .dropped:
+        guard case .line(let line) = readRequestLine(from: connection, until: deadline) else {
             return
-        case .line(let line):
-            let reply: ScriptReply
-            if let request = try? ScriptFraming.decode(ScriptRequest.self, from: line) {
-                reply = handler.handle(request)
-            } else {
-                reply = .failure(.invalidArgument)
-            }
-            // An unencodable reply cannot be sent; the client sees the connection close instead.
-            guard let data = try? ScriptFraming.encode(reply) else { return }
-            writeAll(data, to: connection)
+        }
+        let reply: ScriptReply
+        if let request = try? ScriptFraming.decode(ScriptRequest.self, from: line) {
+            reply = handler.handle(request)
+        } else {
+            reply = .failure(.invalidArgument)
+        }
+        // An unencodable reply cannot be sent; the client sees the connection close instead.
+        guard let data = try? ScriptFraming.encode(reply) else { return }
+        Self.writeAll(data, to: connection, until: deadline)
+    }
+
+    /// One monotonic point in time for a whole request, reading and replying together.
+    private struct Deadline {
+        private let end: UInt64
+
+        init(seconds: TimeInterval) {
+            end = DispatchTime.now().uptimeNanoseconds + UInt64(max(0, seconds) * 1_000_000_000)
+        }
+
+        var remainingMilliseconds: Int32 {
+            let now = DispatchTime.now().uptimeNanoseconds
+            guard end > now else { return 0 }
+            return Int32(clamping: (end - now + 999_999) / 1_000_000)
         }
     }
 
-    private func applyTimeout(to descriptor: Int32) {
-        let whole = requestTimeoutSeconds.rounded(.down)
-        var timeout = timeval(
-            tv_sec: Int(whole), tv_usec: Int32((requestTimeoutSeconds - whole) * 1_000_000))
-        let size = socklen_t(MemoryLayout<timeval>.size)
-        setsockopt(descriptor, SOL_SOCKET, SO_RCVTIMEO, &timeout, size)
-        setsockopt(descriptor, SOL_SOCKET, SO_SNDTIMEO, &timeout, size)
+    /// Waits until the descriptor is ready or the deadline passes; false means the deadline.
+    private static func wait(for events: Int16, on descriptor: Int32, until deadline: Deadline)
+        -> Bool
+    {
+        while true {
+            let remaining = deadline.remainingMilliseconds
+            guard remaining > 0 else { return false }
+            var entry = pollfd(fd: descriptor, events: events, revents: 0)
+            let result = poll(&entry, 1, remaining)
+            if result > 0 { return true }
+            if result == 0 { return false }
+            if errno != EINTR { return false }
+        }
     }
 
     private enum ReadOutcome {
@@ -191,13 +254,13 @@ public final class ScriptSocketServer: @unchecked Sendable {
     }
 
     /// Reads up to the first newline. Gives up, without a reply, when the message passes the size
-    /// limit, when the whole read takes longer than the timeout, or when the client leaves early.
-    private func readRequestLine(from descriptor: Int32) -> ReadOutcome {
-        let deadline = Date().addingTimeInterval(requestTimeoutSeconds)
+    /// limit, when the deadline passes, or when the client leaves early.
+    private func readRequestLine(from descriptor: Int32, until deadline: Deadline) -> ReadOutcome {
         var received = Data()
         var chunk = [UInt8](repeating: 0, count: 64 * 1024)
-        while Date() < deadline {
+        while Self.wait(for: Int16(POLLIN), on: descriptor, until: deadline) {
             let count = recv(descriptor, &chunk, chunk.count, 0)
+            if count < 0, errno == EAGAIN || errno == EINTR { continue }
             guard count > 0 else { return .dropped }
             let searchStart = received.count
             received.append(contentsOf: chunk[0..<count])
@@ -211,11 +274,15 @@ public final class ScriptSocketServer: @unchecked Sendable {
         return .dropped
     }
 
-    private func writeAll(_ data: Data, to descriptor: Int32) {
+    /// Sends everything or gives up when the deadline passes, so a reader that stalls cannot hold
+    /// the serving slot.
+    private static func writeAll(_ data: Data, to descriptor: Int32, until deadline: Deadline) {
         data.withUnsafeBytes { buffer in
             var sent = 0
             while sent < buffer.count {
+                guard wait(for: Int16(POLLOUT), on: descriptor, until: deadline) else { return }
                 let count = send(descriptor, buffer.baseAddress! + sent, buffer.count - sent, 0)
+                if count < 0, errno == EAGAIN || errno == EINTR { continue }
                 guard count > 0 else { return }
                 sent += count
             }
