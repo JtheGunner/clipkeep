@@ -8,11 +8,21 @@ public enum SnippetCheck: Sendable, Equatable {
     /// it does not model. Never reported as an error.
     case notChecked
 
-    /// The line the explorer and the creation sheet show, or nil when there is nothing to say.
+    /// The verdict as a sentence, or nil when there is nothing to say. The views draw it with an
+    /// icon and colour of their own.
+    public var message: String? {
+        switch self {
+        case .valid: "Syntax gültig"
+        case .invalid(let hint): "Syntax ungültig: \(hint)"
+        case .notChecked: nil
+        }
+    }
+
+    /// The verdict led by a glyph, for plain text lines.
     public var statusText: String? {
         switch self {
-        case .valid: "✓ Syntax gültig"
-        case .invalid(let hint): "✗ Syntax ungültig: \(hint)"
+        case .valid: message.map { "✓ " + $0 }
+        case .invalid: message.map { "✗ " + $0 }
         case .notChecked: nil
         }
     }

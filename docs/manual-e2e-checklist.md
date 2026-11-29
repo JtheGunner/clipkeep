@@ -41,10 +41,14 @@ Record the macOS version, the app version and the date next to each run.
 - [ ] The window title shows the selected area's name; the sidebar can be hidden and shown with the toolbar button and with Darstellung → Seitenleiste ein- oder ausblenden.
 - [ ] ⌘1 to ⌘6 select the areas in sidebar order; ⌘, selects Einstellungen.
 - [ ] Closing the window (red button, ⌘W) keeps the app running: the menu bar icon stays and a new copy is still recorded.
-- [ ] A click on the Dock icon opens the window when it is closed and brings it forward when it is open; there is never a second main window.
+- [ ] A click on the Dock icon brings the open window forward; "Zwischenablage öffnen" in the menu bar menu does the same; there is never a second main window.
 - [ ] A window minimised into the Dock comes back with a click on the Dock icon and with any area entry of the menu bar menu.
 - [ ] After quitting and starting again the window opens on the same area, with the same size and position.
-- [ ] ⌘Q and "Beenden" in the menu bar menu quit the app.
+- [ ] Background operation: the app starts without a Dock icon (also when started at login) and no window. Opening the window from the menu bar menu makes the Dock icon and the application menu appear and the window takes focus; ⌘1 to ⌘6, ⌘, and ⌘W work. Closing the window (red button or ⌘W) removes the Dock icon, the menu bar icon stays and a new copy is still recorded.
+- [ ] ⌘Q with the window open closes only the window (the app menu entry reads "Fenster schließen"); the Dock icon goes and capture keeps running. With the window closed ⌘Q does nothing.
+- [ ] "ClipKnot beenden" in the menu bar menu ends the app; no process remains and the Dock icon is gone. A window minimised into the Dock keeps the Dock icon until it is closed.
+
+- [ ] Title on a cold window: close the main window (red button), then open it from the menu bar menu with "Zwischenablage öffnen" (title "Zwischenablage"), "Snippets öffnen" ("Snippets"), "Alle Notizen anzeigen" ("Notizen") and "Einstellungen" ("Einstellungen"). The title is right at once, never "Untitled". For Templates and Pasteboards, select the area in the sidebar, close the window and reopen it from the menu bar menu: it reopens on that area with its title. Import is a section of the Settings area, so it shows "Einstellungen". Switching areas in the sidebar still changes the title.
 
 ## 1c. Templates area
 
@@ -128,6 +132,7 @@ Settings → Privacy & Security → Paste from Other Apps → ClipKnot. Only mac
 
 - [ ] <kbd>⌃</kbd><kbd>⌥</kbd><kbd>V</kbd> opens the palette from any app.
 - [ ] Palette rows start with the same type icon as the clipboard history list; the selected row is a rounded highlight. Light and dark appearance both look right.
+- [ ] Rows of text, link, colour and image entries are equally tall in the clipboard list, the palette and a pasteboard; icons, swatches and thumbnails fill the same square and the text starts at the same x position. Icon and text block are vertically centred, also in the sidebar rows of topics and sessions.
 - [ ] Typing searches the clipboard history, arrow keys choose an entry, Escape closes the palette.
 - [ ] When another app owns the shortcut, the Kurzbefehle window marks it as taken and Einstellungen > Allgemein > "Suchpalette öffnen" still opens the palette.
 - [ ] <kbd>⌃</kbd><kbd>⌥</kbd><kbd>S</kbd> opens the palette from any app directly in snippet mode, with the placeholder "Snippets durchsuchen …". Pressing it again closes the palette; pressing <kbd>⌃</kbd><kbd>⌥</kbd><kbd>V</kbd> instead switches to the clipboard history.
@@ -213,6 +218,7 @@ Needs the Accessibility permission for the paste steps, like section 5b.
 - [ ] Both dividers on the right can be dragged: between the entry list and the detail, and between the copied text and the details of the copy. Neither pane collapses to nothing.
 - [ ] Every row of the entry list starts with an icon for its type (text, link, e-mail, path, command, JSON, stacktrace, code, number, color, phone number, secret). Hovering the icon shows the type name. Icons look right in light and dark appearance (they use the system accent colour).
 - [ ] Selecting a session fills the entry list with its entries and their text; selecting an entry shows its text and the importance breakdown. The list and the detail text keep a visible height when the window is resized.
+- [ ] The details below the entry text are headed sections "Kopierverlauf" (copy count, times, recognised entities), "Quelle" (app, window, URL of each copy) and "Wichtigkeit" (score), each with an icon and colour, and there is a visible gap between the text card and them. Widen the window: the sections sit side by side; narrow it: they stack. Every line of the former text block is still shown.
 - [ ] Copy, pin, star and delete work; the undo restores a deleted entry.
 - [ ] "Als Snippet speichern" on a SQL statement stores it as a SQL snippet and the header reads "Als Snippet gespeichert."; the snippet appears in the palette's snippet mode. On a short text like `ls` a dialog asks for Shell, SQL or YAML; "Abbrechen" stores nothing. A snippet removed in the palette can be saved again this way. The button is disabled for a parked secret, and the clipboard history entry stays unchanged.
 - [ ] Search inside the area finds entries by substring; it looks in the selected day, session or topic, or everywhere with "Alle Einträge". Leaving the area and coming back starts with an empty search.
@@ -304,7 +310,7 @@ Needs the `bw` CLI and a test vault; never use your main vault.
 - [ ] After the next maintenance pass (about a minute after launch) the old entries are gone from the palette and clipboard area; pinned and starred entries, snippets and entries in the bin remain. "Für immer" deletes nothing.
 - [ ] After a few minutes of use, sessions and topics are rebuilt without visible lag.
 - [ ] Quitting and relaunching keeps the clipboard history; the database file is not readable as plain text.
-- [ ] "Beenden" quits cleanly; no stray `bw` process remains.
+- [ ] "ClipKnot beenden" quits cleanly; no stray `bw` process remains.
 
 ## 10. Pasteboards
 

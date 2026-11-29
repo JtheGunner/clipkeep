@@ -24,6 +24,11 @@ import Testing
         #expect(Set(symbols).count == symbols.count)
     }
 
+    @Test func everyAreaHasItsOwnTileColor() {
+        let colors = AppArea.allCases.map(\.tileColor)
+        #expect(Set(colors).count == colors.count)
+    }
+
     @Test func rawValueRoundTrips() {
         for area in AppArea.allCases {
             #expect(AppArea(rawValue: area.rawValue) == area)

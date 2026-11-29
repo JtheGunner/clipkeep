@@ -49,7 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // The window itself is only created when someone asks for it, so launching (also at
-        // login) stays quiet; the Dock icon and the menu bar are there from the start.
+        // login) stays quiet; only the menu bar item is there until the window opens.
         mainWindowController = MainWindowController(coordinator: mainWindowCoordinator)
         let menuController = MainMenuController(coordinator: mainWindowCoordinator)
         mainMenuController = menuController
@@ -361,6 +361,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             suggestions: suggestions, lastFilter: lastFilter,
             loadImage: loadImage, loadFlavours: loadFlavours)
         self.palette = palette
+        statusItemController?.attach(palette: palette, hotKeys: hotKeys)
         hotKeys.load(store: shortcuts)
         hotKeys.bind(.openPalette) { [weak palette] in palette?.toggle(mode: .clipboard) }
         hotKeys.bind(.openSnippetPalette) { [weak palette] in palette?.toggle(mode: .snippets) }

@@ -33,6 +33,7 @@ struct SnippetsAreaView: View {
             AreaToolbar(
                 search: AreaToolbarSearch(text: $model.query.text, prompt: "Snippets durchsuchen"),
                 actions: {
+                    HelpButton(text: HelpTexts.snippets)
                     Button("Snippet hinzufügen", systemImage: "plus") { showsCreateSheet = true }
                         .help("Ein Snippet von Hand hinzufügen")
                 },
@@ -172,15 +173,15 @@ struct SnippetsAreaView: View {
             // The menu acts on the row that was clicked, which may not be the selected one; over
             // empty space there is no menu.
             if let id = ids.first {
-                Button("Kopieren", systemImage: "doc.on.doc") {
+                EntryMenuButton(title: "Kopieren", systemImage: "doc.on.doc") {
                     model.select(id)
                     model.copySelected()
                 }
-                Button("Bearbeiten", systemImage: "pencil") {
+                EntryMenuButton(title: "Bearbeiten", systemImage: "pencil") {
                     model.select(id)
                     startEditing()
                 }
-                Button("Löschen …", systemImage: "trash") {
+                EntryDeleteMenuButton {
                     model.select(id)
                     confirmsDeletion = true
                 }
@@ -227,10 +228,13 @@ struct SnippetsAreaView: View {
             actions
             if let snippet = model.selected {
                 HStack {
-                    Text(model.infoLine)
-                        .font(AreaFont.detail)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
+                    VStack(alignment: .leading, spacing: 2) {
+                        SyntaxStatusView(check: model.syntaxCheck)
+                        Text(model.detailLine)
+                            .font(AreaFont.detail)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                    }
                     Spacer()
                     if model.variants.count > 1 {
                         Picker("Variante", selection: $model.variantIndex) {
@@ -243,20 +247,15 @@ struct SnippetsAreaView: View {
                         .help("Die Variante, die angezeigt und mit „Kopieren“ kopiert wird")
                     }
                 }
-                TextField("Kommentar hinzufügen", text: $model.commentDraft)
-                    .textFieldStyle(.roundedBorder)
-                    .font(AreaFont.detail)
-                    .focused($commentFocused)
-                    .onSubmit { model.commitComment() }
-                    .accessibilityLabel("Kommentar")
+                InputField(
+                    text: $model.commentDraft, prompt: "Kommentar hinzufügen",
+                    font: AreaFont.detail, focus: $commentFocused
+                )
+                .onSubmit { model.commitComment() }
                 if isEditing {
-                    TextEditor(text: $editDraft)
-                        .font(AreaFont.code)
-                        .scrollContentBackground(.hidden)
-                        .padding(4)
-                        .areaCard()
-                        .frame(height: 140)
-                        .accessibilityLabel("Text des Snippets")
+                    InputTextArea(
+                        text: $editDraft, accessibilityTitle: "Text des Snippets",
+                        minHeight: 140, maxHeight: 140)
                 } else {
                     ScrollView {
                         Text(
@@ -273,7 +272,7 @@ struct SnippetsAreaView: View {
                 }
             }
             if let notice = editError ?? model.notice {
-                Text(notice).font(AreaFont.detail).foregroundStyle(.red)
+                ToneLabel(tone: .failure, text: notice)
             }
             Text(model.countText).font(AreaFont.detail).foregroundStyle(.secondary)
         }

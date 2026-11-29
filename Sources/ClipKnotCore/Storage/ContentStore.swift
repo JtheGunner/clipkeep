@@ -110,7 +110,7 @@ public struct ContentStore: Sendable {
         inTransaction: ((Connection, RecordedCopy) throws -> Void)? = nil
     ) throws -> RecordedCopy {
         try store(
-            hash: ContentHashing.exactHash(text), text: text, image: nil, copiedAt: copiedAt,
+            hash: ContentHashing.canonicalHash(text), text: text, image: nil, copiedAt: copiedAt,
             context: context, kind: kind, inTransaction: inTransaction)
     }
 
