@@ -57,7 +57,7 @@ struct ClipboardDetailView: View {
 
     private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         content()
-            .areaCard(.quaternary.opacity(0.5))
+            .areaCard()
             .padding(.horizontal, AreaSpacing.inset)
     }
 }

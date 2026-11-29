@@ -130,7 +130,7 @@ struct PasteboardsAreaView: View {
                             .font(AreaFont.codeLabel)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
-                            .background(.quaternary, in: Capsule())
+                            .background(AreaColor.chip.color, in: Capsule())
                     }
                 }
                 .contextMenu {

@@ -357,6 +357,11 @@ Needs the `bw` CLI and a test vault; never use your main vault.
 - [ ] Copy a page that contains a secret in a hidden or tiny element: the entry is stored as text, with no formatting line in the detail.
 - [ ] Copy the same text from a plain editor afterwards: the entry loses its formatting.
 
+## 10e. System colours
+
+- [ ] Open the main window next to System Settings, first in light and then in dark appearance, each also with "Increase contrast" on: the search field, the cards (clipboard detail, import, snippet editor), the pasteboard shortcut chips, the text editors and their borders look like the matching controls in System Settings, with no grey that is visibly lighter, darker or more transparent.
+- [ ] Click into a text editor: the focus ring is the system focus ring. Open the topic picker and move the highlight: the selected row is a neutral grey and its text stays readable.
+
 ## 11. Upgrade from Clipkeep
 
 Needs a Mac that still has Clipkeep 0.2.0 installed, or can install it. Never launch a ClipKnot build that does not contain the migration (any build before the migration commit on the rename branch) against real data: it would create an empty `ClipKnot/` folder and a new key, and the migration would then treat the upgrade as already done. The old data is never changed, so a run can be repeated after removing `~/Library/Application Support/ClipKnot/` and the ClipKnot Keychain items.

@@ -76,7 +76,7 @@ struct ImportSections: View {
             if !model.sample.isEmpty {
                 ReadOnlyTextView(text: model.sample, monospaced: true)
                     .frame(minHeight: 180)
-                    .areaCard(.quaternary.opacity(0.5))
+                    .areaCard()
             }
             if model.phase == .importing || model.progress > 0 {
                 ProgressView(value: model.progress)

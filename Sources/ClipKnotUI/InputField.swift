@@ -74,7 +74,7 @@ struct InputField: View {
         .padding(.horizontal, InputMetrics.horizontalInset)
         .frame(minHeight: InputMetrics.fieldHeight)
         .frame(width: width)
-        .background(.quaternary.opacity(0.5), in: Capsule())
+        .background(AreaColor.field.color, in: Capsule())
     }
 
     @ViewBuilder private var entry: some View {
@@ -147,13 +147,14 @@ struct InputTextArea: View {
                         .accessibilityHidden(true)
                 }
             }
-            .background(Color(nsColor: .textBackgroundColor), in: shape)
+            .background(AreaColor.textInput.color, in: shape)
             .overlay(
-                shape.strokeBorder(.separator, lineWidth: InputMetrics.textAreaBorderWidth)
+                shape.strokeBorder(
+                    AreaColor.separator.color, lineWidth: InputMetrics.textAreaBorderWidth)
             )
             .overlay(
                 shape.strokeBorder(
-                    Color.accentColor.opacity(0.5), lineWidth: InputMetrics.textAreaFocusRingWidth
+                    AreaColor.focusRing.color, lineWidth: InputMetrics.textAreaFocusRingWidth
                 )
                 .opacity(isFocused ? 1 : 0)
             )
