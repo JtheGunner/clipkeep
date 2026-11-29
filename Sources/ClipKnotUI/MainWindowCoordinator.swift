@@ -10,6 +10,8 @@ public final class MainWindowCoordinator {
 
     /// Opens the window, or brings the existing one forward. Set by whoever owns the window.
     public var presentWindow: (() -> Void)?
+    /// Closes the window if one is open. Set by whoever owns the window.
+    public var dismissWindow: (() -> Void)?
 
     public init(state: MainWindowState, services: AppServicesModel = AppServicesModel()) {
         self.state = state
