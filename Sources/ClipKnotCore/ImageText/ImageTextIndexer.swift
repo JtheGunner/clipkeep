@@ -57,12 +57,13 @@ public struct ImageTextIndexer: Sendable {
         guard control.isEnabled else { return nil }
         let generation = control.generation
         guard let job = try loadJob(contentID) else { return nil }
+        // Counted before anything else runs: a crash inside Vision leaves this attempt behind, so
+        // an image that kills the process is given up after `maximumAttempts` starts, and every
+        // path that ends in the failed state has used one attempt.
+        guard try markAttempt(job, generation: generation) else { return nil }
         guard let image = PasteboardImage(detecting: job.data) else {
             return try write(job, state: .failed, text: nil, generation: generation)
         }
-        // Counted before Vision runs: a crash inside it leaves this attempt behind, so an image
-        // that kills the process is given up after `maximumAttempts` starts instead of looping.
-        guard try markAttempt(job, generation: generation) else { return nil }
         let lines: [String]
         do {
             lines = try recognizer.recognizeLines(in: image)

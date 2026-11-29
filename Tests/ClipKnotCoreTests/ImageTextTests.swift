@@ -259,6 +259,24 @@ private final class StubRecognizer: TextRecognizing, @unchecked Sendable {
         #expect(try fixture.indexer.index(contentID: id) == nil)
     }
 
+    @Test func storedBytesThatAreNoImageAreGivenUpAndTheBackfillEnds() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let id = try fixture.record()
+        try fixture.database.write {
+            try $0.execute(
+                "UPDATE contents SET image_data = ? WHERE id = ?",
+                [.blob(Data("not an image".utf8)), .int(id)])
+        }
+        let worker = ImageTextWorker(indexer: fixture.indexer, batchSize: 2)
+
+        worker.startBackfill(after: .zero)
+        worker.waitUntilIdle()
+
+        #expect(fixture.recognizer.calls == 0)
+        #expect(try fixture.indexer.indexPending() == 0)
+    }
+
     @Test func theAttemptIsCountedBeforeRecognitionStarts() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
