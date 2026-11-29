@@ -146,7 +146,7 @@ struct AreaList<
         case .dot(let color):
             Circle()
                 .fill(color)
-                .overlay(Circle().stroke(.secondary.opacity(0.4)))
+                .overlay(Circle().stroke(AreaColor.separator.color))
                 .frame(width: Self.dotSize, height: Self.dotSize)
         }
     }

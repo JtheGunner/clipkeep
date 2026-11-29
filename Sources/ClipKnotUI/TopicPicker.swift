@@ -187,7 +187,7 @@ private struct TopicPickerContent: View {
             .padding(.vertical, 4)
             .contentShape(Rectangle())
             .background(
-                index == model.highlightedRow ? Color.accentColor.opacity(0.2) : .clear,
+                index == model.highlightedRow ? AreaColor.highlight.color : .clear,
                 in: RoundedRectangle(cornerRadius: 5))
         }
         .buttonStyle(.plain)

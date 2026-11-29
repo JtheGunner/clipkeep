@@ -18,7 +18,7 @@ struct EntryPreviewView: View {
     var body: some View {
         content
             .clipShape(RoundedRectangle(cornerRadius: 4))
-            .overlay(RoundedRectangle(cornerRadius: 4).stroke(.separator))
+            .overlay(RoundedRectangle(cornerRadius: 4).stroke(AreaColor.separator.color))
             .task(id: contentID) {
                 made = nil
                 onPixelSize(nil)
@@ -41,7 +41,7 @@ struct EntryPreviewView: View {
             .accessibilityLabel("Farbe \(swatch.hex)")
         case .image:
             ZStack {
-                Rectangle().fill(.quaternary)
+                Rectangle().fill(AreaColor.placeholder.color)
                 if let made {
                     Image(decorative: made.image, scale: 1)
                         .resizable()
