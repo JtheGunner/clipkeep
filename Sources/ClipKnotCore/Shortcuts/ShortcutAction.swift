@@ -22,6 +22,15 @@ public enum ShortcutAction: String, CaseIterable, Codable, Sendable {
         }
     }
 
+    /// The module the action belongs to; the action is unavailable while the module is off.
+    public var module: AppModule? {
+        switch self {
+        case .openSnippetPalette: .snippets
+        case .newNote: .notes
+        case .openPalette, .pasteNextQueued, .pastePreviousItem, .pasteWithLastFilter: nil
+        }
+    }
+
     /// Shown in the settings window.
     public var title: String {
         switch self {

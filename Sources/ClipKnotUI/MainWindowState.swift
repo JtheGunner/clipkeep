@@ -21,4 +21,10 @@ public final class MainWindowState {
             defaults.string(forKey: Self.selectedAreaKey).flatMap(AppArea.init(rawValue:))
             ?? .default
     }
+
+    /// Moves to the default area when the selected one is no longer offered.
+    public func leaveUnavailableArea(in available: [AppArea]) {
+        guard !available.contains(selectedArea) else { return }
+        selectedArea = .default
+    }
 }

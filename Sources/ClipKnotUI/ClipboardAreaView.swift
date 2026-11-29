@@ -123,17 +123,20 @@ struct ClipboardAreaView: View {
                 }
             }
             .frame(maxWidth: 140)
-            Picker(
-                "Pasteboard",
-                selection: Binding(
-                    get: { model.pasteboardFilterID }, set: { model.setPasteboardFilter(id: $0) })
-            ) {
-                Text("Alle Pasteboards").tag(Int64?.none)
-                ForEach(model.pasteboardChoices, id: \.id) {
-                    Text("\($0.name) (\($0.entryCount))").tag(Int64?.some($0.id))
+            if model.pasteboardsEnabled {
+                Picker(
+                    "Pasteboard",
+                    selection: Binding(
+                        get: { model.pasteboardFilterID },
+                        set: { model.setPasteboardFilter(id: $0) })
+                ) {
+                    Text("Alle Pasteboards").tag(Int64?.none)
+                    ForEach(model.pasteboardChoices, id: \.id) {
+                        Text("\($0.name) (\($0.entryCount))").tag(Int64?.some($0.id))
+                    }
                 }
+                .frame(maxWidth: 130)
             }
-            .frame(maxWidth: 130)
         }
         ToolbarItem {
             ToolbarSearchField(

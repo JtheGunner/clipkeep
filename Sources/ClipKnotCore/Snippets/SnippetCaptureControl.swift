@@ -8,6 +8,7 @@ public final class SnippetCaptureControl: @unchecked Sendable {
     private let settings: SettingsStore?
     private let lock = NSLock()
     private var enabled: Bool
+    private var moduleSwitches: ModuleSwitches?
 
     /// Loads the saved choice. A value that is neither `"0"` nor `"1"` throws, so collection
     /// does not run in a state the user never chose.
@@ -39,7 +40,18 @@ public final class SnippetCaptureControl: @unchecked Sendable {
         self.enabled = enabled
     }
 
-    public var isEnabled: Bool { lock.withLock { enabled } }
+    /// Collection is off while the Snippets module is switched off, whatever the saved choice is.
+    public var modules: ModuleSwitches? {
+        get { lock.withLock { moduleSwitches } }
+        set { lock.withLock { moduleSwitches = newValue } }
+    }
+
+    public var isEnabled: Bool {
+        lock.withLock { enabled && (moduleSwitches?.isEnabled(.snippets) ?? true) }
+    }
+
+    /// The saved choice itself, for the settings switch; it does not look at the module.
+    public var isChosen: Bool { lock.withLock { enabled } }
 
     /// Saves the choice first; if saving fails the current state stays and the error is thrown.
     public func setEnabled(_ value: Bool) throws {

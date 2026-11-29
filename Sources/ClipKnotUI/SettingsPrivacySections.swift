@@ -4,6 +4,7 @@ import SwiftUI
 struct SettingsPrivacySections: View {
     @Bindable var model: SettingsModel
     @State private var newRule = ""
+    @State private var exceptionText = ""
 
     var body: some View {
         Section("Ignorieren") {
@@ -78,6 +79,18 @@ struct SettingsPrivacySections: View {
                 isOn: Binding(get: { model.readsSafari }, set: { model.setReadsSafari($0) }))
         }
         Section("Secrets") {
+            HStack {
+                SecureField("Text, der kein Secret ist", text: $exceptionText)
+                    .accessibilityLabel("Text, der kein Secret ist")
+                Button("Als Ausnahme hinzufügen") {
+                    if model.addException(text: exceptionText) { exceptionText = "" }
+                }
+                .disabled(exceptionText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            Text(
+                "Kopien genau dieses Textes werden nicht mehr als Secret gesichert. Gespeichert wird nur ein Fingerabdruck, nie der Text."
+            )
+            .font(.caption).foregroundStyle(.secondary)
             if model.exceptions.isEmpty {
                 Text("Keine Ausnahmen").foregroundStyle(.secondary)
             }

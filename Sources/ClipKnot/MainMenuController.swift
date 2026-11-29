@@ -7,6 +7,7 @@ import ClipKnotUI
 @MainActor
 final class MainMenuController: NSObject {
     private let coordinator: MainWindowCoordinator
+    private let viewMenu = NSMenu(title: "Darstellung")
 
     init(coordinator: MainWindowCoordinator) {
         self.coordinator = coordinator
@@ -19,7 +20,20 @@ final class MainMenuController: NSObject {
             item.submenu = submenu
             mainMenu.addItem(item)
         }
+        followAvailableAreas()
         return mainMenu
+    }
+
+    /// The area items follow the modules: switching one off removes its item at once.
+    private func followAvailableAreas() {
+        withObservationTracking {
+            _ = coordinator.services.availableAreas
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.fillViewMenu()
+                self?.followAvailableAreas()
+            }
+        }
     }
 
     private func makeAppMenu() -> NSMenu {
@@ -72,20 +86,25 @@ final class MainMenuController: NSObject {
     }
 
     private func makeViewMenu() -> NSMenu {
-        let menu = NSMenu(title: "Darstellung")
+        fillViewMenu()
+        return viewMenu
+    }
+
+    private func fillViewMenu() {
+        let menu = viewMenu
+        menu.removeAllItems()
         menu.addItem(
             withTitle: "Seitenleiste ein- oder ausblenden",
             action: #selector(NSSplitViewController.toggleSidebar(_:)), keyEquivalent: "s"
         ).keyEquivalentModifierMask = [.command, .control]
         menu.addItem(.separator())
-        for (index, area) in AppArea.allCases.enumerated() {
+        for (index, area) in coordinator.services.availableAreas.enumerated() {
             let item = NSMenuItem(
                 title: area.title, action: #selector(showArea(_:)), keyEquivalent: "\(index + 1)")
             item.target = self
             item.representedObject = area.rawValue
             menu.addItem(item)
         }
-        return menu
     }
 
     private func makeWindowMenu() -> NSMenu {

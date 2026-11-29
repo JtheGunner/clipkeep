@@ -20,6 +20,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let captureItem = NSMenuItem()
     private let pasteboardItem = NSMenuItem()
     private var notes: NotesController?
+    private var modules: ModuleSwitches?
+    private let notesSeparator = NSMenuItem.separator()
     private var control: CaptureControl?
     private var fatalProblem: String?
     private var fatalProblemDetail: String?
@@ -51,7 +53,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         newNoteItem.isEnabled = false
         menu.addItem(newNoteItem)
         menu.addItem(showNotesItem)
-        menu.addItem(.separator())
+        menu.addItem(notesSeparator)
 
         configure(pauseItem, "Aufnahme pausieren", "pause", #selector(togglePause))
         pauseItem.isEnabled = false
@@ -86,6 +88,9 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
+        let notesOn = modules?.isEnabled(.notes) ?? true
+        for item in [newNoteItem, showNotesItem, notesSeparator] { item.isHidden = !notesOn }
+        snippetsItem.isHidden = !(modules?.isEnabled(.snippets) ?? true)
         let paused = control?.isPaused ?? false
         pauseItem.title = paused ? "Aufnahme fortsetzen" : "Aufnahme pausieren"
         pauseItem.image = Symbols.image(paused ? "play" : "pause", nil)
@@ -105,6 +110,10 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         self.control = control
         pauseItem.isEnabled = true
         updateIcon()
+    }
+
+    func attach(modules: ModuleSwitches) {
+        self.modules = modules
     }
 
     func attach(notes: NotesController) {

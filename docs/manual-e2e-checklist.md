@@ -33,12 +33,12 @@ Record the macOS version, the app version and the date next to each run.
 
 ## 1b. Main window
 
-- [ ] Clicking the Dock icon opens the main window with a sidebar (Zwischenablage, Snippets, Notizen, Pasteboards, Templates, Import, Einstellungen) and a placeholder for the selected area. "Zwischenablage öffnen", "Snippets öffnen", "Alle Notizen anzeigen" and "Einstellungen" in the menu bar menu open the window on the matching area.
+- [ ] Clicking the Dock icon opens the main window with a sidebar (Zwischenablage, Snippets, Notizen, Pasteboards, Templates, Einstellungen) and a placeholder for the selected area. "Zwischenablage öffnen", "Snippets öffnen", "Alle Notizen anzeigen" and "Einstellungen" in the menu bar menu open the window on the matching area.
 - [ ] Opening the window right after launch shows "Datenbank wird geöffnet …" until the database is open (for example while the Keychain prompt is up), then the area.
 - [ ] If the database cannot be opened, the window shows "Zwischenablage nicht verfügbar" with the same problem text the menu bar menu shows.
 - [ ] The sidebar reaches the top of the window and contains the close, minimise and zoom buttons; its corners follow the window's, like in System Settings.
 - [ ] The window title shows the selected area's name; the sidebar can be hidden and shown with the toolbar button and with Darstellung → Seitenleiste ein- oder ausblenden.
-- [ ] ⌘1 to ⌘7 select the areas in sidebar order; ⌘, selects Einstellungen.
+- [ ] ⌘1 to ⌘6 select the areas in sidebar order; ⌘, selects Einstellungen.
 - [ ] Closing the window (red button, ⌘W) keeps the app running: the menu bar icon stays and a new copy is still recorded.
 - [ ] A click on the Dock icon opens the window when it is closed and brings it forward when it is open; there is never a second main window.
 - [ ] A window minimised into the Dock comes back with a click on the Dock icon and with any area entry of the menu bar menu.
@@ -209,16 +209,28 @@ Needs the Accessibility permission for the paste steps, like section 5b.
 - [ ] "Kein Secret" in the window asks for confirmation and restores the entry as a normal one.
 - [ ] "Exportieren …" asks for a folder (greyed out for "Alle Einträge"), writes a Markdown file for a session, a day and a topic and shows it in the Finder; the window stays responsive during a large export; parked secrets are not in the file.
 
-## 7. Import
+## 6b. Modules, export and secret exceptions (Settings area)
 
-- [ ] The Import area opens from the sidebar (⌘6). "Datei wählen …" opens the file picker; a binary file and a file over 200 MB are refused with a message.
+- [ ] Settings → "Module" lists Snippets, Notizen, Pasteboards and Templates, all on by default.
+- [ ] Switching a module off removes its sidebar item at once (and the window leaves its area for Zwischenablage); the Darstellung menu, the menu bar menu ("Snippets öffnen", "Neue Notiz", "Alle Notizen anzeigen"), the palette (Tab skips Snippets or Templates; ⌃⌥S opens the clipboard palette instead when Snippets are off) and the "Kurzbefehle …" window (no "Snippet-Suche öffnen" / "Neue Notiz" row) follow. ⌃⌥K does nothing while Notizen is off, open sticky notes disappear and come back when it is switched on.
+- [ ] While Pasteboards is off, the clipboard area has no Pasteboard filter and no Pasteboard menu (a chosen filter is dropped), and in the palette `@Name` and pasteboard shortcuts are ordinary search text; switching it on restores all of it and the pasteboards are unchanged.
+- [ ] While Snippets is off, copying code does not add snippets; switching it on again keeps the earlier snippets and collection resumes.
+- [ ] Switching every module off and relaunching keeps the choice; the stored data (snippets, notes, pasteboards, templates) is unchanged after switching them on again.
+- [ ] "Export" offers Sicherung, JSON and CSV; each asks for a folder and writes a file (`clipknot-backup-….clipknot-backup`, `clipknot-export-….json`, a `clipknot-csv-…` folder with five CSV files) and shows it in Finder. The result line names the file, the entry count and how many secrets were not exported.
+- [ ] A copied token that was parked, and a clipboard entry the detector flags, appear in none of the three exports; a text declared "not a secret" (Ausnahme) is exported and imported like any other entry.
+- [ ] "Sicherung importieren" with a Sicherung from this app adds nothing the second time ("Nichts importiert …"); on a fresh database (sandbox with --fresh) it restores clipboard entries with their times and sources, images, starred and pinned marks, snippets with variants, notes (closed, listed in Notizen), pasteboards with shortcuts and templates. A JSON or CSV file is refused with "Das ist keine ClipKnot-Sicherung".
+- [ ] Settings → Secrets: typing a text into "Text, der kein Secret ist" and "Als Ausnahme hinzufügen" lists "Eigene Ausnahme (N Zeichen)" (never the text); copying exactly that text then stores a normal entry instead of parking it; "Ausnahme entfernen" parks it again on the next copy.
+
+## 7. Import (section of the Settings area)
+
+- [ ] The sidebar has no Import item; the Settings area has the sections "Textdatei importieren" and "Importe". "Datei wählen …" opens the file picker; a binary file and a file over 200 MB are refused with a message.
 - [ ] The preview shows counts, samples and the split mode; changing the mode updates it. The samples sit on a rounded card.
 - [ ] A file in which a long block holds one secret shows the warning about the share of text that is dropped.
 - [ ] Importing creates entries labelled "Import" before the live clipboard history; running it again adds nothing.
 - [ ] The preview names the time distribution: with date headings in the file the entries sit on those days, without them every block is a session of its own.
 - [ ] Cancelling mid-import keeps the entries imported so far.
 - [ ] Imported secrets are parked, and the result reports any that could not be parked.
-- [ ] Leaving the Import area (another sidebar item) forgets the chosen file; coming back shows the start again. "Schliessen" does the same. A running import is not stopped by switching areas; its result stays on screen until "Schliessen".
+- [ ] Leaving the Settings area (another sidebar item) forgets the chosen file; coming back shows the start again. "Schliessen" does the same. A running import is not stopped by switching areas; its result stays on screen until "Schliessen".
 - [ ] Under "Importe" each imported file is listed with its entry count and date. The trash button asks first, then deletes only the entries that came from that import; "Rückgängig" next to the result restores them. An empty list says there are no imported entries.
 
 ## 8. Bitwarden (real vault)
@@ -309,7 +321,7 @@ Needs the `bw` CLI and a test vault; never use your main vault.
 Needs a Mac that still has Clipkeep 0.2.0 installed, or can install it. Never launch a ClipKnot build that does not contain the migration (any build before the migration commit on the rename branch) against real data: it would create an empty `ClipKnot/` folder and a new key, and the migration would then treat the upgrade as already done. The old data is never changed, so a run can be repeated after removing `~/Library/Application Support/ClipKnot/` and the ClipKnot Keychain items.
 
 - [ ] Install Clipkeep 0.2.0 and create clipboard history entries, a snippet, a parked secret (copy a token) and an import of a small text file. Turn off "Safari-Kontext lesen (private Fenster nicht erkennbar)" and "Beim Anmelden starten". Quit Clipkeep.
-- [ ] Start ClipKnot. Clipboard history, snippets and the parked secret are all there; the old `Clipkeep/` folder is unchanged. Safari reading is still off, and the Import area lists the file imported in Clipkeep.
+- [ ] Start ClipKnot. Clipboard history, snippets and the parked secret are all there; the old `Clipkeep/` folder is unchanged. Safari reading is still off, and the Importe section of the Settings area lists the file imported in Clipkeep.
 - [ ] Write down which system prompts appeared (Keychain password, Accessibility, Automation, notifications, launch at login), how many Keychain password prompts appeared, and that none appears on the second launch.
 - [ ] Before the first Keychain password prompt a dialog explains why macOS asks. It appears once: after a restart, or on a Mac without Clipkeep data (fresh install), it does not appear.
 - [ ] Declined database key prompt: remove `~/Library/Application Support/ClipKnot/` and the ClipKnot Keychain items, start ClipKnot and decline (or cancel) the prompt for the database key. The menu says "Aufzeichnung inaktiv: Zugriff erlauben und ClipKnot neu starten". After a restart and allowing the prompt, the clipboard history opens.

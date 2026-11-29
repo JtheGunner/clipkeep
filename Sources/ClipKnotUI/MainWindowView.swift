@@ -12,7 +12,7 @@ public struct MainWindowView: View {
 
     public var body: some View {
         NavigationSplitView {
-            List(AppArea.allCases, selection: $state.selectedArea) { area in
+            List(services.availableAreas, selection: $state.selectedArea) { area in
                 Label(area.title, systemImage: area.symbolName)
                     .tag(area)
             }
@@ -25,6 +25,10 @@ public struct MainWindowView: View {
                 .toolbar { Self.placeholderToolbarItem }
         }
         .frame(minWidth: 760, minHeight: 480)
+        // A module switched off while its area is open leaves the window on the default area.
+        .onChange(of: services.enabledModules) {
+            state.leaveUnavailableArea(in: services.availableAreas)
+        }
     }
 
     @ToolbarContentBuilder private static var placeholderToolbarItem: some ToolbarContent {
@@ -57,9 +61,8 @@ public struct MainWindowView: View {
         case (.snippets, let services?):
             SnippetsAreaView(model: services.snippets)
         case (.settings, let services?):
-            SettingsAreaView(model: services.settings)
-        case (.importer, let services?):
-            ImportAreaView(model: services.importer)
+            SettingsAreaView(
+                model: services.settings, importer: services.importer, transfer: services.transfer)
         case (.clipboard, let services?):
             ClipboardAreaView(model: services.clipboard)
         case (.notes, let services?):

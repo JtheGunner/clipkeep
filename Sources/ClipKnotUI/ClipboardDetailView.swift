@@ -75,7 +75,7 @@ struct ClipboardDetailView: View {
                     systemImage: model.detail?.isStarred == true ? "star.slash" : "star"
                 ) { model.toggleStarred() }
                 .disabled(model.detail == nil)
-                pasteboardMenu
+                if model.pasteboardsEnabled { pasteboardMenu }
                 Button(
                     "Als Snippet speichern", systemImage: "chevron.left.forwardslash.chevron.right"
                 ) {

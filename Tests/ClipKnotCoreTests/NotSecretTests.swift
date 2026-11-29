@@ -293,4 +293,50 @@ private final class ParkedLog: @unchecked Sendable {
         _ = try fixture.parker.reconcile()
         #expect(fixture.vault.parkedCount == 0)
     }
+
+    @Test func anExceptionAddedByHandStoresTheTextAsANormalEntry() throws {
+        let fixture = try Fixture()
+        #expect(try fixture.parker.addException(text: "  \(secret)\n"))
+
+        _ = try fixture.copy(secret, at: base, context: browser)
+
+        let contents = try fixture.contents()
+        #expect(contents.map(\.text) == [secret])
+        #expect(contents.first?.kind != ContentKind.secret.rawValue)
+        #expect(fixture.vault.parkedCount == 0)
+        #expect(try fixture.parker.pending().isEmpty)
+    }
+
+    @Test func theListShowsAPlaceholderAndNeverTheText() throws {
+        let fixture = try Fixture()
+        try fixture.parker.addException(text: secret)
+        let listed = try fixture.parker.exceptions()
+        #expect(listed.count == 1)
+        #expect(!listed[0].label.contains(secret))
+        let stored = try fixture.database.read {
+            try $0.query("SELECT fingerprint, label FROM secret_exceptions") {
+                $0.text(0) + $0.text(1)
+            }
+        }
+        #expect(stored.allSatisfy { !$0.contains(secret) })
+    }
+
+    @Test func anEmptyOrKnownExceptionIsNotAddedAgain() throws {
+        let fixture = try Fixture()
+        #expect(try !fixture.parker.addException(text: " \n "))
+        #expect(try fixture.parker.addException(text: secret))
+        #expect(try !fixture.parker.addException(text: secret))
+        #expect(try fixture.parker.exceptions().count == 1)
+    }
+
+    @Test func removingAHandAddedExceptionParksTheTextAgain() throws {
+        let fixture = try Fixture()
+        try fixture.parker.addException(text: secret)
+        try fixture.parker.removeException(
+            id: try #require(try fixture.parker.exceptions().first).id)
+
+        _ = try fixture.copy(secret, at: base, context: browser)
+
+        #expect(try fixture.parker.pending().count == 1)
+    }
 }

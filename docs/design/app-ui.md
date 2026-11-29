@@ -19,7 +19,7 @@ Pearcleaner's settings internals were not read in detail; its settings structure
 - **One main window** **(HIG: "There can be only one main window per app")**. Closing it does not quit the app.
 - **Navigation split view:** a sidebar with the top-level areas on the leading side, the area's content to its right. Areas with a collection (clipboard history, snippets, notes, pasteboards, templates) show a list and a detail pane, like Mail.
 - **Sidebar:** one flat level of areas **(HIG: at most two levels)**. It can be hidden and shown with a toolbar button and a *Show Sidebar / Hide Sidebar* command in the View menu, and it is visible by default **(HIG)**. It does not carry critical actions at its bottom **(HIG)**.
-- **Order of areas (author):** Zwischenablage, Snippets, Notizen, Pasteboards, Templates, Import, Einstellungen. Einstellungen is the last item.
+- **Order of areas (author):** Zwischenablage, Snippets, Notizen, Pasteboards, Templates, Einstellungen. Einstellungen is the last item. The import and the export of all data are sections of Einstellungen; a switched-off module (Snippets, Notizen, Pasteboards, Templates) is not listed.
 - **Title:** the window title shows the selected area's name, not the app name, and stays short **(HIG: not the app name, under about 15 characters)**.
 - **Toolbar:** unified with the title. Leading: sidebar toggle. Trailing: search and at most one primary action per area. Keep to at most three groups, use system symbols without borders, and offer every toolbar item as a menu command too **(HIG)**. There is no settings button in the toolbar; settings are reached from the sidebar and from the App menu **(HIG)**.
 - **Dividers:** the thin divider style **(HIG)**. The selection is highlighted persistently in every pane that leads to the detail pane **(HIG)**.
@@ -49,7 +49,7 @@ Pearcleaner's settings internals were not read in detail; its settings structure
 
 Standard order **(HIG)**: App, File, Edit, View, Window, Help.
 - **App:** About ClipKnot, Einstellungen … (⌘,), Hide, Hide Others, Show All, Quit.
-- **View:** Show / Hide Sidebar (the title reflects the state), one entry per area with ⌘1 to ⌘7 **(author)**.
+- **View:** Show / Hide Sidebar (the title reflects the state), one entry per listed area with ⌘1 to ⌘6, fewer when modules are off **(author)**.
 - **Window:** the standard system items.
 - Menu items are disabled instead of hidden when they do not apply **(HIG)**.
 

@@ -31,6 +31,8 @@ final class HotKeyRegistry {
     private var store: ShortcutStore?
     private var handlers: [ShortcutAction: @MainActor () -> Void] = [:]
     private var hotKeys: [ShortcutAction: GlobalHotKey] = [:]
+    /// Whether the action can be used at all; an action of a switched-off module is not registered.
+    var availability: (ShortcutAction) -> Bool = { _ in true }
 
     /// Reads the saved combinations. Call before the first `bind`; a saved value that cannot be
     /// read leaves the standard ones in place.
@@ -49,9 +51,16 @@ final class HotKeyRegistry {
         register(action)
     }
 
+    func isAvailable(_ action: ShortcutAction) -> Bool { availability(action) }
+
     /// False when the action has no handler yet, or when the system refused its combination.
     func isRegistered(_ action: ShortcutAction) -> Bool {
         hotKeys[action] != nil
+    }
+
+    /// Registers the available actions and releases the others; call after `availability` changed.
+    func refreshAvailability() {
+        for action in ShortcutAction.allCases { register(action) }
     }
 
     /// Moves the action to `shortcut` and saves it. Nothing changes when this throws.
@@ -67,7 +76,7 @@ final class HotKeyRegistry {
         }
         configuration = changed
         register(action)
-        guard isRegistered(action) || handlers[action] == nil else {
+        guard isRegistered(action) || handlers[action] == nil || !isAvailable(action) else {
             configuration = previous
             register(action)
             throw .takenByAnotherApp
@@ -104,7 +113,7 @@ final class HotKeyRegistry {
     private func register(_ action: ShortcutAction) {
         // The old registration goes first: the new combination may differ only in modifiers.
         hotKeys[action] = nil
-        guard let handler = handlers[action] else { return }
+        guard availability(action), let handler = handlers[action] else { return }
         let shortcut = configuration.shortcut(for: action)
         let hotKey = GlobalHotKey(
             identifier: action.hotKeyIdentifier, keyCode: shortcut.keyCode,

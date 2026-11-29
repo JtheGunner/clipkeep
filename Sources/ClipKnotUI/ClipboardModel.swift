@@ -132,6 +132,14 @@ public final class ClipboardModel {
         return result
     }
 
+    /// Whether the Pasteboards module is on. While it is off the pasteboard filter and the
+    /// pasteboard actions are hidden, and a chosen pasteboard filter is dropped.
+    public var pasteboardsEnabled = true {
+        didSet {
+            if !pasteboardsEnabled, pasteboardFilterID != nil { setPasteboardFilter(id: nil) }
+        }
+    }
+
     public var pasteboardFilter: NamedPasteboard? {
         pasteboardChoices.first { $0.id == pasteboardFilterID }
     }

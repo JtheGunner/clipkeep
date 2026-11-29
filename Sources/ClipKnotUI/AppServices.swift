@@ -11,6 +11,8 @@ public final class AppServices: Sendable {
     public let notes: NotesAreaModel
     let clipboard: ClipboardModel
     let importer: ImportModel
+    let modules: ModuleSwitches
+    let transfer: DataTransferModel
     let settings: SettingsModel
 
     @MainActor
@@ -28,7 +30,19 @@ public final class AppServices: Sendable {
             importer: textImporter ?? TextImporter(database: database, secretSink: nil),
             remover: ImportRemover(database: database))
         settings = SettingsModel(services: settingsServices)
+        modules = settingsServices.modules
         clipboard = ClipboardModel(database: database, services: clipboardServices)
         clipboard.onExported = { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
+        clipboard.pasteboardsEnabled = settingsServices.modules.isEnabled(.pasteboards)
+        let modules = settingsServices.modules
+        let clipboardModel = clipboard
+        modules.observe {
+            Task { @MainActor in clipboardModel.pasteboardsEnabled = modules.isEnabled(.pasteboards)
+            }
+        }
+        let secrets = settingsServices.secrets
+        transfer = DataTransferModel(
+            database: database, isException: { secrets?.isException($0) ?? false })
+        transfer.onExported = { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
     }
 }

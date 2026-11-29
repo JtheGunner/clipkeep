@@ -74,6 +74,26 @@ import Testing
         #expect(rows.map(\.text) == ["deploy token notes"])
     }
 
+    @Test func whilePasteboardsAreOffAtNameAndShortcutsAreOrdinaryText() throws {
+        let temp = try TemporaryDatabase()
+        defer { temp.remove() }
+        let database = try temp.open()
+        let store = ContentStore(database: database)
+        let kept = try store.record(text: "docker compose up", copiedAt: now)
+        let boards = PasteboardStore(database: database)
+        let board = try boards.create(name: "Work")
+        try boards.add(contentID: kept.contentID, to: board.id)
+        try boards.setShortcut("dcu", contentID: kept.contentID, in: board.id)
+
+        let on = PaletteSearch(database: database)
+        #expect(try on.rows(for: "dcu", now: now).first?.text == "docker compose up")
+        #expect(try on.rows(for: "@Work docker", now: now).map(\.text) == ["docker compose up"])
+
+        let off = PaletteSearch(database: database, pasteboardsEnabled: { false })
+        #expect(try off.rows(for: "dcu", now: now).isEmpty)
+        #expect(try off.rows(for: "@Work docker", now: now).isEmpty)
+    }
+
     @Test func manySecretsDoNotCrowdOutTheRealRows() throws {
         let temp = try TemporaryDatabase()
         defer { temp.remove() }

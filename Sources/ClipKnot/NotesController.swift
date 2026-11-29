@@ -15,6 +15,7 @@ final class NotesController {
         didSet { area?.openPanelIDs = Set(panels.keys) }
     }
     private weak var area: NotesAreaModel?
+    private var isActive = true
 
     init(store: NoteStore) {
         self.store = store
@@ -23,15 +24,26 @@ final class NotesController {
     /// Opens every note that was open when the app last ran.
     func restore() {
         do {
-            for note in try store.all() where note.isOpen { open(note) }
+            guard isActive else { return }
+            for note in try store.all() where note.isOpen && panels[note.id] == nil { open(note) }
         } catch {
             Self.logger.error(
                 "Loading notes failed: \(String(describing: error), privacy: .public)")
         }
     }
 
+    /// Switches the sticky notes on or off with the Notes module. Off hides the open panels
+    /// without touching the stored notes; on shows them again.
+    func setActive(_ active: Bool) {
+        isActive = active
+        for panel in panels.values { panel.setVisible(active) }
+        // Notes that were open at launch while the module was off open now.
+        if active { restore() }
+    }
+
     /// A new note in the next colour, offset from the last one so notes do not stack exactly.
     func newNote() {
+        guard isActive else { return }
         do {
             let colors = NoteColor.allCases
             let colour = colors[panels.count % colors.count]
