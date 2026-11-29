@@ -156,8 +156,7 @@ struct ClipboardAreaView: View {
             search: AreaToolbarSearch(
                 text: Binding(get: { model.query }, set: { model.setQuery($0) }),
                 prompt: "In der Auswahl suchen"),
-            actions: { EmptyView() },
-            filters: {
+            filtersOnly: {
                 Picker(
                     "Ansicht",
                     selection: Binding(get: { model.mode }, set: { model.setMode($0) })
@@ -178,7 +177,7 @@ struct ClipboardAreaView: View {
                             .tag(EntityFilter?.some(choice.filter))
                     }
                 }
-                .frame(maxWidth: 140)
+                .areaToolbarPicker()
                 if model.pasteboardsEnabled {
                     Picker(
                         "Pasteboard",
@@ -191,7 +190,7 @@ struct ClipboardAreaView: View {
                             Text("\($0.name) (\($0.entryCount))").tag(Int64?.some($0.id))
                         }
                     }
-                    .frame(maxWidth: 130)
+                    .areaToolbarPicker()
                 }
             })
     }

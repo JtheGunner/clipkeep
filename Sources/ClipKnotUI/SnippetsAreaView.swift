@@ -43,12 +43,14 @@ struct SnippetsAreaView: View {
                             Text(SnippetsModel.languageName($0)).tag(SnippetLanguage?.some($0))
                         }
                     }
+                    .areaToolbarPicker()
                     Picker("Thema", selection: $model.query.topic) {
                         Text("Alle Themen").tag(String?.none)
                         ForEach(model.topics, id: \.name) {
                             Text("\($0.name) (\($0.count))").tag(String?.some($0.name))
                         }
                     }
+                    .areaToolbarPicker()
                     .help("Das Thema steht im Text: Programm, Tabelle oder Schlüssel")
                 })
         }
