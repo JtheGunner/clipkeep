@@ -3,17 +3,20 @@ import Foundation
 import Observation
 import os
 
-/// The state of the clipboard history area: sessions by day or by topic in the sidebar, the entries of the
-/// selection in the list, one entry with its context and score explanation below. The search
-/// looks in whatever is selected, or everywhere when nothing is.
+/// The state of the clipboard history area: the entries that pass the filters (day, topic, entity,
+/// pasteboard and the search) in one list grouped by day, and one entry with its context and score
+/// explanation below.
 ///
 /// Actions on the shown entry (pin, delete, copy, export, secrets, snippets, pasteboards, topics)
 /// live in `ClipboardModel+Actions.swift`.
 @MainActor @Observable
 public final class ClipboardModel {
     nonisolated static let logger = Logger(subsystem: "li.wuermli.clipknot", category: "clipboard")
+    /// Sessions read at once while collecting the days the day filter offers.
     static let sessionPageSize = 50
-    static let topicPageSize = 100
+    /// The most sessions read for the day filter, so it covers the recent past without scanning
+    /// the whole history.
+    static let dayChoiceSessionLimit = 400
     /// Entries loaded at once, and loaded again each time the list is scrolled to its end.
     static let entryPageSize = 200
     static let searchLimit = 200
@@ -27,32 +30,25 @@ public final class ClipboardModel {
     let services: ClipboardServices
     let thumbnails: ThumbnailCache
 
-    // MARK: - Sidebar
+    // MARK: - Filters
 
-    public private(set) var mode = ClipboardMode.days
     public private(set) var entityChoices: [EntityChoice] = []
     public private(set) var entityFilter: EntityFilter?
-    public private(set) var selectedItem = SidebarItem.all
-    public private(set) var collapsedDays: Set<Date> = []
-    public private(set) var expandedTopics: Set<Int64> = []
-
-    var timeline = DayTimeline()
-    var daysExhausted = false
-    var topicList: [TopicSummary] = []
-    var topicLimit = ClipboardModel.topicPageSize
-    var topicSessions: [Int64: [SessionSummary]] = [:]
-
-    // MARK: - Entries
-
+    /// The days with a session, newest first (only sessions of the entity filter).
+    public private(set) var dayChoices: [DayChoice] = []
+    /// Midnight of the chosen day, nil for every day.
+    public private(set) var dayFilter: Date?
     public private(set) var pasteboardChoices: [NamedPasteboard] = []
     public private(set) var pasteboardFilterID: Int64?
     /// The topics offered by the topic filter (only those with a session of the entity filter).
     public private(set) var topicFilterChoices: [TopicSummary] = []
     public private(set) var topicFilterID: Int64?
+
+    // MARK: - Entries
+
     public private(set) var query = ""
     public private(set) var rows: [EntryRow] = []
     public internal(set) var selectedRowID: Int?
-    var entryCursor: SessionEntry?
     var entriesExhausted = true
     /// How many hits the current search or scope shows; it grows by a page each time the end of
     /// the list is reached.
@@ -63,6 +59,9 @@ public final class ClipboardModel {
     public internal(set) var detail: EntryDetail?
     /// The session and topic of the shown entry's newest copy.
     private(set) var detailSession: EntryInfo.Session?
+    /// The ids behind `detailSession`, for the actions on the session and its topic.
+    public private(set) var detailSessionID: Int64?
+    public private(set) var detailTopicID: Int64?
     public internal(set) var parkedSecret: ParkedSecret?
     public internal(set) var pasteboardMemberships: Set<Int64> = []
     public internal(set) var lastDeletedID: Int64?
@@ -94,7 +93,6 @@ public final class ClipboardModel {
         pasteboards = PasteboardStore(database: database)
         self.services = services
         self.calendar = calendar
-        timeline = DayTimeline(calendar: calendar)
     }
 
     // MARK: - Previews
@@ -123,25 +121,11 @@ public final class ClipboardModel {
         .joined(separator: "\n")
     }
 
-    public var sidebarRows: [SidebarRow] {
-        var result: [SidebarRow] = [.all]
-        switch mode {
-        case .days:
-            for section in timeline.sections {
-                let isExpanded = !collapsedDays.contains(section.day)
-                result.append(.day(section, isExpanded: isExpanded))
-                if isExpanded { result += section.sessions.map(SidebarRow.session) }
-            }
-        case .topics:
-            for topic in topicList {
-                let isExpanded = expandedTopics.contains(topic.id)
-                result.append(.topic(topic, isExpanded: isExpanded))
-                if isExpanded {
-                    result += (topicSessions[topic.id] ?? []).map(SidebarRow.session)
-                }
-            }
-        }
-        return result
+    /// The rows under day headers, newest day first. A search lists its hits by relevance, which
+    /// day headers would break up, so a search shows one group without headers.
+    public var groups: [EntryGroup] {
+        trimmedQuery.isEmpty
+            ? EntryGroup.byDay(rows, calendar: calendar) : EntryGroup.ungrouped(rows)
     }
 
     /// Whether the Pasteboards module is on. While it is off the pasteboard filter and the
@@ -164,21 +148,15 @@ public final class ClipboardModel {
 
     public var selectedRow: EntryRow? { rows.first { $0.id == selectedRowID } }
 
-    public var canLoadMoreSessions: Bool {
-        switch mode {
-        case .days: !daysExhausted
-        case .topics: topicList.count >= topicLimit
-        }
-    }
-
     // MARK: - Showing
 
-    /// Starts over: an empty search, fresh lists and a fingerprint to compare changes with.
+    /// Starts over: an empty search, fresh lists and a fingerprint to compare changes with. The
+    /// filters stay as the user left them, as far as they still exist.
     public func open() {
         query = ""
         lastDeletedID = nil
         reloadChoices()
-        reloadSidebar()
+        updateBaseHeader()
         reloadRows()
         shownChangeToken = try? browser.changeToken()
     }
@@ -203,15 +181,9 @@ public final class ClipboardModel {
     /// Reloads the lists and puts the selection back.
     func refreshKeepingView() {
         let keptContentID = selectedRow?.row.contentID
+        // A merged topic is gone from the choices, and the filter on it is dropped there.
         reloadChoices()
-        reloadSidebar()
-        // A merged topic is gone; keeping it selected would show an empty list.
-        if case .topic(let id) = selectedItem, topicList.count < topicLimit,
-            !topicList.contains(where: { $0.id == id })
-        {
-            selectedItem = .all
-        }
-        baseHeader = header(for: selectedItem)
+        updateBaseHeader()
         reloadRows()
         if let keptContentID { reselect(contentID: keptContentID) }
     }
@@ -237,6 +209,7 @@ public final class ClipboardModel {
         }
         reloadPasteboardChoices()
         reloadTopicFilterChoices()
+        reloadDayChoices()
     }
 
     /// Rebuilds the topic filter choices and keeps the chosen topic if it still exists, for
@@ -266,108 +239,44 @@ public final class ClipboardModel {
         }
     }
 
-    // MARK: - Sidebar
-
-    /// Starts over with the first page of the current mode.
-    func reloadSidebar() {
-        timeline = DayTimeline(calendar: calendar)
-        daysExhausted = false
-        topicLimit = Self.topicPageSize
-        topicList = []
-        switch mode {
-        case .days: loadMoreSessions()
-        case .topics: reloadTopics()
-        }
-    }
-
-    /// The next page of days or topics; the sidebar asks for it when its last row shows.
-    public func loadMoreSessions() {
-        switch mode {
-        case .days: loadMoreDays()
-        case .topics: loadMoreTopics()
-        }
-    }
-
-    private func loadMoreDays() {
-        guard mode == .days, !daysExhausted else { return }
+    /// Rebuilds the day choices from the newest sessions and keeps the chosen day if it is still
+    /// among them.
+    func reloadDayChoices() {
+        var timeline = DayTimeline(calendar: calendar)
         do {
-            let page = try browser.sessions(
-                limit: Self.sessionPageSize, after: timeline.last, entity: entityFilter)
-            if page.count < Self.sessionPageSize { daysExhausted = true }
-            timeline.append(page)
+            while timeline.sessionCount < Self.dayChoiceSessionLimit {
+                let page = try browser.sessions(
+                    limit: Self.sessionPageSize, after: timeline.last, entity: entityFilter)
+                timeline.append(page)
+                if page.count < Self.sessionPageSize { break }
+            }
         } catch {
-            daysExhausted = true
             Self.logger.error("Days failed: \(String(describing: error), privacy: .public)")
         }
-    }
-
-    private func reloadTopics() {
-        do {
-            let loaded = try browser.topics(limit: topicLimit, entity: entityFilter)
-            // A topic whose summary changed has other sessions than the ones kept.
-            let known = Dictionary(uniqueKeysWithValues: topicList.map { ($0.id, $0) })
-            for topic in loaded where known[topic.id] != topic { topicSessions[topic.id] = nil }
-            topicList = loaded
-            topicSessions = topicSessions.filter { id, _ in loaded.contains { $0.id == id } }
-            for id in expandedTopics where topicSessions[id] == nil { loadSessions(ofTopic: id) }
-        } catch {
-            Self.logger.error("Topics failed: \(String(describing: error), privacy: .public)")
+        dayChoices = timeline.sections.map {
+            DayChoice(day: $0.day, sessionCount: $0.sessions.count)
+        }
+        if let day = dayFilter, !dayChoices.contains(where: { $0.day == day }) {
+            dayFilter = nil
         }
     }
 
-    private func loadMoreTopics() {
-        guard mode == .topics, topicList.count >= topicLimit else { return }
-        topicLimit += Self.topicPageSize
-        reloadTopics()
-    }
+    // MARK: - Filters
 
-    private func loadSessions(ofTopic id: Int64) {
-        do {
-            topicSessions[id] = try browser.sessions(inTopic: id, entity: entityFilter)
-        } catch {
-            Self.logger.error(
-                "Topic sessions failed: \(String(describing: error), privacy: .public)")
-            topicSessions[id] = []
-        }
-    }
-
-    public func toggleDay(_ day: Date) {
-        if collapsedDays.contains(day) {
-            collapsedDays.remove(day)
-        } else {
-            collapsedDays.insert(day)
-        }
-    }
-
-    public func toggleTopic(_ id: Int64) {
-        if expandedTopics.contains(id) {
-            expandedTopics.remove(id)
-        } else {
-            expandedTopics.insert(id)
-            if topicSessions[id] == nil { loadSessions(ofTopic: id) }
-        }
-    }
-
-    public func setMode(_ newMode: ClipboardMode) {
-        guard newMode != mode else { return }
-        mode = newMode
-        selectedItem = .all
-        baseHeader = ""
-        exportNote = ""
-        reloadSidebar()
-        reloadRows()
+    /// Narrows the entries to those copied on this day (midnight, as in `dayChoices`), together
+    /// with the topic, the entity and pasteboard filters and the search. Nil shows every day.
+    public func setDayFilter(_ day: Date?) {
+        guard day != dayFilter else { return }
+        dayFilter = day
+        filtersChanged()
     }
 
     public func setEntityFilter(_ filter: EntityFilter?) {
         guard filter != entityFilter else { return }
         entityFilter = filter
         reloadTopicFilterChoices()
-        topicSessions = [:]
-        selectedItem = .all
-        baseHeader = ""
-        exportNote = ""
-        reloadSidebar()
-        reloadRows()
+        reloadDayChoices()
+        filtersChanged()
     }
 
     public func setPasteboardFilter(id: Int64?) {
@@ -375,85 +284,39 @@ public final class ClipboardModel {
         reloadRows()
     }
 
-    /// Narrows the entries to those copied in a session of this topic, together with the
-    /// selection, the search and the pasteboard filter.
-    ///
-    /// Why it exists next to the "Nach Themen" view: that view only selects one topic in the
-    /// sidebar and replaces the day grouping. The filter works in either view, so a topic can be
-    /// combined with a day or session, a pasteboard and the search, and it stays when the
-    /// sidebar is switched. The entity filter narrows the offered topics.
-    ///
-    /// A topic chosen in the sidebar is the more specific choice, so the two never disagree:
-    /// choosing one clears the other.
+    /// Narrows the entries to those copied in a session of this topic, together with the day,
+    /// the pasteboard filter and the search. The entity filter narrows the offered topics.
     public func setTopicFilter(id: Int64?) {
         guard id != topicFilterID else { return }
         topicFilterID = id
-        if id != nil, case .topic = selectedItem {
-            selectedItem = .all
-            baseHeader = ""
-            exportNote = ""
-        }
-        reloadRows()
+        filtersChanged()
     }
 
-    public func select(_ item: SidebarItem) {
-        selectedItem = item
-        if case .topic = item { topicFilterID = nil }
-        baseHeader = header(for: item)
+    /// A day or topic filter changed: the note of the earlier scope no longer applies.
+    private func filtersChanged() {
         exportNote = ""
+        updateBaseHeader()
         reloadRows()
     }
 
     // MARK: - Headers
 
-    private func session(withID id: Int64) -> SessionSummary? {
-        for section in timeline.sections {
-            if let found = section.sessions.first(where: { $0.id == id }) { return found }
+    /// Rebuilds the line above the list that says what the day and topic filters show.
+    func updateBaseHeader() {
+        let format = ClipboardFormat(calendar: calendar)
+        var lines: [String] = []
+        if let day = dayFilter {
+            let count = dayChoices.first { $0.day == day }?.sessionCount ?? 0
+            lines.append(
+                "\(format.dayTitle(day)) · " + (count == 1 ? "1 Session" : "\(count) Sessions"))
         }
-        for sessions in topicSessions.values {
-            if let found = sessions.first(where: { $0.id == id }) { return found }
-        }
-        return nil
-    }
-
-    private func header(for item: SidebarItem) -> String {
-        let format = ClipboardFormat()
-        switch item {
-        case .all:
-            return ""
-        case .day(let day):
-            guard let section = timeline.sections.first(where: { $0.day == day }) else {
-                return format.dayTitle(day)
-            }
-            let count = section.sessions.count
-            // The last day may continue on pages that are not loaded yet.
-            let isIncomplete = section == timeline.sections.last && !daysExhausted
-            let sessionCount =
-                count == 1 && !isIncomplete
-                ? "1 Session" : "\(count)\(isIncomplete ? "+" : "") Sessions"
-            return "\(format.dayTitle(day)) · \(sessionCount)"
-        case .session(let id):
-            return session(withID: id).map(sessionHeader) ?? ""
-        case .topic(let id):
-            guard let topic = topicList.first(where: { $0.id == id }) else { return "" }
+        if let topic = topicFilterChoices.first(where: { $0.id == topicFilterID }) {
             let words = topic.keywords.joined(separator: ", ")
-            return "\(topic.label) · \(format.topicSubtitle(topic))"
-                + (words.isEmpty ? "" : "\nBegriffe: \(words)")
+            lines.append(
+                "\(topic.label) · \(format.topicSubtitle(topic))"
+                    + (words.isEmpty ? "" : "\nBegriffe: \(words)"))
         }
-    }
-
-    private func sessionHeader(_ session: SessionSummary) -> String {
-        let format = ClipboardFormat()
-        var header = "\(format.dateTime(session.startedAt)) · \(session.explanation)"
-        do {
-            if let topic = try browser.topicInfo(ofSession: session.id) {
-                header += "\nThema: \(topic.label) – \(topic.reason)"
-                if topic.isLocked { header += " (von Hand zugeordnet)" }
-            }
-        } catch {
-            Self.logger.error("Topic info failed: \(String(describing: error), privacy: .public)")
-        }
-        return header
+        baseHeader = lines.joined(separator: "\n")
     }
 
     // MARK: - Entries
@@ -466,32 +329,14 @@ public final class ClipboardModel {
 
     var trimmedQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    /// Whether the list shows the entries of one session in order, so more pages can follow.
-    private var isPagedSession: Bool {
-        if trimmedQuery.isEmpty, pasteboardFilterID == nil, topicFilterID == nil,
-            case .session = selectedItem
-        {
-            return true
-        }
-        return false
-    }
-
     func reloadRows() {
-        let format = ClipboardFormat()
-        entryCursor = nil
+        let format = ClipboardFormat(calendar: calendar)
         entriesExhausted = true
         searchRowLimit = Self.searchLimit
         do {
-            if isPagedSession, case .session(let id) = selectedItem {
-                let page = try browser.entries(inSession: id, limit: Self.entryPageSize)
-                setRows(page.map { ClipboardRow(entry: $0, format: format) })
-                entryCursor = page.last
-                entriesExhausted = page.count < Self.entryPageSize
-            } else {
-                let hits = try searchHits(limit: searchRowLimit)
-                setRows(hits.map { ClipboardRow(hit: $0, format: format) })
-                entriesExhausted = hits.count < searchRowLimit
-            }
+            let hits = try searchHits(limit: searchRowLimit)
+            setRows(hits.map { ClipboardRow(hit: $0, format: format) })
+            entriesExhausted = hits.count < searchRowLimit
         } catch {
             Self.logger.error("Entries failed: \(String(describing: error), privacy: .public)")
             setRows([])
@@ -513,41 +358,19 @@ public final class ClipboardModel {
     }
 
     private func searchHits(limit: Int) throws -> [SearchHit] {
-        var filter = selectedItem.scope.filter(limit: limit)
+        var filter =
+            dayFilter.map { ClipboardScope.day($0).filter(limit: limit, calendar: calendar) }
+            ?? SearchFilter(limit: limit)
         filter.pasteboardID = pasteboardFilterID
-        if let topicFilterID { filter.topicID = topicFilterID }
+        filter.topicID = topicFilterID
         return try search.search(trimmedQuery, filter: filter)
     }
 
-    /// The next page of entries; the list asks for it when its last row shows. A session's
-    /// entries come page by page after the last one shown; other lists (a day, a topic, a
-    /// search, a pasteboard) ask the search again for one more page of hits, which keeps the
-    /// rows already shown and their selection.
+    /// The next page of entries; the list asks for it when its last row shows. The search is
+    /// asked again for one more page of hits, which keeps the rows already shown and their
+    /// selection.
     public func loadMoreEntries() {
         guard !entriesExhausted else { return }
-        guard isPagedSession, case .session(let id) = selectedItem else {
-            loadMoreHits()
-            return
-        }
-        do {
-            let page = try browser.entries(
-                inSession: id, limit: Self.entryPageSize, after: entryCursor)
-            let format = ClipboardFormat()
-            entriesExhausted = page.count < Self.entryPageSize
-            guard let last = page.last else { return }
-            entryCursor = last
-            let start = rows.count
-            rows += page.enumerated().map {
-                EntryRow(
-                    id: start + $0.offset, row: ClipboardRow(entry: $0.element, format: format))
-            }
-        } catch {
-            entriesExhausted = true
-            Self.logger.error("More entries failed: \(String(describing: error), privacy: .public)")
-        }
-    }
-
-    private func loadMoreHits() {
         let limit = searchRowLimit + Self.searchLimit
         do {
             let hits = try searchHits(limit: limit)
@@ -579,6 +402,8 @@ public final class ClipboardModel {
     func showNoDetail() {
         detail = nil
         detailSession = nil
+        detailSessionID = nil
+        detailTopicID = nil
         parkedSecret = nil
         snippetNote = ""
         noteNote = ""
@@ -612,10 +437,15 @@ public final class ClipboardModel {
 
     /// The session of the newest copy and its topic, nil when the entry has none or they cannot be read.
     private func loadSessionInfo(for entry: EntryDetail) -> EntryInfo.Session? {
+        detailSessionID = nil
+        detailTopicID = nil
         guard let sessionID = entry.occurrences.first?.sessionID else { return nil }
         do {
             guard let session = try browser.session(withID: sessionID) else { return nil }
-            let topic = try browser.topicInfo(ofSession: sessionID).map {
+            let topicInfo = try browser.topicInfo(ofSession: sessionID)
+            detailSessionID = sessionID
+            detailTopicID = topicInfo?.topicID
+            let topic = topicInfo.map {
                 EntryInfo.topic(label: $0.label, reason: $0.reason, isManual: $0.isLocked)
             }
             return EntryInfo.Session(change: session.explanation, topic: topic)
