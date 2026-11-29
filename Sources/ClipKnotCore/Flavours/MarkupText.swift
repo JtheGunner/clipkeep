@@ -6,7 +6,9 @@ import Foundation
 enum MarkupText {
     private static let tagPattern = try! NSRegularExpression(pattern: #"<[^>]*>"#)
     private static let entityPattern = try! NSRegularExpression(
-        pattern: #"&(?:#([0-9]{1,7})|#[xX]([0-9a-fA-F]{1,6})|([A-Za-z][A-Za-z0-9]{1,31}));"#)
+        pattern: #"&(?:#([0-9]{1,7});?|#[xX]([0-9a-fA-F]{1,6});?|([A-Za-z][A-Za-z0-9]{1,31});)"#)
+    private static let commentPattern = try! NSRegularExpression(
+        pattern: #"<!--(.*?)-->"#, options: [.dotMatchesLineSeparators])
 
     /// Every named entity that stands for an ASCII character. Any other name stands for a
     /// non-ASCII character, which cannot be part of an ASCII token and is replaced by U+FFFD.
@@ -54,6 +56,14 @@ enum MarkupText {
         return code.flatMap(Unicode.Scalar.init).map { String(Character($0)) } ?? "\u{FFFD}"
     }
 
+    /// The bodies of the HTML comments, which no tag-stripped variant keeps.
+    static func commentBodies(_ text: String) -> String {
+        let whole = NSRange(text.startIndex..., in: text)
+        return commentPattern.matches(in: text, range: whole).compactMap {
+            Range($0.range(at: 1), in: text).map { String(text[$0]) }
+        }.joined(separator: "\n")
+    }
+
     /// The text with every tag replaced by `separator`.
     static func removingTags(_ text: String, separator: String) -> String {
         tagPattern.stringByReplacingMatches(
@@ -68,6 +78,8 @@ enum MarkupText {
         let characters = Array(source.unicodeScalars)
         var result = String.UnicodeScalarView()
         var index = 0
+        // `\ucN` sets how many characters follow a `\uN` as its fallback; the default is one.
+        var fallbackLength = 1
         func isLetter(_ scalar: Unicode.Scalar) -> Bool {
             (scalar.value >= 65 && scalar.value <= 90)
                 || (scalar.value >= 97 && scalar.value <= 122)
@@ -112,13 +124,15 @@ enum MarkupText {
                     switch word {
                     case "par", "line": result.append("\n")
                     case "tab": result.append("\t")
+                    case "uc":
+                        fallbackLength = Int(number).map { max($0, 0) } ?? 1
                     case "u":
                         if let value = Int32(number) {
                             let code = value < 0 ? Int(value) + 65_536 : Int(value)
                             result.append(Unicode.Scalar(UInt32(code)) ?? "\u{FFFD}")
                         }
-                        // The fallback character after `\uN` (usually "?") is not text.
-                        if index < characters.count { index += 1 }
+                        // The fallback characters after `\uN` (usually "?") are not text.
+                        index = min(index + fallbackLength, characters.count)
                     default: break
                     }
                 } else {

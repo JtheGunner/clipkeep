@@ -49,9 +49,14 @@ public struct FlavourVetting: Sendable {
         if type == RichFlavour.html {
             let decoded = MarkupText.decodingEntities(source)
             markupVariants.append(decoded)
+            // Tags go before the entities in the second pair: `&lt;token&gt;` decodes to something
+            // that looks like a tag and would vanish from the first pair.
             textVariants = [
                 MarkupText.removingTags(decoded, separator: ""),
                 MarkupText.removingTags(decoded, separator: " "),
+                MarkupText.decodingEntities(MarkupText.removingTags(source, separator: "")),
+                MarkupText.decodingEntities(MarkupText.removingTags(source, separator: " ")),
+                MarkupText.commentBodies(decoded),
             ]
         } else {
             textVariants = [MarkupText.plainText(ofRTF: source)]

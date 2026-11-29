@@ -4,6 +4,17 @@ import Testing
 
 @testable import ClipKnotCore
 
+private final class Locked<Value>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: Value
+
+    init(_ value: Value) { stored = value }
+
+    var value: Value { lock.withLock { stored } }
+
+    func withValue(_ change: (inout Value) -> Void) { lock.withLock { change(&stored) } }
+}
+
 private let anthropicKey = "sk-ant-api03-ABCDEFGHIJKLMNOPQRSTUVWX"
 
 private func html(_ body: String) -> [String: Data] {
@@ -50,6 +61,21 @@ private func rtf(_ body: String) -> [String: Data] {
         #expect(vetting.accepted(html(body)).isEmpty)
     }
 
+    @Test(arguments: [
+        "<p>&lt;Zq8vN2mXk4Lp9RtWb7YcD3fGh6JsA1eU&gt;</p>",
+        "<p>hi</p><!-- Zq8vN2mXk4Lp9RtWb7YcD3fGh6JsA1eU -->",
+        "<p>ghp&#95abcdefghijklmnopqrstuvwxyz0123456789</p>",
+    ])
+    func aTokenHiddenByEntityOrderOrACommentDropsTheFlavour(body: String) {
+        #expect(vetting.accepted(html(body)).isEmpty)
+    }
+
+    @Test func anRTFUnicodeEscapeWithoutAFallbackCharacterIsDecodedInFull() {
+        let body = "\\uc0 ghp\\u95abcdefghijklmnopqrstuvwxyz0123456789"
+
+        #expect(vetting.accepted(rtf(body)).isEmpty)
+    }
+
     @Test func aBase64DataURIDropsTheFlavour() {
         let flavours = html("<a href=\"data:text/plain;base64,c2VjcmV0\">x</a>")
 
@@ -58,19 +84,13 @@ private func rtf(_ body: String) -> [String: Data] {
 
     @Test(arguments: [
         "key \(anthropicKey)",
-        "key sk-ant-api03-ABCDEFGHIJ\\par KLMNOPQRSTUVWX",
         "ghp\\'5fabcdefghijklmnopqrstuvwxyz0123456789",
         "ghp\\u95?abcdefghijklmnopqrstuvwxyz0123456789",
         "ghp_abcdefghijklmnopqrstu\nvwxyz0123456789",
         "{\\v ghp_abcdefghijklmnopqrstuvwxyz0123456789}",
     ])
     func aSecretAnywhereInRTFDropsTheFlavour(body: String) {
-        let accepted = vetting.accepted(rtf(body))
-
-        // "\par" splitting a token puts a line break inside it, which is not a join: the
-        // detector sees two halves, so that case only needs to be safe, not dropped.
-        if body.contains("\\par") { return }
-        #expect(accepted.isEmpty)
+        #expect(vetting.accepted(rtf(body)).isEmpty)
     }
 
     @Test func anEmbeddedRTFObjectDropsTheFlavour() {
@@ -342,6 +362,23 @@ private func rtf(_ body: String) -> [String: Data] {
         OwnCopyWriter(pasteboard: pasteboard).copy("hi")
 
         #expect(pasteboard.data(forType: .html) == nil)
+    }
+
+    @Test func aRichPasteWaitsTwiceAsLongBeforeTheClipboardIsRestored() async {
+        let pasteboard = makePasteboard()
+        defer { pasteboard.releaseGlobally() }
+        let waits = Locked<[Duration]>([])
+        let coordinator = PasteCoordinator(
+            writer: OwnCopyWriter(pasteboard: pasteboard), system: AlwaysReadyPasteSystem(),
+            restoreDelay: .milliseconds(100),
+            sleep: { duration in waits.withValue { $0.append(duration) } })
+        let target = PasteTarget(processID: 1, bundleID: nil)
+
+        await coordinator.paste(.text("a"), into: target, restorePrevious: true)
+        await coordinator.paste(
+            .richText("a", html("<b>a</b>")), into: target, restorePrevious: true)
+
+        #expect(waits.value == [.milliseconds(100), .milliseconds(200)])
     }
 
     @Test func richTextIsPastedWithItsFlavours() async {
