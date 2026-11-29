@@ -292,7 +292,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             database: database, search: SearchService(database: database),
             filters: { try CustomFilterStore(settings: settings).load().filters },
             pipeline: pipeline, clipboard: SystemScriptClipboard(), isException: isException)
-        let server = ScriptSocketServer(socketURL: scriptSocketURL(), handler: handler)
+        let server = ScriptSocketServer(
+            socketURL: scriptSocketURL(), handler: handler, isEnabled: { interfaceSwitch.isOn })
         let runner = ScriptInterfaceRunner(
             interfaceSwitch: interfaceSwitch, server: server, logger: logger)
         runner.apply()
