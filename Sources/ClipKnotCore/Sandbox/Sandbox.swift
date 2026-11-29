@@ -7,11 +7,18 @@ public struct Sandbox: Equatable, Sendable {
 
     public let directory: URL
 
-    /// The sandbox named by the environment, or nil for a normal launch. A relative or empty path
-    /// is ignored: a typo must never move the data to an unexpected place.
-    public init?(environment: [String: String]) {
-        guard let path = environment[Self.environmentKey], path.hasPrefix("/") else {
-            return nil
+    public enum SandboxError: Error, Equatable {
+        /// The variable is set but is not an absolute path.
+        case invalidDirectory(String)
+    }
+
+    /// The sandbox named by the environment, or nil for a normal launch (variable not set). A
+    /// variable that is set but not an absolute path fails closed: falling back to a normal
+    /// launch would put a typo's run on the real data and the real Keychain.
+    public init?(environment: [String: String]) throws {
+        guard let path = environment[Self.environmentKey] else { return nil }
+        guard path.hasPrefix("/"), path.count > 1 else {
+            throw SandboxError.invalidDirectory(path)
         }
         directory = URL(fileURLWithPath: path, isDirectory: true)
     }

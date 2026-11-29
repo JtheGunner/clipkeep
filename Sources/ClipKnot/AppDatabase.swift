@@ -11,7 +11,7 @@ enum AppDatabase {
         -> Database
     {
         // A developer run with its own data: no Keychain, no real data (see `Sandbox`).
-        if let sandbox = Sandbox(environment: ProcessInfo.processInfo.environment) {
+        if let sandbox = try Sandbox(environment: ProcessInfo.processInfo.environment) {
             return try sandbox.openDatabase()
         }
         let supportRoot = try FileManager.default.url(

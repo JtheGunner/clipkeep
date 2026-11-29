@@ -10,24 +10,33 @@ import Testing
     }
 
     @Test func theEnvironmentSwitchesTheSandboxOn() {
-        let sandbox = Sandbox(environment: [Sandbox.environmentKey: "/tmp/clipknot-sandbox"])
+        let sandbox = try? Sandbox(environment: [Sandbox.environmentKey: "/tmp/clipknot-sandbox"])
         #expect(sandbox?.directory.path == "/tmp/clipknot-sandbox")
     }
 
-    @Test func aNormalLaunchHasNoSandbox() {
-        #expect(Sandbox(environment: [:]) == nil)
+    @Test func aNormalLaunchHasNoSandbox() throws {
+        #expect(try Sandbox(environment: [:]) == nil)
     }
 
-    @Test func aRelativeOrEmptyPathIsIgnored() {
-        #expect(Sandbox(environment: [Sandbox.environmentKey: "data"]) == nil)
-        #expect(Sandbox(environment: [Sandbox.environmentKey: ""]) == nil)
+    @Test func aRelativeEmptyOrRootPathFailsClosed() {
+        for path in ["data", "", "/"] {
+            #expect(throws: Sandbox.SandboxError.invalidDirectory(path)) {
+                try Sandbox(environment: [Sandbox.environmentKey: path])
+            }
+        }
     }
 
     @Test func theFirstOpenFillsTheDemoDataAndTheSecondKeepsIt() throws {
         let directory = makeDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let sandbox = try #require(
-            Sandbox(environment: [Sandbox.environmentKey: directory.path]))
+            try Sandbox(environment: [Sandbox.environmentKey: directory.path]))
+        let mode = try { () throws -> Int? in
+            _ = try sandbox.openDatabase()
+            return try FileManager.default.attributesOfItem(atPath: directory.path)[
+                .posixPermissions] as? Int
+        }()
+        #expect(mode == 0o700)
 
         let first = try sandbox.openDatabase()
         let snippetCount = try SnippetStore(database: first).count()
@@ -44,8 +53,15 @@ import Testing
         let directory = makeDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let database = try #require(
-            Sandbox(environment: [Sandbox.environmentKey: directory.path])
+            try Sandbox(environment: [Sandbox.environmentKey: directory.path])
         ).openDatabase()
+        let history = try database.read { connection in
+            try connection.query("SELECT kind, text FROM contents") { ($0.text(0), $0.text(1)) }
+        }
+        #expect(history.count == DemoData.copies.count + 1)
+        #expect(history.contains { $0.0 == ContentKind.image.rawValue })
+        #expect(history.contains { $0.0 == ContentKind.phone.rawValue })
+        #expect(history.contains { $0.0 == ContentKind.command.rawValue })
         let pasteboards = PasteboardStore(database: database)
         let work = try #require(try pasteboards.list().first { $0.name == "Arbeit" })
         let entries = try pasteboards.entries(in: work.id)
@@ -76,6 +92,12 @@ import Testing
         #expect(throws: KeyStoreError.corruptKey) {
             try FileDatabaseKeyStore(url: file).loadOrCreateKey()
         }
+    }
+
+    @Test func theSandboxLoginItemNeverRegisters() throws {
+        let service = SandboxLoginItemService()
+        try service.setEnabled(true)
+        #expect(service.status == .disabled)
     }
 
     @Test func theInMemoryVaultStoresReadsAndDeletes() throws {

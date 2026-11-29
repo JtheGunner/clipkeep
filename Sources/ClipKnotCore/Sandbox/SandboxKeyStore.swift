@@ -53,3 +53,12 @@ public final class InMemorySecretVault: SecretVault, @unchecked Sendable {
         lock.withLock { Array(secrets.keys).sorted() }
     }
 }
+
+/// A login item that is never registered, for sandbox runs.
+public struct SandboxLoginItemService: LoginItemService {
+    public init() {}
+
+    public var status: LoginItemStatus { .disabled }
+
+    public func setEnabled(_ enabled: Bool) throws {}
+}

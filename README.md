@@ -99,11 +99,12 @@ To look at the app without touching your real data, run it as a sandbox: its own
 
 ```bash
 ./scripts/sandbox.sh start --fresh   # build, reset the data, start
+./scripts/sandbox.sh area 3          # select a sidebar area (1-7)
 ./scripts/sandbox.sh shot overview   # save a screenshot of the window to build/sandbox/shots/
 ./scripts/sandbox.sh stop
 ```
 
-The sandbox is switched on by the environment variable `CLIPKNOT_SANDBOX_DIR` (an absolute path), which only the script sets. Taking screenshots needs the Screen Recording permission for your terminal.
+The sandbox is switched on by the environment variable `CLIPKNOT_SANDBOX_DIR` (an absolute path), which only the script sets. Selecting an area needs the Accessibility permission and taking screenshots the Screen Recording permission for your terminal.
 
 ---
 
