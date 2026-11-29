@@ -126,6 +126,9 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSOutlineViewDa
     private let allNode = AllNode()
     private let rightSplit = NSSplitView()
     private let detailSplit = NSSplitView()
+    private let detailPreview = PreviewIconView(maxPixel: 1_600)
+    private var detailPreviewHeight: NSLayoutConstraint?
+    private var detailPreviewGap: NSLayoutConstraint?
     private let outline = DisclosureOutlineView()
     private let outlineScroll = NSScrollView()
     private let headerLabel = NSTextField(wrappingLabelWithString: "")
@@ -580,9 +583,21 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSOutlineViewDa
             contentScroll, by: .tertiarySystemFill, cornerRadius: Metrics.Radius.card)
         let contentHost = NSView()
         contentCard.translatesAutoresizingMaskIntoConstraints = false
+        contentHost.addSubview(detailPreview)
         contentHost.addSubview(contentCard)
+        // The preview takes no room until a colour or an image is selected.
+        let previewHeight = detailPreview.heightAnchor.constraint(equalToConstant: 0)
+        let previewGap = contentCard.topAnchor.constraint(
+            equalTo: detailPreview.bottomAnchor, constant: 0)
+        detailPreviewHeight = previewHeight
+        detailPreviewGap = previewGap
         NSLayoutConstraint.activate([
-            contentCard.topAnchor.constraint(equalTo: contentHost.topAnchor),
+            detailPreview.topAnchor.constraint(equalTo: contentHost.topAnchor),
+            detailPreview.leadingAnchor.constraint(
+                equalTo: contentHost.leadingAnchor, constant: Metrics.Space.m),
+            detailPreview.trailingAnchor.constraint(
+                equalTo: contentHost.trailingAnchor, constant: -Metrics.Space.m),
+            previewHeight, previewGap,
             contentCard.leadingAnchor.constraint(
                 equalTo: contentHost.leadingAnchor, constant: Metrics.Space.m),
             contentCard.trailingAnchor.constraint(
@@ -1256,9 +1271,29 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSOutlineViewDa
         -> NSView?
     {
         let entry = rows[row]
-        return Self.listCell(
-            Self.twoLines(entry.title, entry.subtitle),
-            icon: Symbols.typeIcon(entry.symbolName, named: entry.typeName))
+        let text = Self.twoLines(entry.title, entry.subtitle)
+        return Self.listCell(text, icon: leadingView(for: entry, text: text))
+    }
+
+    /// The type icon, or the colour swatch or image thumbnail of a colour or image entry. An image's
+    /// pixel size is added to the subtitle once its thumbnail is made.
+    private func leadingView(for entry: HistoryRow, text: NSView) -> NSView {
+        guard entry.preview != .none else {
+            return Symbols.typeIcon(entry.symbolName, named: entry.typeName)
+        }
+        let side = Metrics.Pane.listPreview
+        let view = PreviewIconView(maxPixel: Int(side) * 2)
+        NSLayoutConstraint.activate([
+            view.widthAnchor.constraint(equalToConstant: side),
+            view.heightAnchor.constraint(equalToConstant: side),
+        ])
+        let subtitle = (text as? NSStackView)?.arrangedSubviews.last as? NSTextField
+        let base = entry.subtitle
+        view.show(entry.preview, contentID: entry.contentID, loadImage: loadImage) { size in
+            subtitle?.stringValue = base + " · " + size.label
+        }
+        view.toolTip = entry.typeName
+        return view
     }
 
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
@@ -1400,6 +1435,7 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSOutlineViewDa
         parkedSecret = nil
         snippetNote = ""
         contentView.string = rows.isEmpty ? "Keine Einträge." : "Eintrag auswählen."
+        showDetailPreview(.none, contentID: 0)
         infoView.string = ""
         reloadPasteboardButton()
         updateButtons()
@@ -1420,7 +1456,12 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSOutlineViewDa
                 loaded.kind == ContentKind.secret.rawValue
                 ? try secrets.secret(forContentID: contentID) : nil
             contentView.string = Self.displayedText(of: loaded)
-            infoView.string = info(for: loaded).joined(separator: "\n")
+            let infoText = info(for: loaded).joined(separator: "\n")
+            infoView.string = infoText
+            showDetailPreview(loaded.preview, contentID: contentID) { [weak self] size in
+                guard let self, detail?.contentID == contentID else { return }
+                infoView.string = "Grösse: \(size.label)\n" + infoText
+            }
         } catch {
             Self.logger.error("Detail failed: \(String(describing: error), privacy: .public)")
             showNoDetail()
@@ -1428,6 +1469,18 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSOutlineViewDa
         }
         reloadPasteboardButton()
         updateButtons()
+    }
+
+    /// Shows the colour or image large above the text, or nothing for other entries.
+    private func showDetailPreview(
+        _ preview: EntryPreview, contentID: Int64, onPixelSize: ((PixelSize) -> Void)? = nil
+    ) {
+        let isShown = preview != .none
+        detailPreviewHeight?.constant = isShown ? Metrics.Pane.detailPreviewHeight : 0
+        detailPreviewGap?.constant = isShown ? Metrics.Space.s : 0
+        detailPreview.isHidden = !isShown
+        detailPreview.show(
+            preview, contentID: contentID, loadImage: loadImage, onPixelSize: onPixelSize)
     }
 
     /// The entry text; an image also shows the text recognised in it, or says that it was kept out.

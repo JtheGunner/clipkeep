@@ -48,6 +48,10 @@ enum Metrics {
         static let childIconGap: CGFloat = 6
         static let parentIconSize: CGFloat = 15
         static let childIconSize: CGFloat = 13
+        /// Side of the colour swatch or image thumbnail in an entry row.
+        static let listPreview: CGFloat = 32
+        /// Height of the colour swatch or image shown large above an entry's text.
+        static let detailPreviewHeight: CGFloat = 200
         static let listMinHeight: CGFloat = 120
         /// The list pane with its header, so the header never reaches the toolbar.
         static let listPaneMinHeight: CGFloat = 200

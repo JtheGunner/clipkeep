@@ -33,6 +33,8 @@ public struct HistoryRow: Sendable, Equatable {
     public let isPinned: Bool
     public let isStarred: Bool
     private let kind: String
+    /// The colour swatch or image thumbnail drawn in place of the type icon.
+    public let preview: EntryPreview
     /// The German name of the entry's type, for tooltips and accessibility.
     public var typeName: String { PaletteRow.typeName(kind) }
     /// The SF Symbol that stands for the entry's type.
@@ -60,16 +62,17 @@ public struct HistoryRow: Sendable, Equatable {
     /// The same row after a pin or star change.
     public func with(isPinned: Bool, isStarred: Bool) -> HistoryRow {
         HistoryRow(
-            contentID: contentID, title: title, info: info, kind: kind, isPinned: isPinned,
-            isStarred: isStarred)
+            contentID: contentID, title: title, info: info, kind: kind, preview: preview,
+            isPinned: isPinned, isStarred: isStarred)
     }
 
     private init(
-        contentID: Int64, title: String, info: String, kind: String, isPinned: Bool,
-        isStarred: Bool
+        contentID: Int64, title: String, info: String, kind: String, preview: EntryPreview,
+        isPinned: Bool, isStarred: Bool
     ) {
         self.contentID = contentID
         self.kind = kind
+        self.preview = preview
         self.title = title
         self.info = info
         self.isPinned = isPinned
@@ -96,10 +99,12 @@ public struct HistoryRow: Sendable, Equatable {
     ) {
         self.contentID = contentID
         self.kind = kind
+        preview = EntryPreview(kind: kind, text: text)
         title = PaletteRow.title(of: String(text.prefix(PaletteRow.maximumTitleLength * 4)))
         var parts = [time]
         if let app { parts.append(app) }
         parts.append(PaletteRow.typeName(kind))
+        if let hex = preview.colorHex { parts.append(hex) }
         info = parts.joined(separator: " · ")
         self.isPinned = isPinned
         self.isStarred = isStarred

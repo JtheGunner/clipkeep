@@ -15,6 +15,8 @@ public struct PaletteRow: Sendable, Equatable {
     public let isSuggested: Bool
     /// Pinned entries are listed first and say so in the subtitle.
     public let isPinned: Bool
+    /// The colour swatch or image thumbnail drawn in place of the type icon.
+    public let preview: EntryPreview
 
     public static let maximumTitleLength = 120
 
@@ -31,6 +33,7 @@ public struct PaletteRow: Sendable, Equatable {
         title = Self.title(of: entry.text)
         isPinned = false
         isSuggested = false
+        preview = EntryPreview(kind: entry.kind, text: entry.text)
         subtitle = ["Kürzel \(entry.shortcut ?? "")", pasteboardName, typeName]
             .joined(separator: " · ")
     }
@@ -43,11 +46,13 @@ public struct PaletteRow: Sendable, Equatable {
         text = hit.text
         title = Self.title(of: hit.text)
         isPinned = hit.isPinned
+        preview = EntryPreview(kind: hit.kind, text: hit.text)
         var parts: [String] = []
         if hit.isPinned { parts.append("angeheftet") }
         if let app = hit.lastAppName { parts.append(app) }
         parts.append(Self.age(of: hit.lastCopiedAt, now: now, calendar: calendar))
         parts.append(Self.typeName(hit.kind))
+        if let hex = preview.colorHex { parts.append(hex) }
         if hit.hasImageText { parts.append("Text aus Bild") }
         if hit.occurrenceCount > 1 { parts.append("\(hit.occurrenceCount)×") }
         subtitle = parts.joined(separator: " · ")
@@ -62,6 +67,7 @@ public struct PaletteRow: Sendable, Equatable {
         title = Self.title(of: queuedText)
         isPinned = false
         isSuggested = false
+        preview = .none
         subtitle = position == 0 ? "Nr. 1 · als Nächstes" : "Nr. \(position + 1)"
     }
 
@@ -76,6 +82,7 @@ public struct PaletteRow: Sendable, Equatable {
         text = snippet.text
         title = Self.title(of: snippet.text)
         isPinned = false
+        preview = .none
         var parts = [Self.age(of: snippet.lastCopiedAt, now: now, calendar: calendar), typeName]
         if snippet.copyCount > 1 { parts.append("\(snippet.copyCount)×") }
         if snippet.variantCount > 1 { parts.append("\(snippet.variantCount) Varianten") }
@@ -90,6 +97,7 @@ public struct PaletteRow: Sendable, Equatable {
         typeName = row.typeName
         symbolName = row.symbolName
         isPinned = row.isPinned
+        preview = row.preview
         isSuggested = true
     }
 
@@ -110,6 +118,7 @@ public struct PaletteRow: Sendable, Equatable {
         title = template.name
         isPinned = false
         isSuggested = false
+        preview = .none
         let count = template.fields.count
         subtitle =
             count == 0 ? "Template" : "Template · \(count) \(count == 1 ? "Feld" : "Felder")"
