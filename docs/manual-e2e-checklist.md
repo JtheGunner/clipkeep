@@ -209,6 +209,16 @@ Needs the Accessibility permission for the paste steps, like section 5b.
 - [ ] "Kein Secret" in the window asks for confirmation and restores the entry as a normal one.
 - [ ] "Exportieren …" asks for a folder (greyed out for "Alle Einträge"), writes a Markdown file for a session, a day and a topic and shows it in the Finder; the window stays responsive during a large export; parked secrets are not in the file.
 
+## 6a. Paging, snippet editing, previews and help
+
+- [ ] With more than 200 clipboard entries in a list (all, a day, a search or a pasteboard filter), the list first holds 200 rows; scrolling to the end loads the next 200 (the selected row stays selected) until none are left. There is no "Zeigt die ersten 200 Treffer" note.
+- [ ] Snippets area: a snippet with several variants shows its count with a stacked-squares icon in the "Varianten" column; a snippet with one text shows nothing there.
+- [ ] "Bearbeiten" turns the text area into an editor; "Speichern" (⌘S) stores the new text of the shown variant, "Abbrechen" (Esc) drops it. Picking another snippet or variant leaves the editor. An empty text, a text with a secret that cannot be removed, a text equal to another variant, and (with several variants) a text with a very different structure are refused with a message in red and keep the editor open. The search finds the new text, not the old one.
+- [ ] Pasteboards area: an image entry shows its thumbnail and a colour entry its swatch, like in the clipboard list; other entries keep their type icon.
+- [ ] Notes area: select a note that is not open as a window and press "Als schwebende Notiz lösen" (toolbar): the note opens as a sticky note, the area shows "Als Fenster geöffnet" for it, and it is open again after a restart. The button is disabled for a note that already is a window and while nothing is selected.
+- [ ] Palette: with the mouse over an image row, a larger preview appears to the left of the palette (to the right when the screen has no room on the left); moving to another row, leaving the list, typing or closing the palette removes it. Other rows show no preview.
+- [ ] Templates area: the text above the editor explains what a template is and how it is used; the field syntax is listed below the editor. The filter window explains what a filter is, how its steps run, and how to apply it.
+
 ## 6b. Modules, export and secret exceptions (Settings area)
 
 - [ ] Settings → "Module" lists Snippets, Notizen, Pasteboards and Templates, all on by default.
