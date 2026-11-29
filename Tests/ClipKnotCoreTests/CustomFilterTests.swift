@@ -313,4 +313,15 @@ import Testing
         try library.importData(Data(document(filters: entry(name: "liste")).utf8))
         #expect(library.filters.map(\.name) == ["Liste", "liste (importiert)"])
     }
+
+    @Test func importRenamesALongExistingNameWithinTheLimit() throws {
+        var library = CustomFilterLibrary()
+        let longName = String(repeating: "x", count: CustomFilterLibrary.maximumNameLength)
+        try library.save(filter(longName))
+        try library.importData(Data(document(filters: entry(name: longName)).utf8))
+        #expect(library.filters.count == 2)
+        #expect(
+            library.filters.allSatisfy { $0.name.count <= CustomFilterLibrary.maximumNameLength })
+        #expect(library.filters[1].name.hasSuffix(" (importiert)"))
+    }
 }

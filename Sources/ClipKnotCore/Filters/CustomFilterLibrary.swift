@@ -201,7 +201,9 @@ public struct CustomFilterLibrary: Equatable, Sendable {
             var fresh = incoming
             fresh.id = UUID()
             if candidate.filters.contains(where: { $0.name.lowercased() == name.lowercased() }) {
-                fresh.name = name + " (importiert)"
+                // Keep the renamed filter within the name limit so a long name still imports.
+                let suffix = " (importiert)"
+                fresh.name = String(name.prefix(Self.maximumNameLength - suffix.count)) + suffix
             }
             do {
                 added.append(try candidate.save(fresh))
