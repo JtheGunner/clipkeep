@@ -155,11 +155,11 @@ import Testing
         let settings = SettingsStore(database: try temp.open())
         let first = try LastFilterStore(settings: settings)
         #expect(first.filter == nil)
-        try first.record(.uppercase)
-        try first.record(.urlEncode)
+        try first.record(.builtIn(.uppercase))
+        try first.record(.builtIn(.urlEncode))
 
-        #expect(first.filter == .urlEncode)
-        #expect(try LastFilterStore(settings: settings).filter == .urlEncode)
+        #expect(first.filter == .builtIn(.urlEncode))
+        #expect(try LastFilterStore(settings: settings).filter == .builtIn(.urlEncode))
     }
 
     @Test func aFilterNameThatNoLongerExistsCountsAsNone() throws {
@@ -168,6 +168,63 @@ import Testing
         let settings = SettingsStore(database: try temp.open())
         try settings.set("removedFilter", for: "paste.lastFilter")
         #expect(try LastFilterStore(settings: settings).filter == nil)
+    }
+}
+
+@Suite struct LastCustomFilterTests {
+    private func makeLibrary() throws -> (CustomFilterLibrary, CustomFilter) {
+        var library = CustomFilterLibrary()
+        let saved = try library.save(
+            CustomFilter(name: "Bang", shortcut: "bg", steps: [.suffix("!")]))
+        return (library, saved)
+    }
+
+    @Test func aCustomFilterIsRememberedAcrossRestartsAndAppliedByItsId() throws {
+        let temp = try TemporaryDatabase()
+        defer { temp.remove() }
+        let settings = SettingsStore(database: try temp.open())
+        let (library, saved) = try makeLibrary()
+        try LastFilterStore(settings: settings).record(.custom(saved.id))
+
+        let loaded = try #require(try LastFilterStore(settings: settings).filter)
+        #expect(loaded == .custom(saved.id))
+        #expect(try loaded.transform(using: library)?("hi") == "hi!")
+    }
+
+    @Test func aRenamedFilterIsStillFoundButADeletedOneCountsAsNone() throws {
+        var (library, saved) = try makeLibrary()
+        saved.name = "Ausruf"
+        try library.save(saved)
+        #expect(try LastFilter.custom(saved.id).transform(using: library)?("a") == "a!")
+
+        try library.delete(id: saved.id)
+        #expect(LastFilter.custom(saved.id).transform(using: library) == nil)
+    }
+
+    @Test func aStoredBuiltInNameStillLoadsAndBrokenValuesCountAsNone() throws {
+        let temp = try TemporaryDatabase()
+        defer { temp.remove() }
+        let settings = SettingsStore(database: try temp.open())
+        try settings.set(TextFilter.uppercase.rawValue, for: "paste.lastFilter")
+        #expect(try LastFilterStore(settings: settings).filter == .builtIn(.uppercase))
+        try settings.set("custom:not-a-uuid", for: "paste.lastFilter")
+        #expect(try LastFilterStore(settings: settings).filter == nil)
+    }
+
+    @Test func theLimitsOfACustomFilterStillApplyToTheLastFilter() throws {
+        var (library, saved) = try makeLibrary()
+        let transform = try #require(LastFilter.custom(saved.id).transform(using: library))
+        let tooLarge = String(repeating: "a", count: CustomFilter.maximumInputBytes + 1)
+        #expect(throws: CustomFilterError.inputTooLarge) { try transform(tooLarge) }
+
+        saved = try library.save(
+            CustomFilter(
+                name: "Grow",
+                steps: [.replace(find: "a", with: String(repeating: "b", count: 1_000))]))
+        let grow = try #require(LastFilter.custom(saved.id).transform(using: library))
+        #expect(throws: CustomFilterError.outputTooLarge) {
+            try grow(String(repeating: "a", count: 5_000))
+        }
     }
 }
 

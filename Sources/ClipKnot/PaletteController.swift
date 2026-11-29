@@ -319,7 +319,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     /// A custom filter that would grow the text beyond its cap pastes nothing and says so; the
     /// palette stays open.
     private func chooseSelected(
-        filter: ((String) throws -> String)? = nil, remember: TextFilter? = nil
+        filter: ((String) throws -> String)? = nil, remember: LastFilter? = nil
     ) {
         let index = table.selectedRow
         guard rows.indices.contains(index) else { return }
@@ -391,7 +391,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     }
 
     /// Keeps the filter for the shortcut that pastes with the filter used last.
-    private func rememberFilter(_ filter: TextFilter) {
+    private func rememberFilter(_ filter: LastFilter) {
         do {
             try lastFilter?.record(filter)
         } catch {
@@ -465,6 +465,14 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
             item.representedObject = filter.id.uuidString
             menu.addItem(item)
         }
+        if custom.contains(where: { $0.shortcut != nil }) {
+            menu.addItem(.separator())
+            let item = NSMenuItem(
+                title: "Kürzel eingeben …", action: #selector(filterShortcutRequested(_:)),
+                keyEquivalent: "")
+            item.target = self
+            menu.addItem(item)
+        }
         let row = table.rect(ofRow: table.selectedRow)
         menu.popUp(positioning: nil, at: NSPoint(x: row.minX, y: row.maxY), in: table)
     }
@@ -472,14 +480,38 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     @objc private func filterPicked(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String, let filter = TextFilter(rawValue: raw)
         else { return }
-        chooseSelected(filter: { filter.apply(to: $0) }, remember: filter)
+        chooseSelected(filter: { filter.apply(to: $0) }, remember: .builtIn(filter))
     }
 
     @objc private func customFilterPicked(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String, let id = UUID(uuidString: raw),
             let filter = customFilters().first(where: { $0.id == id })
         else { return }
-        chooseSelected(filter: { try filter.apply(to: $0) })
+        chooseSelected(filter: { try filter.apply(to: $0) }, remember: .custom(filter.id))
+    }
+
+    /// Asks for the shortcut of a custom filter and applies that filter. An unknown shortcut
+    /// applies nothing and says so.
+    @objc private func filterShortcutRequested(_ sender: NSMenuItem) {
+        let alert = NSAlert()
+        alert.messageText = "Filter-Kürzel eingeben"
+        alert.informativeText = "Das Kürzel eines eigenen Filters (Gross-/Kleinschreibung egal)."
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
+        alert.accessoryView = field
+        alert.addButton(withTitle: "Anwenden")
+        alert.addButton(withTitle: "Abbrechen")
+        alert.window.initialFirstResponder = field
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        let typed = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !typed.isEmpty else { return }
+        guard
+            let filter = CustomFilterLibrary(filters: customFilters()).filter(forShortcut: typed)
+        else {
+            notice.show("Kein Filter mit dem Kürzel «\(typed)».")
+            return
+        }
+        chooseSelected(filter: { try filter.apply(to: $0) }, remember: .custom(filter.id))
     }
 
     /// The front app, unless it is ClipKnot itself: pasting there would land in its own window.

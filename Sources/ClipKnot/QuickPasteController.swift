@@ -11,6 +11,7 @@ final class QuickPasteController {
 
     private let source: QuickPasteSource
     private let lastFilter: LastFilterStore
+    private let customFilters: () -> [CustomFilter]
     private let pasteControl: PasteControl
     private let loadImage: (Int64) throws -> PasteboardImage?
     private let loadFlavours: (Int64) throws -> [String: Data]
@@ -18,7 +19,8 @@ final class QuickPasteController {
     private let notice = NoticeHUD()
 
     init(
-        source: QuickPasteSource, lastFilter: LastFilterStore, pasteControl: PasteControl,
+        source: QuickPasteSource, lastFilter: LastFilterStore,
+        customFilters: @escaping () -> [CustomFilter] = { [] }, pasteControl: PasteControl,
         loadImage: @escaping (Int64) throws -> PasteboardImage?,
         loadFlavours: @escaping (Int64) throws -> [String: Data],
         coordinator: PasteCoordinator = PasteCoordinator(
@@ -26,6 +28,7 @@ final class QuickPasteController {
     ) {
         self.source = source
         self.lastFilter = lastFilter
+        self.customFilters = customFilters
         self.pasteControl = pasteControl
         self.loadImage = loadImage
         self.loadFlavours = loadFlavours
@@ -48,6 +51,12 @@ final class QuickPasteController {
             notice.show("Noch kein Filter benutzt – wähle einen mit ⌥↩ in der Palette.")
             return
         }
+        guard
+            let transform = filter.transform(using: CustomFilterLibrary(filters: customFilters()))
+        else {
+            notice.show("Der zuletzt benutzte Filter existiert nicht mehr.")
+            return
+        }
         guard let hit = lookUp({ try source.current() }) else {
             notice.show("Es gibt noch keinen Eintrag.")
             return
@@ -56,7 +65,14 @@ final class QuickPasteController {
             notice.show("Filter gelten nicht für Bilder.")
             return
         }
-        paste(.text(filter.apply(to: hit.text)))
+        do {
+            paste(.text(try transform(hit.text)))
+        } catch {
+            notice.show(
+                error as? CustomFilterError == .inputTooLarge
+                    ? "Filter abgebrochen: Der Text ist zu gross (über 4 MB)."
+                    : "Filter abgebrochen: Ergebnis zu gross.")
+        }
     }
 
     private func lookUp(_ query: () throws -> SearchHit?) -> SearchHit? {
