@@ -23,8 +23,9 @@ struct SnippetTopicSheet: View {
             HStack(spacing: 8) {
                 InputField(
                     text: $draft,
-                    prompt: snippetAutomaticTopicPrompt(model.derivedTopic(of: snippet)))
-                    .onSubmit { save() }
+                    prompt: snippetAutomaticTopicPrompt(model.derivedTopic(of: snippet))
+                )
+                .onSubmit { save() }
                 SnippetTopicSuggestionMenu(suggestions: model.topicSuggestions) { draft = $0 }
             }
             if let problem {
