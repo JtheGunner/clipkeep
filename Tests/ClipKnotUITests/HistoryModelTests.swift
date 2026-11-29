@@ -371,4 +371,16 @@ import Testing
         #expect(fixture.model.topicChoices(excluding: []) == nil)
         #expect(fixture.model.header.contains("Es gibt kein anderes Thema."))
     }
+
+    @Test func reselectingAnEntryHighlightsItsRowAgain() throws {
+        let fixture = try Fixture()
+        try fixture.copy(["eins", "zwei"])
+        fixture.model.open()
+        let target = try #require(fixture.model.rows.first { $0.row.title == "zwei" })
+        fixture.model.reselect(contentID: target.row.contentID)
+        #expect(fixture.model.selectedRowID == target.id)
+        #expect(fixture.model.detail?.contentID == target.row.contentID)
+        fixture.model.reselect(contentID: -1)
+        #expect(fixture.model.selectedRowID == target.id)
+    }
 }

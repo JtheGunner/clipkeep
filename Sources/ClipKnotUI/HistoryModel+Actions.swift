@@ -156,7 +156,7 @@ extension HistoryModel {
         } then: { [weak self] in
             // The placeholder text changed; reload what is shown.
             self?.reloadRows()
-            if let contentID { self?.showDetail(contentID: contentID) }
+            if let contentID { self?.reselect(contentID: contentID) }
         }
     }
 

@@ -67,7 +67,7 @@ struct HistoryAreaView: View {
             // Copies and other writers change the database while the area is open.
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(2))
-                model.refreshIfChanged()
+                if !Task.isCancelled { model.refreshIfChanged() }
             }
         }
     }

@@ -161,12 +161,22 @@ public final class HistoryModel {
         let keptContentID = selectedRow?.row.contentID
         reloadChoices()
         reloadSidebar()
+        // A merged topic is gone; keeping it selected would show an empty list.
+        if case .topic(let id) = selectedItem, topicList.count < topicLimit,
+            !topicList.contains(where: { $0.id == id })
+        {
+            selectedItem = .all
+        }
         baseHeader = header(for: selectedItem)
         reloadRows()
-        if let keptContentID, let kept = rows.first(where: { $0.row.contentID == keptContentID }) {
-            selectedRowID = kept.id
-            showDetail(contentID: keptContentID)
-        }
+        if let keptContentID { reselect(contentID: keptContentID) }
+    }
+
+    /// Highlights the row of the entry again and shows its detail, when the list still has it.
+    func reselect(contentID: Int64) {
+        guard let kept = rows.first(where: { $0.row.contentID == contentID }) else { return }
+        selectedRowID = kept.id
+        showDetail(contentID: contentID)
     }
 
     // MARK: - Choices
