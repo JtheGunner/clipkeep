@@ -11,7 +11,7 @@ private struct ColumnOrder: SortComparator, Hashable {
     func compare(_ lhs: Snippet, _ rhs: Snippet) -> ComparisonResult { .orderedSame }
 }
 
-/// The snippets area: filters, the table of snippets and the selected snippet beside it. The
+/// The snippets area: filters, the table of snippets and the selected snippet below it. The
 /// divider between them is draggable and its position is remembered (see `AreaColumns`).
 struct SnippetsAreaView: View {
     @Bindable var model: SnippetsModel
@@ -25,7 +25,7 @@ struct SnippetsAreaView: View {
     @State private var topicSheetSnippet: Snippet?
 
     var body: some View {
-        AreaColumns(area: "snippets") {
+        AreaColumns(area: "snippets", axis: .vertical) {
             table
         } detail: {
             detail

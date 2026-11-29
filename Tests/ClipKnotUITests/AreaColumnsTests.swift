@@ -58,6 +58,48 @@ struct AreaColumnsTests {
                 == Columns.widthRange.upperBound)
     }
 
+    @Test func aHeightIsClampedAndTheDetailKeepsItsMinimumHeight() {
+        let range = AreaSplitAxis.vertical.range
+        #expect(Columns.clamped(10, axis: .vertical) == range.lowerBound)
+        #expect(Columns.clamped(5000, axis: .vertical) == range.upperBound)
+        #expect(Columns.clamped(.nan, axis: .vertical) == AreaSplitAxis.vertical.defaultSize)
+        // 500 points leave the detail its 200 minimum, so the table gets at most 300.
+        #expect(Columns.widestList(available: 500, axis: .vertical) == 300)
+        #expect(
+            Columns.draggedWidth(start: 260, translation: 400, available: 500, axis: .vertical)
+                == 300)
+        #expect(
+            Columns.draggedWidth(start: 260, translation: -400, available: 500, axis: .vertical)
+                == range.lowerBound)
+        // Too short for both minimums: the table keeps its own minimum.
+        #expect(Columns.widestList(available: 200, axis: .vertical) == range.lowerBound)
+    }
+
+    @Test func aStoredHeightIsKeptApartFromTheWidth() throws {
+        let suite = "AreaColumnsTests.restoreHeight"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        #expect(
+            Columns.defaultsKey(area: "snippets", axis: .vertical)
+                == "areaColumns.snippets.listHeight")
+        #expect(
+            Columns.defaultsKey(area: "snippets", axis: .vertical)
+                != Columns.defaultsKey(area: "snippets"))
+
+        // An old stored width is not read as a height.
+        defaults.set(500.0, forKey: Columns.defaultsKey(area: "snippets"))
+        #expect(
+            Columns.restoredWidth(area: "snippets", axis: .vertical, defaults: defaults)
+                == AreaSplitAxis.vertical.defaultSize)
+        defaults.set(340.0, forKey: Columns.defaultsKey(area: "snippets", axis: .vertical))
+        #expect(Columns.restoredWidth(area: "snippets", axis: .vertical, defaults: defaults) == 340)
+        defaults.set(9000.0, forKey: Columns.defaultsKey(area: "snippets", axis: .vertical))
+        #expect(
+            Columns.restoredWidth(area: "snippets", axis: .vertical, defaults: defaults)
+                == AreaSplitAxis.vertical.range.upperBound)
+    }
+
     @Test func aDamagedWidthFallsBackToTheDefault() {
         #expect(Columns.clamped(.nan) == Columns.defaultWidth)
         #expect(Columns.clamped(.infinity) == Columns.defaultWidth)
