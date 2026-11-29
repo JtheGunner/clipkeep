@@ -91,6 +91,16 @@ struct PasteboardsAreaView: View {
                 }
                 .padding(.vertical, 2)
                 .tag(board.id)
+                .contextMenu {
+                    EntryMenuButton(title: "Umbenennen …", systemImage: "pencil") {
+                        model.select(board.id)
+                        open(.rename(current: board.name))
+                    }
+                    EntryDeleteMenuButton {
+                        model.select(board.id)
+                        confirmsDeletion = true
+                    }
+                }
             }
         }
     }
@@ -119,11 +129,17 @@ struct PasteboardsAreaView: View {
                     }
                 }
                 .contextMenu {
-                    Button("Kürzel festlegen …") { open(.shortcut(contentID: entry.contentID)) }
-                    if entry.shortcut != nil {
-                        Button("Kürzel entfernen") { model.clearShortcut(for: entry.contentID) }
+                    EntryMenuButton(title: "Kürzel festlegen …", systemImage: "command") {
+                        open(.shortcut(contentID: entry.contentID))
                     }
-                    Button("Aus Pasteboard entfernen") { model.removeEntry(entry.contentID) }
+                    if entry.shortcut != nil {
+                        EntryMenuButton(title: "Kürzel entfernen", systemImage: "xmark.circle") {
+                            model.clearShortcut(for: entry.contentID)
+                        }
+                    }
+                    EntryDeleteMenuButton("Aus Pasteboard entfernen") {
+                        model.removeEntry(entry.contentID)
+                    }
                 }
             }
         }

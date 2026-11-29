@@ -169,15 +169,15 @@ struct SnippetsAreaView: View {
             // The menu acts on the row that was clicked, which may not be the selected one; over
             // empty space there is no menu.
             if let id = ids.first {
-                Button("Kopieren", systemImage: "doc.on.doc") {
+                EntryMenuButton(title: "Kopieren", systemImage: "doc.on.doc") {
                     model.select(id)
                     model.copySelected()
                 }
-                Button("Bearbeiten", systemImage: "pencil") {
+                EntryMenuButton(title: "Bearbeiten", systemImage: "pencil") {
                     model.select(id)
                     startEditing()
                 }
-                Button("Löschen …", systemImage: "trash") {
+                EntryDeleteMenuButton {
                     model.select(id)
                     confirmsDeletion = true
                 }

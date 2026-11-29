@@ -45,6 +45,7 @@ public struct FilterEditorView: View {
                             }
                         }
                         .tag(entry)
+                        .contextMenu { rowMenu(for: entry) }
                     }
                 }
             }
@@ -55,6 +56,23 @@ public struct FilterEditorView: View {
                 Button("Neuer Filter", systemImage: "plus") { model.startNew() }
                 Button("Importieren …", systemImage: "square.and.arrow.down") { importFile() }
                 Button("Exportieren …", systemImage: "square.and.arrow.up") { exportFile() }
+            }
+        }
+    }
+
+    /// The menu of a filter row, acting on the clicked filter: a built-in one can be copied, a
+    /// custom one deleted, as in the footer of the editor.
+    @ViewBuilder private func rowMenu(for entry: FilterListEntry) -> some View {
+        switch entry {
+        case .builtIn:
+            EntryMenuButton(title: "Als eigenen Filter kopieren", systemImage: "doc.on.doc") {
+                model.select(entry)
+                model.duplicate()
+            }
+        case .custom:
+            EntryDeleteMenuButton {
+                model.select(entry)
+                confirmsDeletion = true
             }
         }
     }
