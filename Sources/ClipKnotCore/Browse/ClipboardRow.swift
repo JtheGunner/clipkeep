@@ -32,7 +32,7 @@ public struct ClipboardRow: Sendable, Equatable {
     }
     public let isPinned: Bool
     public let isStarred: Bool
-    private let kind: String
+    public let kind: String
     /// The colour swatch or image thumbnail drawn in place of the type icon.
     public let preview: EntryPreview
     /// True for the placeholder of a secret that was kept out of the history.

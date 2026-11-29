@@ -24,9 +24,7 @@ struct SnippetCreateSheet: View {
                 .areaCard()
                 .frame(minHeight: 180)
                 .accessibilityLabel("Text")
-            if let status = SnippetValidator.check(text, language: language).statusText {
-                Text(status).font(AreaFont.detail).foregroundStyle(.secondary)
-            }
+            SyntaxStatusView(check: SnippetValidator.check(text, language: language))
             Picker(
                 "Sprache",
                 selection: Binding(

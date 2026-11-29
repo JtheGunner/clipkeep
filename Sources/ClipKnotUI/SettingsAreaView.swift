@@ -94,7 +94,7 @@ struct SettingsAreaView: View {
             )
             .help(HelpTexts.scriptInterface)
             if let problem = model.scriptInterfaceProblem {
-                Text(problem).font(AreaFont.note).foregroundStyle(.red)
+                ToneLabel(tone: .failure, text: problem).font(AreaFont.note)
             }
         } header: {
             Text("Skript-Schnittstelle")

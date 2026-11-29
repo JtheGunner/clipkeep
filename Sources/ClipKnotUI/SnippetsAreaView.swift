@@ -224,10 +224,13 @@ struct SnippetsAreaView: View {
             actions
             if let snippet = model.selected {
                 HStack {
-                    Text(model.infoLine)
-                        .font(AreaFont.detail)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
+                    VStack(alignment: .leading, spacing: 2) {
+                        SyntaxStatusView(check: model.syntaxCheck)
+                        Text(model.detailLine)
+                            .font(AreaFont.detail)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                    }
                     Spacer()
                     if model.variants.count > 1 {
                         Picker("Variante", selection: $model.variantIndex) {

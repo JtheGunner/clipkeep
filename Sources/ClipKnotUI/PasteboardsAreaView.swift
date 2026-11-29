@@ -134,7 +134,7 @@ struct PasteboardsAreaView: View {
         let preview = EntryPreview(kind: entry.kind, text: entry.text)
         if preview == .none {
             Image(systemName: ClipboardRow.symbolName(for: entry.kind))
-                .foregroundStyle(.tint)
+                .foregroundStyle(AreaTone.color(forKind: entry.kind))
                 .frame(width: 20)
         } else {
             EntryPreviewView(

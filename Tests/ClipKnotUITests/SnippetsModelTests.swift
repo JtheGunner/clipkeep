@@ -254,6 +254,19 @@ import Testing
         #expect(fixture.model.infoLine.hasPrefix("✗ Syntax ungültig"))
     }
 
+    @Test func syntaxCheckIsSeparateFromTheDetailLine() throws {
+        let fixture = try Fixture()
+        let broken = try fixture.add("echo \"abc")
+        fixture.model.reload()
+        fixture.model.select(broken)
+        guard case .invalid = fixture.model.syntaxCheck else {
+            Issue.record("expected an invalid syntax check")
+            return
+        }
+        #expect(!fixture.model.detailLine.contains("Syntax"))
+        #expect(fixture.model.infoLine.hasSuffix(fixture.model.detailLine))
+    }
+
     @Test func topicsAreCountedPerLanguage() throws {
         let fixture = try Fixture()
         try fixture.add("SELECT name FROM users;", .sql)

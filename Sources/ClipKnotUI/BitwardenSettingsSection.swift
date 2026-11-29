@@ -9,7 +9,8 @@ struct BitwardenSettingsSection: View {
 
     var body: some View {
         Section("Bitwarden") {
-            Text(model.statusText)
+            ToneLabel(tone: model.isUnlocked ? .success : .warning, text: model.statusText)
+                .font(AreaFont.note)
             if let progress = model.progressText {
                 HStack {
                     ProgressView().controlSize(.small)
