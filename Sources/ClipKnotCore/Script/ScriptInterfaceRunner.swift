@@ -12,7 +12,8 @@ public final class ScriptInterfaceRunner: @unchecked Sendable {
     private var failure: String?
     private let logger: Logger
 
-    public init(interfaceSwitch: ScriptInterfaceSwitch, server: ScriptSocketServer, logger: Logger) {
+    public init(interfaceSwitch: ScriptInterfaceSwitch, server: ScriptSocketServer, logger: Logger)
+    {
         self.interfaceSwitch = interfaceSwitch
         self.server = server
         self.logger = logger
