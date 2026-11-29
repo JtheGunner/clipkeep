@@ -256,6 +256,12 @@ import Testing
         #expect(SnippetCheck.notChecked.statusText == nil)
     }
 
+    @Test func messageCarriesTheVerdictWithoutGlyph() {
+        #expect(SnippetCheck.valid.message == "Syntax gültig")
+        #expect(SnippetCheck.invalid(hint: "x").message == "Syntax ungültig: x")
+        #expect(SnippetCheck.notChecked.message == nil)
+    }
+
     @Test func largeInputIsBounded() {
         let pieces: [(SnippetLanguage, String)] = [
             (.shell, "echo \"a\" | grep -v b && "), (.sql, "select 1 from t where a = 'x' and "),

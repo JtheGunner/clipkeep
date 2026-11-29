@@ -93,7 +93,7 @@ public struct SnippetStore: Sendable {
         text: String, language: SnippetLanguage, origin: SnippetOrigin, appName: String?,
         overridingRejection: Bool = false, bumpingExisting: Bool = true, at date: Date = Date()
     ) throws -> SnippetAddOutcome {
-        let hash = ContentHashing.exactHash(text)
+        let hash = ContentHashing.canonicalHash(text)
         return try database.write { connection in
             if overridingRejection {
                 try connection.execute(
@@ -288,7 +288,7 @@ public struct SnippetStore: Sendable {
     /// as no other snippet has it. Internal on purpose: the app edits through
     /// `SnippetCreator.editText`, which anonymises the text first.
     func replaceText(ofVariant id: Int64, with text: String) throws -> SnippetTextEditOutcome {
-        let hash = ContentHashing.exactHash(text)
+        let hash = ContentHashing.canonicalHash(text)
         return try database.write { connection in
             let current = try connection.query(
                 "SELECT snippet_id, hash FROM snippet_variants WHERE id = ?", [.int(id)]

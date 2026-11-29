@@ -173,6 +173,18 @@ struct ClipboardAreaView: View {
                 }
             }
             .frame(maxWidth: 140)
+            Picker(
+                "Thema",
+                selection: Binding(
+                    get: { model.topicFilterID }, set: { model.setTopicFilter(id: $0) })
+            ) {
+                Text("Alle Themen").tag(Int64?.none)
+                ForEach(model.topicFilterChoices, id: \.id) {
+                    Text("\($0.label) (\($0.sessionCount))").tag(Int64?.some($0.id))
+                }
+            }
+            .help("Nur Einträge aus Sessions dieses Themas, zusammen mit den anderen Filtern")
+            .frame(maxWidth: 140)
             if model.pasteboardsEnabled {
                 Picker(
                     "Pasteboard",

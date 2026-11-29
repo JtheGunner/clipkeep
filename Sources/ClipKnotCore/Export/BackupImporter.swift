@@ -134,7 +134,8 @@ public struct BackupImporter: Sendable {
     private func restoreMarks(of entry: ExportDocument.Entry, image: PasteboardImage?) throws {
         guard entry.pinned || entry.starred else { return }
         let hash =
-            image.map { ContentHashing.imageHash($0.data) } ?? ContentHashing.exactHash(entry.text)
+            image.map { ContentHashing.imageHash($0.data) }
+            ?? ContentHashing.canonicalHash(entry.text)
         try database.write { connection in
             try connection.execute(
                 """

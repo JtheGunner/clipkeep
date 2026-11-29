@@ -323,11 +323,20 @@ import Testing
         #expect(try store.duplicateLinks(of: edited.contentID).map(\.relatedID) == [old.contentID])
     }
 
-    @Test func differentUnicodeCompositionIsANormalizedDuplicate() throws {
+    @Test func differentUnicodeCompositionIsTheSameEntry() throws {
         let (store, temp) = try makeStore()
         defer { temp.remove() }
         let composed = try store.record(text: "Caf\u{E9}")
         let decomposed = try store.record(text: "Cafe\u{301}")
+        #expect(decomposed.contentID == composed.contentID)
+        #expect(!decomposed.isNewContent)
+    }
+
+    @Test func differentCaseAndCompositionIsANormalizedDuplicate() throws {
+        let (store, temp) = try makeStore()
+        defer { temp.remove() }
+        let composed = try store.record(text: "Caf\u{E9}")
+        let decomposed = try store.record(text: "CAFE\u{301}")
         #expect(
             try store.duplicateLinks(of: decomposed.contentID).first?.relatedID
                 == composed.contentID)

@@ -361,6 +361,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             suggestions: suggestions, lastFilter: lastFilter,
             loadImage: loadImage, loadFlavours: loadFlavours)
         self.palette = palette
+        statusItemController?.attach(palette: palette, hotKeys: hotKeys)
         hotKeys.load(store: shortcuts)
         hotKeys.bind(.openPalette) { [weak palette] in palette?.toggle(mode: .clipboard) }
         hotKeys.bind(.openSnippetPalette) { [weak palette] in palette?.toggle(mode: .snippets) }

@@ -42,6 +42,22 @@ struct EntryInfo: Equatable {
 
     var hasSessionSection: Bool { sessionChange != nil || topic != nil }
 
+    /// The headed sections the info shows, in order; empty ones are left out.
+    enum Section: CaseIterable {
+        case occurrences, session, entities, score
+    }
+
+    var sections: [Section] {
+        Section.allCases.filter {
+            switch $0 {
+            case .occurrences: !occurrences.isEmpty
+            case .session: hasSessionSection
+            case .entities: !entities.isEmpty
+            case .score: !scoreLines.isEmpty
+            }
+        }
+    }
+
     init(entry: EntryDetail, imageSize: PixelSize? = nil, session: Session? = nil) {
         let format = ClipboardFormat()
         var facts = imageSize.map { ["Grösse: \($0.label)"] } ?? []

@@ -150,25 +150,11 @@ struct ToolbarSearchField: View {
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            TextField(prompt, text: $text)
-                .textFieldStyle(.plain)
-                .focused($isFocused)
-                .accessibilityLabel(prompt)
-            if !text.isEmpty {
-                Button("Suche löschen", systemImage: "xmark.circle.fill") { text = "" }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-        .frame(width: width)
-        .background(.quaternary.opacity(0.5), in: Capsule())
+        InputField(
+            text: $text, prompt: prompt, systemImage: "magnifyingglass",
+            showsClearButton: true, clearTitle: "Suche löschen", width: width,
+            focus: $isFocused
+        )
         .background {
             // ⌘F reaches the field like it does for the system search field.
             Button("Suchen") { isFocused = true }
