@@ -32,12 +32,17 @@ public struct MainWindowView: View {
     }
 
     @ToolbarContentBuilder private static var placeholderToolbarItem: some ToolbarContent {
-        if #available(macOS 26.0, *) {
+        // The API exists in the macOS 26 SDK only; older toolchains (the release runner) skip it.
+        #if compiler(>=6.2)
+            if #available(macOS 26.0, *) {
+                ToolbarItem(placement: .automatic) { Color.clear.frame(width: 1, height: 1) }
+                    .sharedBackgroundVisibility(.hidden)
+            } else {
+                ToolbarItem(placement: .automatic) { Color.clear.frame(width: 1, height: 1) }
+            }
+        #else
             ToolbarItem(placement: .automatic) { Color.clear.frame(width: 1, height: 1) }
-                .sharedBackgroundVisibility(.hidden)
-        } else {
-            ToolbarItem(placement: .automatic) { Color.clear.frame(width: 1, height: 1) }
-        }
+        #endif
     }
 
     @ViewBuilder private var detail: some View {
