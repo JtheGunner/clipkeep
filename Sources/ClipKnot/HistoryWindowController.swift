@@ -108,6 +108,7 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSOutlineViewDa
     private let exporter: MarkdownExporter
     private let actions: ItemActions
     private let copyWriter: OwnCopyWriter
+    private let loadImage: (Int64) throws -> PasteboardImage?
     private let topics: TopicService
     private let secrets: SecretParker
     private let bitwarden: BitwardenSync
@@ -174,8 +175,10 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSOutlineViewDa
         browser: HistoryBrowser, search: SearchService, actions: ItemActions,
         exporter: MarkdownExporter, topics: TopicService, secrets: SecretParker,
         bitwarden: BitwardenSync, promoter: SnippetPromoter, pasteboards: PasteboardStore,
+        loadImage: @escaping (Int64) throws -> PasteboardImage? = { _ in nil },
         copyWriter: OwnCopyWriter = OwnCopyWriter()
     ) {
+        self.loadImage = loadImage
         self.promoter = promoter
         self.pasteboards = pasteboards
         self.topics = topics
@@ -1622,7 +1625,16 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSOutlineViewDa
 
     @objc private func copyClicked() {
         guard let detail else { return }
-        copyWriter.copy(detail.text)
+        guard detail.kind == ContentKind.image.rawValue else {
+            copyWriter.copy(detail.text)
+            return
+        }
+        // An image entry's text is only its label: the stored image goes on the pasteboard.
+        do {
+            if let image = try loadImage(detail.contentID) { copyWriter.copyImage(image) }
+        } catch {
+            NSSound.beep()
+        }
     }
 
     /// Stores the selected entry as a snippet, asking for the language when the filter does not

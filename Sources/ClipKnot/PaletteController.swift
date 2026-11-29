@@ -48,6 +48,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     private let pasteCoordinator: PasteCoordinator
     private let pasteControl: PasteControl
     private let suggestions: PasteSuggestions?
+    private let loadImage: (Int64) throws -> PasteboardImage?
     private let notice = NoticeHUD()
     /// The app that was in front when the palette opened; Return pastes into it.
     private var pasteTarget: PasteTarget?
@@ -63,6 +64,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         queue: PasteQueue,
         deleteSnippet: @escaping (Int64) throws -> Void,
         pasteControl: PasteControl, suggestions: PasteSuggestions? = nil,
+        loadImage: @escaping (Int64) throws -> PasteboardImage? = { _ in nil },
         pasteCoordinator: PasteCoordinator = PasteCoordinator(
             writer: OwnCopyWriter(), system: SystemPaste())
     ) {
@@ -74,6 +76,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         self.deleteSnippet = deleteSnippet
         self.pasteControl = pasteControl
         self.suggestions = suggestions
+        self.loadImage = loadImage
         self.pasteCoordinator = pasteCoordinator
         panel = PalettePanel(
             contentRect: NSRect(x: 0, y: 0, width: Self.width, height: 400),
@@ -308,14 +311,22 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         let index = table.selectedRow
         guard rows.indices.contains(index) else { return }
         let row = rows[index]
-        let text = filter?.apply(to: row.text) ?? row.text
         let target = pasteTarget
         let restorePrevious = pasteControl.restoresClipboard
         let loggedID = mode == .history ? rows[index].contentID : nil
+        if row.isImage {
+            // An image row's text is only its label, so the stored image is pasted instead. The
+            // palette stays open when the image cannot be read.
+            guard let image = storedImage(of: row) else { return }
+            hide()
+            paste(.image(image), into: target, restorePrevious: restorePrevious, loggedID: loggedID)
+            return
+        }
+        let text = filter?.apply(to: row.text) ?? row.text
         let isTemplate = mode == .templates
         hide()
         guard isTemplate else {
-            paste(text, into: target, restorePrevious: restorePrevious, loggedID: loggedID)
+            paste(.text(text), into: target, restorePrevious: restorePrevious, loggedID: loggedID)
             return
         }
         // The palette is gone; the form opens on the next turn of the run loop. Cancelling the
@@ -330,18 +341,31 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
                 values = filled
             }
             self?.paste(
-                TemplateParser.render(row.text, values: values), into: target,
+                .text(TemplateParser.render(row.text, values: values)), into: target,
                 restorePrevious: restorePrevious)
         }
     }
 
+    /// The image behind an image row, or nil after telling the user why there is none.
+    private func storedImage(of row: PaletteRow) -> PasteboardImage? {
+        do {
+            if let image = try loadImage(row.contentID) { return image }
+        } catch {
+            Self.logger.error(
+                "Reading the image failed: \(String(describing: error), privacy: .public)")
+        }
+        notice.show("Das Bild ist nicht mehr verfügbar.")
+        return nil
+    }
+
     /// `loggedID` is the history entry to record in the paste log for the suggestions, if any.
     private func paste(
-        _ text: String, into target: PasteTarget?, restorePrevious: Bool, loggedID: Int64? = nil
+        _ content: PasteContent, into target: PasteTarget?, restorePrevious: Bool,
+        loggedID: Int64? = nil
     ) {
         Task { [pasteCoordinator, notice, suggestions] in
             let outcome = await pasteCoordinator.paste(
-                text, into: target, restorePrevious: restorePrevious)
+                content, into: target, restorePrevious: restorePrevious)
             if let message = Self.notice(for: outcome) { notice.show(message) }
             if outcome != .copyFailed, let loggedID {
                 do {
@@ -361,6 +385,10 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         guard rows.indices.contains(table.selectedRow) else { return }
         guard mode != .templates else {
             notice.show("Filter gelten nicht für Templates.")
+            return
+        }
+        guard !rows[table.selectedRow].isImage else {
+            notice.show("Filter gelten nicht für Bilder.")
             return
         }
         let menu = NSMenu(title: "Einfügen mit Filter …")
@@ -443,6 +471,10 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         guard rows.indices.contains(index) else { return }
         guard mode != .templates else {
             notice.show("Templates lassen sich nicht in die Warteschlange legen.")
+            return
+        }
+        guard !rows[index].isImage else {
+            notice.show("Bilder lassen sich nicht in die Warteschlange legen.")
             return
         }
         if queue.append(rows[index].text) {

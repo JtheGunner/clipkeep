@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Images from the history can be pasted again. <kbd>Return</kbd> on an entry of the type "Bild" in the palette puts the stored PNG or TIFF on the clipboard and pastes it into the app you came from; the copy button in the history window copies the image instead of its label. "Vorherige Zwischenablage wiederherstellen" brings back the previous clipboard even when it held an image, and the paste is not captured again as a new entry. <kbd>⌥</kbd><kbd>Return</kbd> (filters) and <kbd>⌘</kbd><kbd>Return</kbd> (paste queue) show a notice on an image, because both work on text. If the stored image cannot be read, the palette says so and pastes nothing.
+
 ## [0.3.0] - 2026-11-29
 
 ### Added
