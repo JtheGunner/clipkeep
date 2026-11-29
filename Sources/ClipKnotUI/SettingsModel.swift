@@ -313,8 +313,16 @@ public final class SettingsModel {
         services.onShowQueue()
     }
 
+    public func showPalette() {
+        services.onShowPalette()
+    }
+
     public func showShortcuts() {
         services.onShowShortcuts()
+    }
+
+    public func showFilterEditor() {
+        services.onShowFilterEditor()
     }
 
     // MARK: - Appearance

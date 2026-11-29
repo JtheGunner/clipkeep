@@ -50,7 +50,10 @@ struct SettingsAreaView: View {
                     Text(launchMessage).font(.callout).foregroundStyle(.secondary)
                 }
             }
+            Button("Suchpalette öffnen") { model.showPalette() }
+                .help("Für den Fall, dass eine andere App den Kurzbefehl der Palette belegt.")
             Button("Kurzbefehle …") { model.showShortcuts() }
+            Button("Filter verwalten …") { model.showFilterEditor() }
         }
     }
 

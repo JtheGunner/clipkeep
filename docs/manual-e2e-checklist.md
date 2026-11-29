@@ -25,7 +25,7 @@ Record the macOS version, the app version and the date next to each run.
 - [ ] The menu bar icon is the ClipKnot logo and reads well in a light and a dark menu bar (it is a template image, so macOS tints it).
 - [ ] `build/ClipKnot.app` shows the ClipKnot icon in Finder and Launchpad, and in the dialogs and notifications the app shows.
 - [ ] The first launch of a fresh install shows no Keychain prompt, because the app created the key itself. After a rebuild with a different signature the prompt appears once; "Always allow" stops it for that build.
-- [ ] The menu shows icons on its action items (palette, history, import, settings, pause, quit) and none on status lines.
+- [ ] The menu bar menu has exactly these entries, each with an icon: Verlauf öffnen, Snippets öffnen, Neue Notiz, Alle Notizen anzeigen, Aufnahme pausieren/fortsetzen, Einstellungen, Beenden. Status lines (a capture problem, the clipboard access hint) appear above the quit entry only while they apply.
 - [ ] Einstellungen > Allgemein > "Beim Anmelden starten" toggles; after a re-login the app starts.
 - [ ] Einstellungen > Systemberechtigungen > Fenstertitel: "Erlauben …" shows the system prompt on the first click and opens Settings on later clicks. Afterwards the row reads "Erlaubt".
 - [ ] Einstellungen > Systemberechtigungen > Browser-Adressen asks for each running browser; after a denial the button opens the Automation pane.
@@ -33,7 +33,7 @@ Record the macOS version, the app version and the date next to each run.
 
 ## 1b. Main window
 
-- [ ] "ClipKnot öffnen" in the menu bar menu opens the main window with a sidebar (Verlauf, Snippets, Notizen, Pasteboards, Templates, Import, Einstellungen) and a placeholder for the selected area.
+- [ ] Clicking the Dock icon opens the main window with a sidebar (Verlauf, Snippets, Notizen, Pasteboards, Templates, Import, Einstellungen) and a placeholder for the selected area. "Verlauf öffnen", "Snippets öffnen", "Alle Notizen anzeigen" and "Einstellungen" in the menu bar menu open the window on the matching area.
 - [ ] Opening the window right after launch shows "Datenbank wird geöffnet …" until the database is open (for example while the Keychain prompt is up), then the area.
 - [ ] If the database cannot be opened, the window shows "Verlauf nicht verfügbar" with the same problem text the menu bar menu shows.
 - [ ] The sidebar reaches the top of the window and contains the close, minimise and zoom buttons; its corners follow the window's, like in System Settings.
@@ -41,13 +41,13 @@ Record the macOS version, the app version and the date next to each run.
 - [ ] ⌘1 to ⌘7 select the areas in sidebar order; ⌘, selects Einstellungen.
 - [ ] Closing the window (red button, ⌘W) keeps the app running: the menu bar icon stays and a new copy is still recorded.
 - [ ] A click on the Dock icon opens the window when it is closed and brings it forward when it is open; there is never a second main window.
-- [ ] A window minimised into the Dock comes back with a click on the Dock icon and with "ClipKnot öffnen" in the menu bar menu.
+- [ ] A window minimised into the Dock comes back with a click on the Dock icon and with any area entry of the menu bar menu.
 - [ ] After quitting and starting again the window opens on the same area, with the same size and position.
-- [ ] ⌘Q and "ClipKnot beenden" in the menu bar menu quit the app.
+- [ ] ⌘Q and "Beenden" in the menu bar menu quit the app.
 
 ## 1c. Templates area
 
-- [ ] "Templates verwalten …" in the menu bar menu opens the main window on Templates; there is no separate templates window any more.
+- [ ] The Templates area opens from the sidebar (⌘5); there is no separate templates window any more.
 - [ ] The list shows the templates by name; with none stored it reads "Keine Templates". Selecting one fills name and text; "Neues Template" (plus in the toolbar) empties both.
 - [ ] "Speichern" (<kbd>⌘</kbd><kbd>S</kbd>) adds a new template or updates the selected one; an empty or too long name or text shows the problem in red and keeps what was typed.
 - [ ] The trash button asks "Template löschen?" and removes the template only after "Löschen"; "Abbrechen" keeps it.
@@ -55,7 +55,7 @@ Record the macOS version, the app version and the date next to each run.
 
 ## 1d. Settings area
 
-- [ ] "Einstellungen …" in the menu bar menu and ⌘, open the main window on Einstellungen. There is no separate appearance window and no queue, limits, retention, permission, exception or Bitwarden entry left in the menu bar menu.
+- [ ] "Einstellungen" in the menu bar menu and ⌘, open the main window on Einstellungen. There is no separate appearance window; limits, retention, permissions, exceptions, the queue and Bitwarden are not in the menu bar menu.
 - [ ] Every switch and picker takes effect at once and survives a restart: Aufzeichnung pausieren, Beim Anmelden starten, Zwischenablage wiederherstellen, Nächste Einfügung vorschlagen, Sequenz-Modus, the capture limits, Text in Bildern erkennen, Snippets automatisch erfassen, Safari-Kontext lesen. A setting that cannot be saved shows a red line at the top.
 - [ ] Aufbewahrung: choosing a period that would delete entries asks first ("N Einträge …"); "Abbrechen" leaves the picker on the old period; "Bereinigen" saves it and the question does not come again for that period. A period that deletes nothing is saved without asking.
 - [ ] Systemberechtigungen: the Accessibility and Automation rows show "Erlaubt" or a button that asks; the rows update when the app comes back to the front after changing the permission in System Settings.
@@ -65,7 +65,7 @@ Record the macOS version, the app version and the date next to each run.
 
 ## 1e. Filter editor
 
-- [ ] "Filter verwalten …" in the menu bar menu opens the filter window; the list shows the group "Eingebaut" with the built-in filters and, once saved, your own groups; the search field narrows the list by name or shortcut.
+- [ ] Einstellungen > Allgemein > "Filter verwalten …" opens the filter window; the list shows the group "Eingebaut" with the built-in filters and, once saved, your own groups; the search field narrows the list by name or shortcut.
 - [ ] Selecting a built-in filter shows its step read-only; "Als eigenen Filter kopieren" starts a new filter from it.
 - [ ] Adding steps (built-in, Präfix, Suffix, Ersetzen) and reordering them with the arrows changes "After" at once; the "Before" text can be edited.
 - [ ] "Speichern" (<kbd>⌘</kbd><kbd>S</kbd>) stores the filter; an empty name, no steps or an empty "Suchen" text shows the problem in red and keeps the input; the delete button asks "Filter löschen?".
@@ -86,7 +86,7 @@ Settings → Privacy & Security → Paste from Other Apps → ClipKnot. Only mac
 
 - [ ] Copying text from Safari, Chrome, a terminal and an editor creates entries with the right source app.
 - [ ] Window title and address are recorded where the permissions are granted.
-- [ ] "Aufzeichnung pausieren" in the menu or the switch under Einstellungen > Allgemein stops capture, the menu bar logo is dimmed (also when switched in the area), "Aufzeichnung fortsetzen" resumes it and the logo is back to full strength.
+- [ ] "Aufnahme pausieren" in the menu or the switch "Aufzeichnung pausieren" under Einstellungen > Allgemein stops capture, the menu bar logo is dimmed (also when switched in the area), "Aufnahme fortsetzen" resumes it and the logo is back to full strength.
 - [ ] Einstellungen > Erfassung > "Snippets automatisch erfassen" is on by default. With it on, copying a shell command, a SQL statement or a YAML block adds a snippet (secrets shown as placeholders, never the value); with it off, or while capture is paused, nothing is added. The choice survives a restart.
 - [ ] Copying `ls -la /tmp/a/`, then `ls -la /tmp/b/ 2>/dev/null` gives one snippet, not two: the palette shows `ls -la /tmp/b/ 2>/dev/null` with a count of 2×, and searching `/a/` or `/b/` finds that one snippet. Copying `ls -l /tmp/a/` (other flags) adds a separate snippet. After removing the merged snippet with <kbd>⌘</kbd><kbd>⌫</kbd>, copying either text does not bring it back. Snippets collected by an earlier version that differ only in such values appear merged after the first start.
 - [ ] Einstellungen > Erfassung > "Snippets aus Verlauf übernehmen …" asks for confirmation first; "Abbrechen" changes nothing. After "Übernehmen" the row shows a spinner and "Snippets werden übernommen …" until a line reports how many entries were checked and how many snippets were added (counts only, no text). Parked secrets are not taken over, a snippet removed in the palette does not come back, and running it a second time reports 0 new snippets without raising any snippet's count. The history itself is unchanged.
@@ -111,7 +111,7 @@ Settings → Privacy & Security → Paste from Other Apps → ClipKnot. Only mac
 - [ ] <kbd>⌃</kbd><kbd>⌥</kbd><kbd>V</kbd> opens the palette from any app.
 - [ ] Palette rows start with the same type icon as the history list; the selected row is a rounded highlight. Light and dark appearance both look right.
 - [ ] Typing searches the history, arrow keys choose an entry, Escape closes the palette.
-- [ ] When another app owns the shortcut the menu reads "Kurzbefehl ⌃⌥V ist belegt" and "Suchpalette öffnen" still works.
+- [ ] When another app owns the shortcut, the Kurzbefehle window marks it as taken and Einstellungen > Allgemein > "Suchpalette öffnen" still opens the palette.
 - [ ] <kbd>⌃</kbd><kbd>⌥</kbd><kbd>S</kbd> opens the palette from any app directly in snippet mode, with the placeholder "Snippets durchsuchen …". Pressing it again closes the palette; pressing <kbd>⌃</kbd><kbd>⌥</kbd><kbd>V</kbd> instead switches to the history.
 - [ ] With the palette open, <kbd>Tab</kbd> cycles history, snippets, templates and the paste queue (section 5c) and keeps the typed query.
 - [ ] Snippet rows show the first line as title and "age · Shell/SQL/YAML · count×" below it; an empty query lists the most recently copied snippets first. With no snippets the list is empty and nothing breaks.
@@ -161,15 +161,15 @@ Needs the Accessibility permission for the paste steps, like section 5b.
 - [ ] Copy "eins", then "zwei", then "drei". With the cursor in a text field press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>P</kbd>: "zwei" is pasted and the pasteboard history gets no new entry. Pressing it again pastes "zwei" again.
 - [ ] With a history of one entry <kbd>⌃</kbd><kbd>⌥</kbd><kbd>P</kbd> says "Es gibt kein vorheriges Element." and pastes nothing. A previous image entry is pasted as an image; formatted text keeps its formatting.
 - [ ] Before any filter was used, <kbd>⌃</kbd><kbd>⌥</kbd><kbd>F</kbd> says "Noch kein Filter benutzt – …". After <kbd>⌥</kbd><kbd>Return</kbd> with "Grossbuchstaben" in the palette, <kbd>⌃</kbd><kbd>⌥</kbd><kbd>F</kbd> pastes the newest entry in capitals; after a restart it still does. Picking another filter changes what it applies. With an image as the newest entry it says "Filter gelten nicht für Bilder."
-- [ ] The menu lists "Vorheriges Element einfügen (⌃⌥P)" and "Aktuellen Eintrag mit letztem Filter einfügen (⌃⌥F)" below "Suchpalette öffnen"; both work from the menu. When another app owns a combination the item reads "(Kurzbefehl … ist belegt)" and still works.
-- [ ] Einstellungen > Allgemein > "Kurzbefehle …" opens a window with all six actions. Clicking one shows "Taste drücken …"; pressing ⌃⌥B sets it, the menu shows the new combination and it triggers the action; the old combination does nothing. Esc cancels.
+- [ ] <kbd>⌃</kbd><kbd>⌥</kbd><kbd>P</kbd> pastes the previous history entry and <kbd>⌃</kbd><kbd>⌥</kbd><kbd>F</kbd> the current one with the last filter; the menu bar menu has no entries for them. When another app owns a combination, the Kurzbefehle window marks it as taken.
+- [ ] Einstellungen > Allgemein > "Kurzbefehle …" opens a window with all six actions. Clicking one shows "Taste drücken …"; pressing ⌃⌥B sets it and it triggers the action; the old combination does nothing. Esc cancels.
 - [ ] Assigning a combination another action uses (for example ⌃⌥V to the note shortcut) shows "Der Kurzbefehl ist schon für «Suchpalette öffnen» belegt." and changes nothing. A key without ⌃/⌘ and ⌘Space are refused with a message too. A combination another app holds shows "Eine andere App nutzt diesen Kurzbefehl schon." and the old one stays.
 - [ ] The changed combinations survive a restart. "Zurücksetzen" restores ⌃⌥V, S, N, K, P and F.
 
-## 5a. Snippets area and menu
+## 5a. Snippets area
 
-- [ ] The menu groups the search palette, quick paste and history entries in one block and everything about snippets ("Snippet-Suche öffnen", "Snippets öffnen …") in a second block, with a separator between the two blocks and before "Textdatei importieren …". The snippet settings are in the Einstellungen area.
-- [ ] The menu reads "Snippet-Suche öffnen (⌃⌥S)" and opens the palette in snippet mode; when another app owns the shortcut it reads "Snippet-Suche öffnen (Kurzbefehl ⌃⌥S ist belegt)" and still works.
+- [ ] "Snippets öffnen" in the menu bar menu opens the main window on Snippets. The search palette and its snippet and template modes open with their shortcuts (<kbd>⌃</kbd><kbd>⌥</kbd><kbd>V</kbd>, <kbd>⌃</kbd><kbd>⌥</kbd><kbd>S</kbd>, <kbd>Tab</kbd>); the snippet settings are in the Einstellungen area.
+- [ ] <kbd>⌃</kbd><kbd>⌥</kbd><kbd>S</kbd> opens the palette in snippet mode.
 - [ ] "Snippets öffnen …" opens the main window on Snippets (⌘2 does too) and the table lists every snippet with the columns Snippet, Sprache, Thema, Zuletzt genutzt, Angelegt and Häufigkeit; the count under the table reads "N Snippets". Light and dark appearance both look right.
 - [ ] Clicking a column header sorts by it and a second click reverses it (Snippet, Sprache and Thema start A to Z, Zuletzt genutzt and Häufigkeit start newest or most first); a snippet without a topic stays at the end of a Thema sort.
 - [ ] The language and topic pop-ups in the toolbar limit the list to Shell, SQL or YAML and the topic pop-up then lists only that language's topics with their counts; the toolbar search field narrows the list by text and topic as you type, and the count reads "N von M Snippets".
@@ -209,7 +209,7 @@ Needs the Accessibility permission for the paste steps, like section 5b.
 
 ## 7. Import
 
-- [ ] "Textdatei importieren …" and "Import löschen …" in the menu open the main window on Import (⌘7 does too). "Datei wählen …" opens the file picker; a binary file and a file over 200 MB are refused with a message.
+- [ ] The Import area opens from the sidebar (⌘6). "Datei wählen …" opens the file picker; a binary file and a file over 200 MB are refused with a message.
 - [ ] The preview shows counts, samples and the split mode; changing the mode updates it. The samples sit on a rounded card.
 - [ ] A file in which a long block holds one secret shows the warning about the share of text that is dropped.
 - [ ] Importing creates entries labelled "Import" before the live history; running it again adds nothing.
@@ -236,7 +236,7 @@ Needs the `bw` CLI and a test vault; never use your main vault.
 
 ## 8b. Sticky notes
 
-- [ ] «Neue Notiz» in the menu and <kbd>⌃</kbd><kbd>⌥</kbd><kbd>K</kbd> each open a note that floats above other apps' windows, also over a full-screen app, and takes the keyboard at once.
+- [ ] «Neue Notiz» in the menu bar menu and <kbd>⌃</kbd><kbd>⌥</kbd><kbd>K</kbd> each open a note that floats above other apps' windows, also over a full-screen app, and takes the keyboard at once. "Alle Notizen anzeigen" opens the Notizen area.
 - [ ] A note moves by dragging its background and resizes at its edges, down to a minimum size.
 - [ ] Bold, italic, the bullet list and the checklist buttons work on a selection; Return continues a list item and ends the list on an empty item; clicking the box of a checklist line ticks and unticks it.
 - [ ] The table button inserts a block whose columns line up with Tab; typing in it works.
@@ -257,11 +257,11 @@ Needs the `bw` CLI and a test vault; never use your main vault.
 - [ ] After the next maintenance pass (about a minute after launch) the old entries are gone from the palette and history area; pinned and starred entries, snippets and entries in the bin remain. "Für immer" deletes nothing.
 - [ ] After a few minutes of use, sessions and topics are rebuilt without visible lag.
 - [ ] Quitting and relaunching keeps the history; the database file is not readable as plain text.
-- [ ] "ClipKnot beenden" quits cleanly; no stray `bw` process remains.
+- [ ] "Beenden" quits cleanly; no stray `bw` process remains.
 
 ## 10. Pasteboards
 
-- [ ] "Pasteboards verwalten …" in the menu bar menu opens the main window on Pasteboards (⌘4 does too). The plus button asks for a name and creates the pasteboard; an empty name or an existing name (any case) is refused with a message in the sheet.
+- [ ] The Pasteboards area opens from the sidebar (⌘4). The plus button asks for a name and creates the pasteboard; an empty name or an existing name (any case) is refused with a message in the sheet.
 - [ ] In the history area, "Pasteboard" on an entry adds it (checkmark) and a second click removes it; "Neues Pasteboard …" there creates one and adds the entry.
 - [ ] The pencil button renames the selected pasteboard, the trash button asks "Pasteboard … löschen?" and deletes it only after "Löschen"; after deleting, its entries are still in the history. The list shows each pasteboard with its entry count, the entries show their first line and their shortcut.
 - [ ] An entry's context menu (right click) "Kürzel festlegen …" sets a shortcut; the same shortcut on another entry is refused and names the pasteboard; "Kürzel entfernen" frees it; "Aus Pasteboard entfernen" takes the entry out of the pasteboard.
