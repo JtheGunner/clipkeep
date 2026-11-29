@@ -276,6 +276,13 @@ Needs the `bw` CLI and a test vault; never use your main vault.
 - [ ] Einstellungen > «Text in Bildern erkennen» off: the earlier hits for words inside images are gone, the entries are still found by their label. On again: after a short while they are found by their text again.
 - [ ] After upgrading with images already in the history, they become searchable by text within a few minutes, and the app stays responsive meanwhile.
 
+## 10c2. Previews of colours and images
+
+- [ ] Copy a colour (for example `#ff8800` or `rgb(255, 136, 0)`) and open the palette: the row shows a swatch instead of the type icon, and the subtitle ends in `#FF8800`. The history area's list shows the same.
+- [ ] Copy a screenshot: the palette and the history area's list show a thumbnail, and the subtitle gains the pixel size (for example "1440 × 900 px") a moment later. The palette opens without delay even with many images in the history.
+- [ ] Select a colour in the history area: a large swatch sits above the text. Select an image: the picture is shown large above the label, and the info below starts with "Grösse: … px". Select a text entry: the preview area is gone.
+- [ ] Switch between light and dark appearance: the swatch and the border follow.
+
 ## 10d. Formatting
 
 - [ ] Copy a bold, coloured paragraph from a web page, open the palette over a word processor (Pages, TextEdit in rich mode) and press <kbd>Return</kbd> on that entry: the paste keeps the formatting.

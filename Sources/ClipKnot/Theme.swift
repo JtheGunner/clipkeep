@@ -19,6 +19,7 @@ enum Metrics {
 
     enum Radius {
         static let panel: CGFloat = 12
+        static let card: CGFloat = 10
     }
 
     enum Row {
@@ -34,6 +35,8 @@ enum Metrics {
 
     enum Pane {
         static let parentIconSize: CGFloat = 15
+        /// Side of the colour swatch or image thumbnail in an entry row.
+        static let listPreview: CGFloat = 32
     }
 
     enum Window {

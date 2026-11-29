@@ -90,24 +90,11 @@ struct HistoryAreaView: View {
                     get: { model.selectedRowID }, set: { model.selectRow($0) })
             ) {
                 ForEach(model.rows) { entry in
-                    HStack(spacing: 8) {
-                        Image(systemName: entry.row.symbolName)
-                            .foregroundStyle(.tint)
-                            .frame(width: 20)
-                            .help(entry.row.typeName)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(entry.row.title).lineLimit(1).truncationMode(.tail)
-                            Text(entry.row.subtitle)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                                .truncationMode(.tail)
+                    HistoryEntryRowView(model: model, row: entry.row)
+                        .tag(entry.id)
+                        .onAppear {
+                            if entry.id == model.rows.last?.id { model.loadMoreEntries() }
                         }
-                    }
-                    .tag(entry.id)
-                    .onAppear {
-                        if entry.id == model.rows.last?.id { model.loadMoreEntries() }
-                    }
                 }
             }
         }
