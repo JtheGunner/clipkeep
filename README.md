@@ -136,10 +136,12 @@ Bitwarden notes that Clipkeep created are still recognised, and files imported i
 
 If the migration cannot finish, the menu shows a message and nothing is copied or installed:
 
-| | Message says | Cause and fix |
+The two key errors show a short menu line ("Aufzeichnung inaktiv: Schlüssel passt nicht – Details …" and "Aufzeichnung inaktiv: Schlüssel fehlt – Details …"). Click it to open a dialog with the full explanation and the recovery steps.
+
+| | Menu line says | Cause and fix |
 |---|---|---|
-| 🔑 | The old database cannot be opened with the key stored for ClipKnot | A key for ClipKnot already exists but does not match the old database. In Keychain Access delete the item with service `li.wuermli.clipknot` and account `database-key`, then restart ClipKnot. |
-| 🚚 | The key of the old database is missing from this Mac's Keychain | Typical after moving to a new Mac: the key does not travel with Migration Assistant or a backup restore, and without it the old history cannot be opened. The only way to continue is to start fresh: remove the folder `~/Library/Application Support/Clipkeep/`. This discards the old history for good. ClipKnot never deletes it on its own, and the message keeps appearing until the folder is removed or the key is available again. |
+| 🔑 | Schlüssel passt nicht – Details … (the old database cannot be opened with the key stored for ClipKnot) | A key for ClipKnot already exists but does not match the old database. In Keychain Access delete the item with service `li.wuermli.clipknot` and account `database-key`, then restart ClipKnot. |
+| 🚚 | Schlüssel fehlt – Details … (the key of the old database is missing from this Mac's Keychain) | Typical after moving to a new Mac: the key does not travel with Migration Assistant or a backup restore, and without it the old history cannot be opened. The only way to continue is to start fresh: remove the folder `~/Library/Application Support/Clipkeep/`. This discards the old history for good. ClipKnot never deletes it on its own, and the message keeps appearing until the folder is removed or the key is available again. |
 
 > [!NOTE]
 > Parked secrets are carried over the first time ClipKnot uses them. If the old Keychain item cannot be read, for example because you declined the Keychain prompt or the keychain is locked, ClipKnot changes nothing: the parked secrets count as unavailable, a newly copied secret is dropped instead of parked (it is never stored as plain text), and the carry-over is tried again the next time ClipKnot needs the parked secrets, at the latest on the next launch. macOS may ask for the password again then.
