@@ -1,57 +1,23 @@
-import ClipKnotCore
 import SwiftUI
 
-/// The details of an entry as headed sections: side by side when the pane is wide, stacked when
-/// it is narrow.
-///
-/// The column count comes from `SectionColumns`, a `Layout` that reads the width it is offered, so
-/// no width is measured into view state and a resize needs no second layout pass.
-struct DetailInfoView: View {
-    let info: DetailInfo
+/// How the detail sections are arranged for the width the pane has.
+enum DetailInfoLayout {
+    /// The narrowest a section may get before the sections are stacked instead of set side by side.
+    static let minimumColumnWidth: CGFloat = 220
 
-    var body: some View {
-        ScrollView {
-            SectionColumns {
-                ForEach(info.sections, id: \.section) { entry in
-                    block(entry.section, lines: entry.lines)
-                }
-            }
-            .padding(AreaSpacing.inset)
-        }
-    }
-
-    private func appearance(of section: DetailSection) -> (
-        title: String, symbol: String, tint: Color
-    ) {
-        switch section {
-        case .history: ("Kopierverlauf", "doc.on.doc", .blue)
-        case .source: ("Quelle", "app.badge", .teal)
-        case .importance: ("Wichtigkeit", "star.leadinghalf.filled", .orange)
-        }
-    }
-
-    private func block(_ section: DetailSection, lines: [String]) -> some View {
-        let look = appearance(of: section)
-        return VStack(alignment: .leading, spacing: AreaSpacing.heading) {
-            Label(look.title, systemImage: look.symbol)
-                .font(AreaFont.heading)
-                .foregroundStyle(look.tint)
-            ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                Text(line)
-                    .font(AreaFont.note)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-        .padding(AreaSpacing.inset)
-        .frame(maxWidth: .infinity, alignment: .topLeading)
-        .areaCard(look.tint.opacity(0.08))
+    /// The number of columns that fit `sectionCount` sections into `width`, at least one.
+    static func columnCount(
+        forWidth width: CGFloat, sectionCount: Int, spacing: CGFloat = AreaSpacing.section
+    ) -> Int {
+        guard sectionCount > 1, width > 0 else { return 1 }
+        let fitting = Int((width + spacing) / (minimumColumnWidth + spacing))
+        return min(max(fitting, 1), sectionCount)
     }
 }
 
 /// Lays its subviews out in equal-width columns, as many as `DetailInfoLayout` fits into the
 /// offered width, wrapping to further rows. Every row is as tall as its tallest subview.
-private struct SectionColumns: Layout {
+struct SectionColumns: Layout {
     private struct Arrangement {
         let columnWidth: CGFloat
         let columns: Int

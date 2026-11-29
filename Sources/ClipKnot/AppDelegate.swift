@@ -49,7 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // The window itself is only created when someone asks for it, so launching (also at
-        // login) stays quiet; the Dock icon and the menu bar are there from the start.
+        // login) stays quiet; only the menu bar item is there until the window opens.
         mainWindowController = MainWindowController(coordinator: mainWindowCoordinator)
         let menuController = MainMenuController(coordinator: mainWindowCoordinator)
         mainMenuController = menuController
@@ -257,12 +257,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     templates: TemplateStore(database: database),
                     snippetPromoter: snippetPromoter,
                     appearance: AppearanceStore(settings: SettingsStore(database: database)))
-                await self?.notesAvailable(NoteStore(database: database))
+                let noteStore = NoteStore(database: database)
+                await self?.notesAvailable(noteStore)
                 await self?.databaseOpened(
                     database,
                     clipboard: ClipboardServices(
                         secrets: parker, bitwarden: bitwarden, promoter: snippetPromoter,
-                        loadImage: loadImage, loadFlavours: loadFlavours),
+                        notes: noteStore, loadImage: loadImage, loadFlavours: loadFlavours),
                     importer: textImporter)
             } catch {
                 Self.logger.error(
@@ -415,6 +416,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotKeys.refreshAvailability()
         notes?.setActive(modules?.isEnabled(.notes) ?? true)
         if palette?.isVisible == true, let palette, !isAvailable(palette.mode) { palette.hide() }
+        palette?.refreshSwitcher()
     }
 
     /// Opens the stored sticky notes and enables the menu items and the shortcut for new ones.

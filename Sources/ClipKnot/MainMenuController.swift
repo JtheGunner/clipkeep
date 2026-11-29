@@ -60,10 +60,17 @@ final class MainMenuController: NSObject {
             action: #selector(NSApplication.unhideAllApplications(_:)),
             keyEquivalent: "")
         menu.addItem(.separator())
-        menu.addItem(
-            withTitle: "\(name) beenden", action: #selector(NSApplication.terminate(_:)),
-            keyEquivalent: "q")
+        // Cmd-Q only closes the window; ending the app is the status menu's "ClipKnot beenden".
+        let close = menu.addItem(
+            withTitle: "Fenster schließen", action: #selector(closeMainWindow), keyEquivalent: "q")
+        close.target = self
         return menu
+    }
+
+    @objc private func closeMainWindow() {
+        guard BackgroundPresence.quitAction(from: .applicationMenuShortcut) == .closeWindow
+        else { return }
+        coordinator.dismissWindow?()
     }
 
     /// Text fields in the window need the standard editing commands.
