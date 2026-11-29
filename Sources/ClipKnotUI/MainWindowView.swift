@@ -3,9 +3,11 @@ import SwiftUI
 /// The content of the main window: a sidebar of areas and the selected area next to it.
 public struct MainWindowView: View {
     @Bindable private var state: MainWindowState
+    private let services: AppServicesModel
 
-    public init(state: MainWindowState) {
+    public init(state: MainWindowState, services: AppServicesModel) {
         self.state = state
+        self.services = services
     }
 
     public var body: some View {
@@ -16,13 +18,36 @@ public struct MainWindowView: View {
             }
             .navigationSplitViewColumnWidth(min: 160, ideal: 200, max: 280)
         } detail: {
-            AreaPlaceholderView(area: state.selectedArea)
+            detail
                 .navigationTitle(state.selectedArea.title)
         }
         .frame(minWidth: 760, minHeight: 480)
     }
+
+    @ViewBuilder private var detail: some View {
+        switch services.status {
+        case .starting:
+            ProgressView("Datenbank wird geöffnet …")
+        case .unavailable(let message):
+            ContentUnavailableView(
+                "Verlauf nicht verfügbar",
+                systemImage: "exclamationmark.triangle",
+                description: Text(message))
+        case .ready:
+            AreaPlaceholderView(area: state.selectedArea)
+        }
+    }
 }
 
-#Preview {
-    MainWindowView(state: MainWindowState(defaults: UserDefaults(suiteName: "preview")!))
+#Preview("Bereit") {
+    let services = AppServicesModel()
+    return MainWindowView(
+        state: MainWindowState(defaults: UserDefaults(suiteName: "preview")!), services: services)
+}
+
+#Preview("Nicht verfügbar") {
+    let services = AppServicesModel()
+    services.markUnavailable("Aufzeichnung inaktiv: Datenbank oder Einstellungen nicht lesbar")
+    return MainWindowView(
+        state: MainWindowState(defaults: UserDefaults(suiteName: "preview")!), services: services)
 }

@@ -214,6 +214,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                     )
                                 }))))
                 await self?.notesAvailable(NoteStore(database: database))
+                await self?.databaseOpened(database)
             } catch {
                 Self.logger.error(
                     "Capture disabled: \(String(describing: error), privacy: .public)")
@@ -317,7 +318,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItemController?.attach(notes: notes, hotKeyRegistered: noteHotKey != nil)
     }
 
+    /// Tells the main window that its areas can read and write.
+    private func databaseOpened(_ database: Database) {
+        mainWindowCoordinator.services.markReady(AppServices(database: database))
+    }
+
     private func captureFailed(_ error: Error) {
-        statusItemController?.showCaptureProblem(CaptureProblem.menuText(for: error))
+        let message = CaptureProblem.menuText(for: error)
+        statusItemController?.showCaptureProblem(message)
+        mainWindowCoordinator.services.markUnavailable(message)
     }
 }

@@ -22,6 +22,6 @@ let package = Package(
         .executableTarget(name: "ClipKnotEval", dependencies: ["ClipKnotCore"]),
         .executableTarget(name: "PasteboardProbe"),
         .testTarget(name: "ClipKnotCoreTests", dependencies: ["ClipKnotCore"]),
-        .testTarget(name: "ClipKnotUITests", dependencies: ["ClipKnotUI"]),
+        .testTarget(name: "ClipKnotUITests", dependencies: ["ClipKnotUI", "ClipKnotCore"]),
     ]
 )

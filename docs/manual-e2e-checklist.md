@@ -34,6 +34,8 @@ Record the macOS version, the app version and the date next to each run.
 ## 1b. Main window
 
 - [ ] "ClipKnot öffnen" in the menu bar menu opens the main window with a sidebar (Verlauf, Snippets, Notizen, Pasteboards, Templates, Import, Einstellungen) and a placeholder for the selected area.
+- [ ] Opening the window right after launch shows "Datenbank wird geöffnet …" until the database is open (for example while the Keychain prompt is up), then the area.
+- [ ] If the database cannot be opened, the window shows "Verlauf nicht verfügbar" with the same problem text the menu bar menu shows.
 - [ ] The window title shows the selected area's name; the sidebar can be hidden and shown with the toolbar button and with Darstellung → Seitenleiste ein- oder ausblenden.
 - [ ] ⌘1 to ⌘7 select the areas in sidebar order; ⌘, selects Einstellungen.
 - [ ] Closing the window (red button, ⌘W) keeps the app running: the menu bar icon stays and a new copy is still recorded.
