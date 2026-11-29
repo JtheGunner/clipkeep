@@ -83,6 +83,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private var hasAskedForAccessibility = false
     private var bitwarden: BitwardenSync?
     private var fatalProblem: String?
+    private var fatalProblemDetail: String?
 
     init(
         launchAtLogin: LaunchAtLoginController, systemContext: SystemContext,
@@ -233,6 +234,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         errorItem.isHidden = true
         menu.addItem(errorItem)
 
+        captureItem.target = self
+        captureItem.action = #selector(showCaptureProblemDetail)
         captureItem.isEnabled = false
         captureItem.isHidden = true
         menu.addItem(captureItem)
@@ -1149,10 +1152,23 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     /// Tells the user that nothing is being recorded, so history does not silently stay empty.
-    func showCaptureProblem(_ message: String) {
+    /// A `detail` makes the menu item clickable and shown in a dialog, so the title stays short.
+    func showCaptureProblem(_ message: String, detail: String? = nil) {
         fatalProblem = message
+        fatalProblemDetail = detail
         captureItem.title = message
+        captureItem.isEnabled = detail != nil
         captureItem.isHidden = false
+    }
+
+    @objc private func showCaptureProblemDetail() {
+        guard let detail = fatalProblemDetail else { return }
+        let alert = NSAlert()
+        alert.messageText = "Aufzeichnung inaktiv"
+        alert.informativeText = detail
+        alert.addButton(withTitle: "OK")
+        NSApp.activate(ignoringOtherApps: true)
+        alert.runModal()
     }
 
     nonisolated static let readsSafariKey = "readsSafariContext"

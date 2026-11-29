@@ -294,6 +294,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func captureFailed(_ error: Error) {
-        statusItemController?.showCaptureProblem(CaptureProblem.menuText(for: error))
+        statusItemController?.showCaptureProblem(
+            CaptureProblem.menuText(for: error), detail: CaptureProblem.detailText(for: error))
     }
 }
