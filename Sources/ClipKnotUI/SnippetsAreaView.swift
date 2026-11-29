@@ -22,7 +22,6 @@ struct SnippetsAreaView: View {
     @State private var editDraft = ""
     @State private var editError: String?
     @State private var editTarget: EditTarget?
-    @FocusState private var commentFocused: Bool
 
     var body: some View {
         AreaColumns(area: "snippets") {
@@ -84,7 +83,6 @@ struct SnippetsAreaView: View {
                 model.setSort(first.key, ascending: first.order == .forward)
             }
         }
-        .onChange(of: commentFocused) { if !commentFocused { model.commitComment() } }
         // Another snippet or variant is another text: an edit in progress is dropped. The edit
         // remembers what it started on, so a menu that selects a row and then starts editing it
         // is not dropped by the selection change it caused itself.
@@ -243,11 +241,12 @@ struct SnippetsAreaView: View {
                         .help("Die Variante, die angezeigt und mit „Kopieren“ kopiert wird")
                     }
                 }
-                InputField(
-                    text: $model.commentDraft, prompt: "Kommentar hinzufügen",
-                    font: AreaFont.detail, focus: $commentFocused
-                )
-                .onSubmit { model.commitComment() }
+                InputTextArea(
+                    text: $model.commentDraft, accessibilityTitle: "Kommentar",
+                    minHeight: InputMetrics.commentHeight, maxHeight: InputMetrics.commentHeight,
+                    prompt: "Kommentar hinzufügen (⌘↩ speichert)",
+                    onSubmit: { model.commitComment() },
+                    onFocusChange: { focused in if !focused { model.commitComment() } })
                 if isEditing {
                     InputTextArea(
                         text: $editDraft, accessibilityTitle: "Text des Snippets",

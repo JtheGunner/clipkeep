@@ -10,7 +10,8 @@ import SwiftUI
 /// | Horizontal inset                 | about 8 pt                  | `horizontalInset` 8   |
 /// | Icon to text                     | about 6 pt                  | `iconSpacing` 6       |
 /// | Label to field, form rows        | 8 pt (HIG, Layout)          | 8 pt, by the stacks   |
-/// | Multi-line text (`NSTextView`)   | rounded 6 pt inset border   | `areaCard`, inset 4   |
+/// | Multi-line text (`NSTextView`)   | 6 pt radius, 1 pt border    | `textAreaCornerRadius` 6, `textAreaBorderWidth` 1, inset 4 |
+/// | Multi-line focus                 | accent focus ring           | `textAreaFocusRingWidth` 3 |
 ///
 /// The Apple values are taken from the Human Interface Guidelines and the AppKit standard fields;
 /// they were not measured on a device.
@@ -28,7 +29,12 @@ enum InputMetrics {
     static let horizontalInset: CGFloat = 8
     static let iconSpacing: CGFloat = 6
     static let textAreaInset: CGFloat = 4
+    static let textAreaCornerRadius: CGFloat = 6
+    static let textAreaBorderWidth: CGFloat = 1
+    static let textAreaFocusRingWidth: CGFloat = 3
     static let defaultTextAreaMinHeight: CGFloat = 80
+    /// A few lines for a snippet comment, not the full height of the pane.
+    static let commentHeight: CGFloat = 56
 }
 
 /// The one single-line text input of the app, in the look of the toolbar search field: a capsule
@@ -92,19 +98,65 @@ struct InputField: View {
     }
 }
 
-/// The one multi-line text input of the app: monospaced text on an area card.
+/// The one multi-line text input of the app: monospaced text in a rounded field with a thin border
+/// and, while focused, the accent focus ring of the Apple system text fields.
 struct InputTextArea: View {
     @Binding var text: String
     let accessibilityTitle: String
     var minHeight = InputMetrics.defaultTextAreaMinHeight
     var maxHeight: CGFloat?
+    /// Grey hint shown while the text is empty (a `TextEditor` has no prompt of its own).
+    var prompt: String?
+    /// Called on Cmd+Return; Return alone inserts a newline. `nil` leaves the shortcut alone.
+    var onSubmit: (() -> Void)?
+    /// Called when the field gains or loses the keyboard focus.
+    var onFocusChange: ((Bool) -> Void)?
+    @FocusState private var isFocused: Bool
+
+    /// Whether a Return key press with these modifiers sends the field instead of a newline.
+    static func submits(modifiers: EventModifiers) -> Bool {
+        modifiers == .command
+    }
+
+    private var shape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: InputMetrics.textAreaCornerRadius)
+    }
 
     var body: some View {
         TextEditor(text: $text)
             .font(AreaFont.code)
             .scrollContentBackground(.hidden)
+            .focused($isFocused)
+            .onChange(of: isFocused) { onFocusChange?(isFocused) }
+            .onKeyPress(keys: [.return], phases: .down) { press in
+                guard let onSubmit, Self.submits(modifiers: press.modifiers) else {
+                    return .ignored
+                }
+                onSubmit()
+                return .handled
+            }
             .padding(InputMetrics.textAreaInset)
-            .areaCard()
+            .overlay(alignment: .topLeading) {
+                if let prompt, text.isEmpty {
+                    Text(prompt)
+                        .font(AreaFont.code)
+                        .foregroundStyle(.tertiary)
+                        .padding(.horizontal, InputMetrics.textAreaInset + 5)
+                        .padding(.vertical, InputMetrics.textAreaInset + 1)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+            .background(Color(nsColor: .textBackgroundColor), in: shape)
+            .overlay(
+                shape.strokeBorder(.separator, lineWidth: InputMetrics.textAreaBorderWidth)
+            )
+            .overlay(
+                shape.strokeBorder(
+                    Color.accentColor.opacity(0.5), lineWidth: InputMetrics.textAreaFocusRingWidth
+                )
+                .opacity(isFocused ? 1 : 0)
+            )
             .frame(minHeight: minHeight, maxHeight: maxHeight)
             .accessibilityLabel(accessibilityTitle)
     }
