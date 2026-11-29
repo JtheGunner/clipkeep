@@ -8,9 +8,9 @@ struct AreaToolbarSearch {
 
 /// The header bar every area builds from: actions first (add, rename, delete), then the help
 /// button, then the filters (pickers), then the search button (its popover holds the field). The
-/// actions and the help button share one group, with the help button always last, so the primary action is the first button. Each
-/// group is drawn by the system as a Finder-style capsule and moves into the overflow menu when it
-/// no longer fits in a narrow window.
+/// actions and the help button share one group, with the help button always last, so the primary
+/// action is the first button. Each group is drawn by the system as a Finder-style capsule and
+/// moves into the overflow menu when it no longer fits in a narrow window.
 ///
 /// Pass the help text as `help:`; never put a `HelpButton` into `actions`.
 ///
