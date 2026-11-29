@@ -134,6 +134,18 @@ Needs the Accessibility permission, like section 5b. Uses a web form or a text e
 - [ ] Without the Accessibility permission <kbd>⌃</kbd><kbd>⌥</kbd><kbd>N</kbd> only copies the first entry ("Nur kopiert – …") and the queue moves on.
 - [ ] After a restart of ClipKnot the queue is empty and the sequence mode is off.
 
+## 5d. Shortcuts
+
+Needs the Accessibility permission for the paste steps, like section 5b.
+
+- [ ] Copy "eins", then "zwei", then "drei". With the cursor in a text field press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>P</kbd>: "zwei" is pasted and the pasteboard history gets no new entry. Pressing it again pastes "zwei" again.
+- [ ] With a history of one entry <kbd>⌃</kbd><kbd>⌥</kbd><kbd>P</kbd> says "Es gibt kein vorheriges Element." and pastes nothing. A previous image entry is pasted as an image; formatted text keeps its formatting.
+- [ ] Before any filter was used, <kbd>⌃</kbd><kbd>⌥</kbd><kbd>F</kbd> says "Noch kein Filter benutzt – …". After <kbd>⌥</kbd><kbd>Return</kbd> with "Grossbuchstaben" in the palette, <kbd>⌃</kbd><kbd>⌥</kbd><kbd>F</kbd> pastes the newest entry in capitals; after a restart it still does. Picking another filter changes what it applies. With an image as the newest entry it says "Filter gelten nicht für Bilder."
+- [ ] The menu lists "Vorheriges Element einfügen (⌃⌥P)" and "Aktuellen Eintrag mit letztem Filter einfügen (⌃⌥F)" below "Suchpalette öffnen"; both work from the menu. When another app owns a combination the item reads "(Kurzbefehl … ist belegt)" and still works.
+- [ ] "Kurzbefehle …" opens a window with all six actions. Clicking one shows "Taste drücken …"; pressing ⌃⌥B sets it, the menu shows the new combination and it triggers the action; the old combination does nothing. Esc cancels.
+- [ ] Assigning a combination another action uses (for example ⌃⌥V to the note shortcut) shows "Der Kurzbefehl ist schon für «Suchpalette öffnen» belegt." and changes nothing. A key without ⌃/⌘ and ⌘Space are refused with a message too. A combination another app holds shows "Eine andere App nutzt diesen Kurzbefehl schon." and the old one stays.
+- [ ] The changed combinations survive a restart. "Zurücksetzen" restores ⌃⌥V, S, N, K, P and F.
+
 ## 5a. Snippets area and menu
 
 - [ ] The menu groups "Suchpalette öffnen" and "Verlauf öffnen …" in one block (followed by "Zwischenablage nach dem Einfügen wiederherstellen") and everything about snippets ("Snippet-Suche öffnen", "Snippets öffnen …", "Snippets automatisch erfassen", "Snippets aus Verlauf übernehmen …") in a second block, with a separator between the two blocks and another before "Textdatei importieren …".
