@@ -17,7 +17,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var bitwarden: BitwardenSync?
     private var palette: PaletteController?
     private var history: HistoryWindowController?
-    private var snippetExplorer: SnippetExplorerWindowController?
     private var importer: ImportWindowController?
     private var paletteHotKey: GlobalHotKey?
     private var snippetHotKey: GlobalHotKey?
@@ -324,9 +323,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItemController?.attach(
             palette: palette, hotKeyRegistered: paletteHotKey != nil,
             snippetHotKeyRegistered: snippetHotKey != nil)
-        let explorer = SnippetExplorerWindowController(store: snippets)
-        snippetExplorer = explorer
-        statusItemController?.attach(snippetExplorer: explorer)
     }
 
     /// Opens the stored sticky notes and enables the menu items and the shortcut for new ones.
