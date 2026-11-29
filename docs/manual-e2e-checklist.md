@@ -38,6 +38,7 @@ Record the macOS version, the app version and the date next to each run.
 - [ ] ⌘1 to ⌘7 select the areas in sidebar order; ⌘, selects Einstellungen.
 - [ ] Closing the window (red button, ⌘W) keeps the app running: the menu bar icon stays and a new copy is still recorded.
 - [ ] A click on the Dock icon opens the window when it is closed and brings it forward when it is open; there is never a second main window.
+- [ ] A window minimised into the Dock comes back with a click on the Dock icon and with "ClipKnot öffnen" in the menu bar menu.
 - [ ] After quitting and starting again the window opens on the same area, with the same size and position.
 - [ ] ⌘Q and "ClipKnot beenden" in the menu bar menu quit the app.
 

@@ -23,6 +23,8 @@ final class MainWindowController: NSObject {
     func present() {
         let window = window ?? makeWindow()
         self.window = window
+        // A window parked in the Dock is not brought back by ordering it front.
+        if window.isMiniaturized { window.deminiaturize(nil) }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate()
     }
