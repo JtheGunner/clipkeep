@@ -1,0 +1,24 @@
+import Observation
+
+/// The single entry point for bringing the main window forward on a given area. The app delegate,
+/// the menu-bar menu and the app menu all go through it.
+@MainActor
+public final class MainWindowCoordinator {
+    public let state: MainWindowState
+    /// Whether the database is open; the app delegate reports it once the background open ends.
+    public let services: AppServicesModel
+
+    /// Opens the window, or brings the existing one forward. Set by whoever owns the window.
+    public var presentWindow: (() -> Void)?
+
+    public init(state: MainWindowState, services: AppServicesModel = AppServicesModel()) {
+        self.state = state
+        self.services = services
+    }
+
+    /// Selects `area` first, so the window never flashes the previous area, then presents it.
+    public func show(_ area: AppArea) {
+        state.selectedArea = area
+        presentWindow?()
+    }
+}

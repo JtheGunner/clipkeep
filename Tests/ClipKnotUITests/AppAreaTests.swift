@@ -1,0 +1,43 @@
+import Testing
+
+@testable import ClipKnotUI
+
+@Suite struct AppAreaTests {
+    @Test func allCasesAreInSidebarOrder() {
+        #expect(
+            AppArea.allCases == [
+                .history, .snippets, .notes, .pasteboards, .templates, .importer, .settings,
+            ])
+        #expect(AppArea.allCases.last == .settings)
+    }
+
+    @Test func titlesAreUniqueAndNonEmpty() {
+        let titles = AppArea.allCases.map(\.title)
+        #expect(titles.allSatisfy { !$0.isEmpty })
+        #expect(Set(titles).count == titles.count)
+    }
+
+    @Test func symbolNamesAreUniqueAndNonEmpty() {
+        let symbols = AppArea.allCases.map(\.symbolName)
+        #expect(symbols.allSatisfy { !$0.isEmpty })
+        #expect(Set(symbols).count == symbols.count)
+    }
+
+    @Test func rawValueRoundTrips() {
+        for area in AppArea.allCases {
+            #expect(AppArea(rawValue: area.rawValue) == area)
+        }
+    }
+
+    @Test func unknownRawValueIsNil() {
+        #expect(AppArea(rawValue: "future") == nil)
+    }
+
+    @Test func importerUsesTheImportRawValue() {
+        #expect(AppArea.importer.rawValue == "import")
+    }
+
+    @Test func defaultIsHistory() {
+        #expect(AppArea.default == .history)
+    }
+}
