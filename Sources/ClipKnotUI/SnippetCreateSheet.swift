@@ -17,13 +17,7 @@ struct SnippetCreateSheet: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Snippet hinzufügen").font(AreaFont.heading)
             Text("Text").font(AreaFont.detail).foregroundStyle(.secondary)
-            TextEditor(text: $text)
-                .font(AreaFont.code)
-                .scrollContentBackground(.hidden)
-                .padding(4)
-                .areaCard()
-                .frame(minHeight: 180)
-                .accessibilityLabel("Text")
+            InputTextArea(text: $text, accessibilityTitle: "Text", minHeight: 180)
             if let status = SnippetValidator.check(text, language: language).statusText {
                 Text(status).font(AreaFont.detail).foregroundStyle(.secondary)
             }
@@ -43,9 +37,7 @@ struct SnippetCreateSheet: View {
             .pickerStyle(.menu)
             .fixedSize()
             Text("Kommentar").font(AreaFont.detail).foregroundStyle(.secondary)
-            TextField("Kommentar hinzufügen", text: $comment)
-                .textFieldStyle(.roundedBorder)
-                .accessibilityLabel("Kommentar")
+            InputField(text: $comment, prompt: "Kommentar hinzufügen")
             if let problem {
                 Text(problem).font(AreaFont.detail).foregroundStyle(.red)
             }

@@ -68,11 +68,11 @@ public struct FilterEditorView: View {
                     .font(AreaFont.detail)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                TextField("Name", text: $model.name)
+                InputField(text: $model.name, prompt: "Name")
                     .disabled(model.isReadOnly)
                 HStack {
-                    TextField("Gruppe", text: $model.group)
-                    TextField("Kürzel", text: $model.shortcut)
+                    InputField(text: $model.group, prompt: "Gruppe")
+                    InputField(text: $model.shortcut, prompt: "Kürzel")
                 }
                 .disabled(model.isReadOnly)
                 if let conflict = model.shortcutConflict {
@@ -103,10 +103,10 @@ public struct FilterEditorView: View {
                     .labelsHidden()
                     .frame(width: 190)
                     if step.kind == FilterStepDraft.replaceKind {
-                        TextField("Suchen", text: $step.first)
-                        TextField("Ersetzen durch", text: $step.second)
+                        InputField(text: $step.first, prompt: "Suchen")
+                        InputField(text: $step.second, prompt: "Ersetzen durch")
                     } else if step.hasParameters {
-                        TextField("Text", text: $step.first)
+                        InputField(text: $step.first, prompt: "Text")
                     } else {
                         Spacer()
                     }
@@ -134,10 +134,9 @@ public struct FilterEditorView: View {
         return HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading) {
                 Text("Before").font(AreaFont.heading)
-                TextEditor(text: $model.sample)
-                    .font(AreaFont.code)
-                    .frame(minHeight: 120)
-                    .accessibilityLabel("Beispieltext vorher")
+                InputTextArea(
+                    text: $model.sample, accessibilityTitle: "Beispieltext vorher",
+                    minHeight: 120)
                 if result.isTruncated {
                     Text("Die Vorschau nutzt nur die ersten 20 000 Zeichen.")
                         .font(AreaFont.detail)

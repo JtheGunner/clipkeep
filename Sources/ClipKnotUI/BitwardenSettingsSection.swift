@@ -49,7 +49,7 @@ struct BitwardenSettingsSection: View {
             Text("Bitwarden entsperren").font(AreaFont.heading)
             Text("Das Masterpasswort wird nur an Bitwarden übergeben und nicht gespeichert.")
                 .font(AreaFont.note).foregroundStyle(.secondary)
-            SecureField("Masterpasswort", text: $masterPassword)
+            InputField(text: $masterPassword, prompt: "Masterpasswort", isSecure: true)
                 .onSubmit(unlock)
             HStack {
                 Spacer()
