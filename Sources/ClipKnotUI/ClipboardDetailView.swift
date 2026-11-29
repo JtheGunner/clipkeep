@@ -27,15 +27,15 @@ struct ClipboardDetailView: View {
                         monospaced: true)
                 }
                 .frame(minHeight: 80)
-                ReadOnlyTextView(
-                    text: model.detail.map {
-                        ClipboardModel.infoLines(
-                            for: $0, imageSize: $0.preview == .image ? imageSize : nil
-                        ).joined(separator: "\n")
+                Group {
+                    if let info = model.info(
+                        imageSize: model.detail?.preview == .image ? imageSize : nil)
+                    {
+                        EntryInfoView(info: info)
+                    } else {
+                        Color.clear
                     }
-                        ?? "",
-                    monospaced: false
-                )
+                }
                 .frame(minHeight: 60, idealHeight: 150)
             }
         }

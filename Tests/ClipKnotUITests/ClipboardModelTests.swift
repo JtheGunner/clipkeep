@@ -149,7 +149,7 @@ import Testing
         fixture.model.selectRow(fixture.model.rows.first?.id)
         let detail = try #require(fixture.model.detail)
         #expect(ClipboardModel.displayedText(of: detail) == "Hallo Welt")
-        #expect(ClipboardModel.infoLines(for: detail).first == "1× kopiert")
+        #expect(EntryInfo(entry: detail).facts.first == "1× kopiert")
     }
 
     // MARK: - Previews
@@ -299,9 +299,62 @@ import Testing
         fixture.model.open()
         fixture.model.selectRow(fixture.model.rows.first?.id)
         let detail = try #require(fixture.model.detail)
-        let lines = ClipboardModel.infoLines(
-            for: detail, imageSize: PixelSize(width: 640, height: 480))
-        #expect(lines.prefix(2) == ["Grösse: 640 × 480 px", "1× kopiert"])
+        let info = EntryInfo(entry: detail, imageSize: PixelSize(width: 640, height: 480))
+        #expect(info.facts.prefix(2) == ["Grösse: 640 × 480 px", "1× kopiert"])
+    }
+
+    @Test func theInfoKeepsDateAppAndPlaceOfAnOccurrenceApart() throws {
+        let fixture = try Fixture()
+        _ = try fixture.store.record(
+            text: "Hallo", copiedAt: Date().addingTimeInterval(-60),
+            context: CopyContext(
+                appName: "Safari", windowTitle: "Docs", url: "https://example.com"))
+        fixture.model.open()
+        fixture.model.selectRow(fixture.model.rows.first?.id)
+        let info = try #require(fixture.model.info(imageSize: nil))
+        let occurrence = try #require(info.occurrences.first)
+        #expect(occurrence.app == "Safari")
+        #expect(occurrence.place == "Docs · https://example.com")
+        #expect(!occurrence.date.isEmpty)
+        #expect(info.olderOccurrences == 0)
+        #expect(info.facts == ["1× kopiert"])
+    }
+
+    @Test func theInfoOmitsAppAndPlaceWhenUnknown() throws {
+        let fixture = try Fixture()
+        try fixture.copy(["Hallo"])
+        fixture.model.open()
+        fixture.model.selectRow(fixture.model.rows.first?.id)
+        let occurrence = try #require(fixture.model.info(imageSize: nil)?.occurrences.first)
+        #expect(occurrence.app == nil)
+        #expect(occurrence.place == nil)
+    }
+
+    @Test func theInfoNamesTheSessionOfTheEntry() throws {
+        let fixture = try Fixture()
+        try fixture.copy(["Hallo"])
+        fixture.model.open()
+        fixture.model.selectRow(fixture.model.rows.first?.id)
+        let info = try #require(fixture.model.info(imageSize: nil))
+        #expect(info.sessionChange == "Erster Eintrag")
+        #expect(info.hasSessionSection)
+    }
+
+    @Test func aTopicReasonSplitsIntoTextAndSimilarity() {
+        let topic = EntryInfo.topic(
+            label: "Swift",
+            reason: "gleiches Repo clipknot; gemeinsame Begriffe: a, b (Ähnlichkeit 83 %)",
+            isManual: false)
+        #expect(topic.reason == "gleiches Repo clipknot; gemeinsame Begriffe: a, b")
+        #expect(topic.similarity == "83 %")
+        #expect(!topic.isManual)
+    }
+
+    @Test func aTopicReasonWithoutSimilarityStaysWhole() {
+        let topic = EntryInfo.topic(label: "Swift", reason: "von Hand", isManual: true)
+        #expect(topic.reason == "von Hand")
+        #expect(topic.similarity == nil)
+        #expect(topic.isManual)
     }
 
     @Test func theSameTextCopiedTwiceInASessionGivesTwoDistinctRows() throws {
