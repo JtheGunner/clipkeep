@@ -1,14 +1,14 @@
 import ClipKnotCore
 import SwiftUI
 
-/// The templates area: the stored templates on the left, the selected one on the right.
+/// The templates area: the stored templates on top, the selected one below.
 struct TemplatesAreaView: View {
     @Bindable var model: TemplatesModel
     /// The template the open confirmation is about; nil while no deletion is asked.
     @State private var pendingDeletion: Template?
 
     var body: some View {
-        AreaColumns(area: "templates", isEmpty: false) {
+        AreaListDetail(area: "templates", isEmpty: false) {
             EmptyView()
         } list: {
             list

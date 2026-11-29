@@ -1,28 +1,19 @@
 import Foundation
 
-/// What the clipboard history window searches in: everything, or one day, session or topic.
-public enum ClipboardScope: Sendable, Equatable {
-    case all
-    case day(Date)
-    case session(Int64)
-    case topic(Int64)
-
-    public func filter(limit: Int, calendar: Calendar = .current) -> SearchFilter {
+extension SearchFilter {
+    /// A filter for the copies made on the calendar day of `date`.
+    public static func copiedOn(_ date: Date, limit: Int, calendar: Calendar = .current)
+        -> SearchFilter
+    {
         var filter = SearchFilter(limit: limit)
-        switch self {
-        case .all: break
-        case .day(let date):
-            let start = calendar.startOfDay(for: date)
-            filter.copiedAfter = start
-            filter.copiedBefore = calendar.date(byAdding: .day, value: 1, to: start)
-        case .session(let id): filter.sessionID = id
-        case .topic(let id): filter.topicID = id
-        }
+        let start = calendar.startOfDay(for: date)
+        filter.copiedAfter = start
+        filter.copiedBefore = calendar.date(byAdding: .day, value: 1, to: start)
         return filter
     }
 }
 
-/// One line of an entry list, from a session entry or a search hit.
+/// One line of an entry list, from a search hit.
 public struct ClipboardRow: Sendable, Equatable {
     public let contentID: Int64
     public let title: String
@@ -32,6 +23,8 @@ public struct ClipboardRow: Sendable, Equatable {
     }
     public let isPinned: Bool
     public let isStarred: Bool
+    /// When the entry was last copied; the list groups its rows by the day of it.
+    public let copiedAt: Date
     private let kind: String
     /// The colour swatch or image thumbnail drawn in place of the type icon.
     public let preview: EntryPreview
@@ -67,13 +60,14 @@ public struct ClipboardRow: Sendable, Equatable {
     public func with(isPinned: Bool, isStarred: Bool) -> ClipboardRow {
         ClipboardRow(
             contentID: contentID, title: title, info: info, kind: kind, preview: preview,
-            isPinned: isPinned, isStarred: isStarred)
+            isPinned: isPinned, isStarred: isStarred, copiedAt: copiedAt)
     }
 
     private init(
         contentID: Int64, title: String, info: String, kind: String, preview: EntryPreview,
-        isPinned: Bool, isStarred: Bool
+        isPinned: Bool, isStarred: Bool, copiedAt: Date
     ) {
+        self.copiedAt = copiedAt
         self.contentID = contentID
         self.kind = kind
         self.preview = preview
@@ -83,24 +77,18 @@ public struct ClipboardRow: Sendable, Equatable {
         self.isStarred = isStarred
     }
 
-    public init(entry: SessionEntry, format: ClipboardFormat) {
-        self.init(
-            contentID: entry.contentID, text: entry.preview, kind: entry.kind,
-            time: format.dateTime(entry.copiedAt), app: entry.appName, isPinned: entry.isPinned,
-            isStarred: entry.isStarred)
-    }
-
     public init(hit: SearchHit, format: ClipboardFormat) {
         self.init(
             contentID: hit.contentID, text: hit.text, kind: hit.kind,
-            time: format.dateTime(hit.lastCopiedAt), app: hit.lastAppName,
-            isPinned: hit.isPinned, isStarred: hit.isStarred)
+            time: format.dateTime(hit.lastCopiedAt), copiedAt: hit.lastCopiedAt,
+            app: hit.lastAppName, isPinned: hit.isPinned, isStarred: hit.isStarred)
     }
 
     private init(
-        contentID: Int64, text: String, kind: String, time: String, app: String?, isPinned: Bool,
-        isStarred: Bool
+        contentID: Int64, text: String, kind: String, time: String, copiedAt: Date, app: String?,
+        isPinned: Bool, isStarred: Bool
     ) {
+        self.copiedAt = copiedAt
         self.contentID = contentID
         self.kind = kind
         preview = EntryPreview(kind: kind, text: text)

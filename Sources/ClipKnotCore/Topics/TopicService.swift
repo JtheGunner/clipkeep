@@ -154,16 +154,32 @@ public struct TopicService: Sendable {
                 FROM topics t JOIN sessions s ON s.topic_id = t.id
                 GROUP BY t.id ORDER BY max(s.ended_at) DESC, t.id DESC LIMIT ?
                 """,
-                [.int(Int64(limit))]
-            ) { row in
-                TopicSummary(
-                    id: row.int(0), label: row.text(1), keywords: Self.decode(row.text(2)),
-                    sessionCount: Int(row.int(4)),
-                    startedAt: Date(timeIntervalSince1970: row.double(5)),
-                    endedAt: Date(timeIntervalSince1970: row.double(6)),
-                    labelIsManual: row.int(3) != 0)
-            }
+                [.int(Int64(limit))], map: Self.summary)
         }
+    }
+
+    /// One topic by id; nil when it does not exist or has no session.
+    public func topic(id: Int64) throws -> TopicSummary? {
+        try database.read { connection in
+            try connection.query(
+                """
+                SELECT t.id, t.label, t.keywords, t.label_is_manual,
+                    count(s.id), min(s.started_at), max(s.ended_at)
+                FROM topics t JOIN sessions s ON s.topic_id = t.id
+                WHERE t.id = ? GROUP BY t.id
+                """,
+                [.int(id)], map: Self.summary
+            ).first
+        }
+    }
+
+    private static func summary(from row: Row) -> TopicSummary {
+        TopicSummary(
+            id: row.int(0), label: row.text(1), keywords: decode(row.text(2)),
+            sessionCount: Int(row.int(4)),
+            startedAt: Date(timeIntervalSince1970: row.double(5)),
+            endedAt: Date(timeIntervalSince1970: row.double(6)),
+            labelIsManual: row.int(3) != 0)
     }
 
     public func sessionIDs(inTopic topicID: Int64) throws -> [Int64] {

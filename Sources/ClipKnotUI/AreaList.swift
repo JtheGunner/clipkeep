@@ -52,7 +52,7 @@ struct AreaEmptyState: View, Equatable {
 
     static let templates = AreaEmptyState(
         title: "Keine Templates", systemImage: "doc.text",
-        description: "Lege rechts das erste Template an.")
+        description: "Lege oben das erste Template an.")
 }
 
 /// The list column shared by the areas with a list on the left and a detail on the right: one

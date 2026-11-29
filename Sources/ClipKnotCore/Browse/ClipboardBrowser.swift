@@ -1,18 +1,15 @@
 import Foundation
 
-/// One copy inside a session, as the entry list shows it. The text is cut to `previewLength`;
-/// `ClipboardBrowser.detail` loads the whole text.
-public struct SessionEntry: Sendable, Equatable {
-    public let eventID: Int64
-    public let contentID: Int64
-    public let preview: String
-    public let kind: String
-    public let copiedAt: Date
-    public let appName: String?
-    public let windowTitle: String?
-    public let url: String?
-    public let isPinned: Bool
-    public let isStarred: Bool
+/// A calendar day on which at least one session started, with the number of those sessions.
+public struct DayChoice: Sendable, Equatable {
+    /// Midnight of the day in the calendar the choices were built with.
+    public let day: Date
+    public let sessionCount: Int
+
+    public init(day: Date, sessionCount: Int) {
+        self.day = day
+        self.sessionCount = sessionCount
+    }
 }
 
 public struct EntryOccurrence: Sendable, Equatable {
@@ -46,11 +43,9 @@ public struct EntryDetail: Sendable, Equatable {
     public var preview: EntryPreview { EntryPreview(kind: kind, text: text) }
 }
 
-/// Read side of the clipboard history window: sessions by day or topic, the entries of a session and the
-/// detail of one entry. Every list is paged by a cursor, so a window over 100 000 entries only
-/// ever holds the pages the user scrolled to.
+/// Read side of the clipboard history window: the days and topics the filters offer, and the
+/// detail of one entry.
 public struct ClipboardBrowser: Sendable {
-    public static let previewLength = 400
     public static let occurrenceLimit = 20
     private static let topicScanLimit = 100_000
 
@@ -120,26 +115,49 @@ public struct ClipboardBrowser: Sendable {
         }
     }
 
-    /// The sessions of a topic, newest first; with `entity` only those that have it.
-    public func sessions(inTopic topicID: Int64, entity: EntityFilter? = nil) throws
-        -> [SessionSummary]
+    /// Width of the time buckets `days` groups copies by in the database. Every time zone offset
+    /// is a multiple of 15 minutes, so a bucket never straddles a midnight.
+    private static let dayBucketSeconds = 900.0
+
+    /// Every day with a copy of a kept (not deleted) item, newest first, with the number of
+    /// distinct sessions that have a copy on that day. This is the rule the list uses for
+    /// `SearchFilter.copiedOn` (the day of `copy_events.copied_at`, deleted items left out), so
+    /// every day offered here lists at least one entry and no day with entries is missing; a
+    /// session that runs past midnight counts on both days. With `entity`, only copies of items
+    /// with that entity.
+    ///
+    /// The database reduces the copies to the distinct (15-minute bucket, session) pairs; the
+    /// days are cut in Swift at the midnights of `calendar`, whatever its time zone is.
+    public func days(entity: EntityFilter? = nil, calendar: Calendar = .current) throws
+        -> [DayChoice]
     {
-        guard let entity else {
-            return try sessions.sessions(ids: topics.sessionIDs(inTopic: topicID))
-        }
-        let ids: [Int64] = try database.read { connection in
-            try connection.query(
+        var sql = """
+            SELECT CAST(e.copied_at / \(Self.dayBucketSeconds) AS INTEGER) AS bucket, e.session_id
+            FROM copy_events e JOIN contents c ON c.id = e.content_id AND c.deleted_at IS NULL
+            """
+        var parameters: [SQLValue] = []
+        if let entity {
+            sql += """
+
+                WHERE e.content_id IN (
+                    SELECT n.content_id FROM entities n WHERE n.kind = ? AND n.value = ?)
                 """
-                SELECT id FROM sessions WHERE topic_id = ? AND id IN (
-                    SELECT e.session_id FROM entities n
-                    JOIN contents k ON k.id = n.content_id AND k.deleted_at IS NULL
-                    JOIN copy_events e ON e.content_id = n.content_id
-                    WHERE n.kind = ? AND n.value = ? AND e.session_id IS NOT NULL)
-                """,
-                [.int(topicID), .text(entity.kind), .text(entity.value)]
-            ) { $0.int(0) }
+            parameters = [.text(entity.kind), .text(entity.value)]
         }
-        return try sessions.sessions(ids: ids)
+        sql += "\nGROUP BY bucket, e.session_id"
+        let pairs: [(bucket: Int64, session: Int64?)] = try database.read { connection in
+            try connection.query(sql, parameters) {
+                (bucket: $0.int(0), session: $0.isNull(1) ? nil : $0.int(1))
+            }
+        }
+        var sessionsByDay: [Date: Set<Int64>] = [:]
+        for pair in pairs {
+            let moment = Date(timeIntervalSince1970: Double(pair.bucket) * Self.dayBucketSeconds)
+            let day = calendar.startOfDay(for: moment)
+            sessionsByDay[day, default: []].formUnion(pair.session.map { [$0] } ?? [])
+        }
+        return sessionsByDay.map { DayChoice(day: $0.key, sessionCount: $0.value.count) }
+            .sorted { $0.day > $1.day }
     }
 
     /// Topics that have a session with the entity (all topics without a filter).
@@ -201,36 +219,6 @@ public struct ClipboardBrowser: Sendable {
             ) {
                 EntityChoice(
                     filter: EntityFilter(kind: $0.text(0), value: $0.text(1)), uses: Int($0.int(2)))
-            }
-        }
-    }
-
-    // MARK: - Entries
-
-    /// The copies of a session in the order they happened. Pass the last entry of the previous
-    /// page as `after`. Deleted items are left out.
-    public func entries(
-        inSession sessionID: Int64, limit: Int = 100, after: SessionEntry? = nil
-    ) throws -> [SessionEntry] {
-        guard limit > 0 else { return [] }
-        let cursor =
-            after.map { ($0.copiedAt.timeIntervalSince1970, $0.eventID) } ?? (-.infinity, Int64.min)
-        return try database.read { connection in
-            try connection.query(
-                """
-                SELECT e.id, c.id, substr(c.text, 1, \(Self.previewLength)), c.kind, e.copied_at,
-                    e.app_name, e.window_title, e.url, c.pinned, c.starred
-                FROM copy_events e JOIN contents c ON c.id = e.content_id
-                WHERE e.session_id = ? AND c.deleted_at IS NULL AND (e.copied_at, e.id) > (?, ?)
-                ORDER BY e.copied_at, e.id LIMIT ?
-                """,
-                [.int(sessionID), .double(cursor.0), .int(cursor.1), .int(Int64(limit))]
-            ) { row in
-                SessionEntry(
-                    eventID: row.int(0), contentID: row.int(1), preview: row.text(2),
-                    kind: row.text(3), copiedAt: Date(timeIntervalSince1970: row.double(4)),
-                    appName: row.optionalText(5), windowTitle: row.optionalText(6),
-                    url: row.optionalText(7), isPinned: row.int(8) != 0, isStarred: row.int(9) != 0)
             }
         }
     }

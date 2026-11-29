@@ -30,6 +30,9 @@ public struct ClipboardFormat: Sendable {
         return formatter("EE dd.MM.yyyy").string(from: day)
     }
 
+    /// "November 2026", the heading of a month in the day filter.
+    public func monthTitle(_ date: Date) -> String { formatter("LLLL yyyy").string(from: date) }
+
     public func time(_ date: Date) -> String { formatter("HH:mm").string(from: date) }
 
     public func dateTime(_ date: Date) -> String {

@@ -2,8 +2,8 @@ import AppKit
 import ClipKnotCore
 import Foundation
 
-/// Actions on the shown entry and on the sidebar: pin, star, delete, copy, export, secrets,
-/// snippets, pasteboards and topics.
+/// Actions on the shown entry and on its session and topic: pin, star, delete, copy, export,
+/// secrets, snippets, pasteboards and topics.
 extension ClipboardModel {
     // MARK: - Button states
 
@@ -11,12 +11,13 @@ extension ClipboardModel {
     public var canCopy: Bool { detail != nil && !isSecretEntry }
     public var hasParkedSecret: Bool { parkedSecret != nil && parkedSecret?.state != .lost }
 
+    /// What an export writes: the filtered day or the filtered topic. With both set, or neither,
+    /// there is no single day, session or topic to export.
     var exportScope: ExportScope? {
-        switch selectedItem {
-        case .all: nil
-        case .day(let date): .day(date)
-        case .session(let id): .session(id)
-        case .topic(let id): .topic(id)
+        switch (dayFilter, topicFilterID) {
+        case (let day?, nil): .day(day)
+        case (nil, let topic?): .topic(topic)
+        default: nil
         }
     }
 
@@ -388,11 +389,6 @@ extension ClipboardModel {
         return choices
     }
 
-    /// The topic of a session, so the move dialog can leave it out.
-    public func topicID(ofSession sessionID: Int64) -> Int64? {
-        (try? topics.topic(ofSession: sessionID))?.topicID
-    }
-
     public func renameTopic(_ id: Int64, to label: String) {
         applyTopicChange { try topics.rename(topic: id, to: label) }
     }
@@ -409,12 +405,30 @@ extension ClipboardModel {
         applyTopicChange { try topics.splitOff(sessionID: id) != nil }
     }
 
-    /// Runs a topic change and refreshes the sidebar; says so when nothing changed.
+    /// Makes the session of the shown entry a topic of its own.
+    public func splitShownSession() {
+        guard let id = detailSessionID else {
+            exportNote = "Dieser Eintrag gehört zu keiner Session."
+            return
+        }
+        splitSession(id)
+    }
+
+    /// The topic of the shown entry's session as the rename dialog needs it. Nil, with a note,
+    /// when the entry has no topic.
+    public func shownTopic() -> TopicSummary? {
+        guard let id = detailTopicID, let topic = try? topics.topic(id: id) else {
+            exportNote = "Dieser Eintrag gehört zu keinem Thema."
+            return nil
+        }
+        return topic
+    }
+
+    /// Runs a topic change and refreshes the lists; says so when nothing changed.
     private func applyTopicChange(_ change: () throws -> Bool) {
         do {
             let changed = try change()
             exportNote = changed ? "" : "Das Thema gibt es nicht mehr."
-            topicSessions = [:]
             refreshKeepingView()
         } catch {
             Self.logger.error("Topic change failed: \(String(describing: error), privacy: .public)")

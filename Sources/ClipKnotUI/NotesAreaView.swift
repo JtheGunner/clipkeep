@@ -1,13 +1,13 @@
 import ClipKnotCore
 import SwiftUI
 
-/// The notes area: every note in a list, the selected one next to it.
+/// The notes area: every note in a list, the selected one below it.
 struct NotesAreaView: View {
     @Bindable var model: NotesAreaModel
     @State private var confirmsDeletion = false
 
     var body: some View {
-        AreaColumns(area: "notes", isEmpty: model.notes.isEmpty) {
+        AreaListDetail(area: "notes", isEmpty: model.notes.isEmpty) {
             AreaEmptyState.notes(loadFailed: model.loadFailed)
         } list: {
             list
@@ -115,7 +115,7 @@ struct NotesAreaView: View {
         } else {
             ContentUnavailableView(
                 "Keine Notiz gewählt", systemImage: "note.text",
-                description: Text("Wähle links eine Notiz."))
+                description: Text("Wähle oben eine Notiz."))
         }
     }
 }
