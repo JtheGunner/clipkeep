@@ -52,7 +52,9 @@ public struct SettingsServices {
     let defaults: UserDefaults
     let onPauseChanged: @MainActor @Sendable () -> Void
     let onShowQueue: @MainActor @Sendable () -> Void
+    let onShowPalette: @MainActor @Sendable () -> Void
     let onShowShortcuts: @MainActor @Sendable () -> Void
+    let onShowFilterEditor: @MainActor @Sendable () -> Void
     let onImageTextEnabled: @MainActor @Sendable () -> Void
 
     public init(
@@ -75,7 +77,9 @@ public struct SettingsServices {
         defaults: UserDefaults = .standard,
         onPauseChanged: @escaping @MainActor @Sendable () -> Void = {},
         onShowQueue: @escaping @MainActor @Sendable () -> Void = {},
+        onShowPalette: @escaping @MainActor @Sendable () -> Void = {},
         onShowShortcuts: @escaping @MainActor @Sendable () -> Void = {},
+        onShowFilterEditor: @escaping @MainActor @Sendable () -> Void = {},
         onImageTextEnabled: @escaping @MainActor @Sendable () -> Void = {}
     ) {
         self.capture = capture
@@ -97,7 +101,9 @@ public struct SettingsServices {
         self.defaults = defaults
         self.onPauseChanged = onPauseChanged
         self.onShowQueue = onShowQueue
+        self.onShowPalette = onShowPalette
         self.onShowShortcuts = onShowShortcuts
+        self.onShowFilterEditor = onShowFilterEditor
         self.onImageTextEnabled = onImageTextEnabled
     }
 }

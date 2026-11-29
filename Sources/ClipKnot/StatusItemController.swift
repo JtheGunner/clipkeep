@@ -3,38 +3,23 @@ import ClipKnotCore
 import ClipKnotUI
 import os
 
-/// Owns the menu bar icon and its menu.
+/// Owns the menu bar icon and its short menu: the places worth one click, pausing the capture,
+/// the settings and quit. Everything else lives in the main window.
 @MainActor
 final class StatusItemController: NSObject, NSMenuDelegate {
-    private nonisolated static let logger = Logger(
-        subsystem: AppInfo.bundleIdentifier, category: "menu")
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let mainWindow: MainWindowCoordinator
-    private let openMainWindowItem = NSMenuItem()
-    private let settingsItem = NSMenuItem()
-    private let captureItem = NSMenuItem()
     private let pasteboardAccess: any PasteboardAccessProvider
-    private let pasteboardItem = NSMenuItem()
-    private let pauseItem = NSMenuItem()
-    private let paletteItem = NSMenuItem()
-    private var palette: PaletteController?
-    private let snippetPaletteItem = NSMenuItem()
-    private let pastePreviousItem = NSMenuItem()
-    private let pasteWithLastFilterItem = NSMenuItem()
-    private var hotKeys: HotKeyRegistry?
-    private var quickPaste: QuickPasteController?
-    private let snippetExplorerItem = NSMenuItem()
+    private let historyItem = NSMenuItem()
+    private let snippetsItem = NSMenuItem()
     private let newNoteItem = NSMenuItem()
     private let showNotesItem = NSMenuItem()
+    private let pauseItem = NSMenuItem()
+    private let settingsItem = NSMenuItem()
+    /// Shown only while something keeps ClipKnot from recording; hidden otherwise.
+    private let captureItem = NSMenuItem()
+    private let pasteboardItem = NSMenuItem()
     private var notes: NotesController?
-    private let templateManagerItem = NSMenuItem()
-    private let templatePaletteItem = NSMenuItem()
-    private let filterEditorItem = NSMenuItem()
-    private var filterEditor: FilterEditorWindowController?
-    private let historyItem = NSMenuItem()
-    private let pasteboardsItem = NSMenuItem()
-    private let importItem = NSMenuItem()
-    private let removeImportItem = NSMenuItem()
     private var control: CaptureControl?
     private var fatalProblem: String?
     private var fatalProblemDetail: String?
@@ -55,157 +40,64 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.delegate = self
         menu.autoenablesItems = false
 
-        openMainWindowItem.title = "ClipKnot öffnen"
-        openMainWindowItem.target = self
-        openMainWindowItem.action = #selector(openMainWindow)
-        menu.addItem(openMainWindowItem)
-        menu.addItem(.separator())
-
-        paletteItem.title = "Suchpalette öffnen"
-        paletteItem.target = self
-        paletteItem.action = #selector(openPalette)
-        paletteItem.isEnabled = false
-        menu.addItem(paletteItem)
-
-        pastePreviousItem.title = "Vorheriges Element einfügen"
-        pastePreviousItem.target = self
-        pastePreviousItem.action = #selector(pastePrevious)
-        pastePreviousItem.isEnabled = false
-        menu.addItem(pastePreviousItem)
-
-        pasteWithLastFilterItem.title = "Aktuellen Eintrag mit letztem Filter einfügen"
-        pasteWithLastFilterItem.target = self
-        pasteWithLastFilterItem.action = #selector(pasteWithLastFilter)
-        pasteWithLastFilterItem.isEnabled = false
-        menu.addItem(pasteWithLastFilterItem)
-
-        historyItem.title = "Verlauf öffnen …"
-        historyItem.target = self
-        historyItem.action = #selector(openHistory)
-        historyItem.isEnabled = false
+        configure(historyItem, "Verlauf öffnen", "clock", #selector(openHistory))
+        configure(snippetsItem, "Snippets öffnen", "curlybraces", #selector(openSnippets))
         menu.addItem(historyItem)
-
-        pasteboardsItem.title = "Pasteboards verwalten …"
-        pasteboardsItem.target = self
-        pasteboardsItem.action = #selector(openPasteboards)
-        menu.addItem(pasteboardsItem)
-        // The clipboard history and the snippet collection are separate features.
+        menu.addItem(snippetsItem)
         menu.addItem(.separator())
 
-        snippetPaletteItem.title = "Snippet-Suche öffnen"
-        snippetPaletteItem.target = self
-        snippetPaletteItem.action = #selector(openSnippetPalette)
-        snippetPaletteItem.isEnabled = false
-        menu.addItem(snippetPaletteItem)
-
-        snippetExplorerItem.title = "Snippets öffnen …"
-        snippetExplorerItem.target = self
-        snippetExplorerItem.action = #selector(openSnippetExplorer)
-        menu.addItem(snippetExplorerItem)
-
-        templatePaletteItem.title = "Template-Suche öffnen"
-        templatePaletteItem.target = self
-        templatePaletteItem.action = #selector(openTemplatePalette)
-        templatePaletteItem.isEnabled = false
-        menu.addItem(templatePaletteItem)
-
-        templateManagerItem.title = "Templates verwalten …"
-        templateManagerItem.target = self
-        templateManagerItem.action = #selector(openTemplateManager)
-        menu.addItem(templateManagerItem)
-
-        filterEditorItem.title = "Filter verwalten …"
-        filterEditorItem.target = self
-        filterEditorItem.action = #selector(openFilterEditor)
-        filterEditorItem.isEnabled = false
-        menu.addItem(filterEditorItem)
-        menu.addItem(.separator())
-
-        newNoteItem.title = "Neue Notiz"
-        newNoteItem.target = self
-        newNoteItem.action = #selector(createNote)
+        configure(newNoteItem, "Neue Notiz", "note.text.badge.plus", #selector(createNote))
+        configure(showNotesItem, "Alle Notizen anzeigen", "note.text", #selector(showAllNotes))
         newNoteItem.isEnabled = false
         menu.addItem(newNoteItem)
-        showNotesItem.title = "Alle Notizen anzeigen"
-        showNotesItem.target = self
-        showNotesItem.action = #selector(showAllNotes)
-        showNotesItem.isEnabled = false
         menu.addItem(showNotesItem)
         menu.addItem(.separator())
 
-        importItem.title = "Textdatei importieren …"
-        importItem.target = self
-        importItem.action = #selector(openImport)
-        importItem.isEnabled = false
-        menu.addItem(importItem)
-        removeImportItem.title = "Import löschen …"
-        removeImportItem.target = self
-        removeImportItem.action = #selector(openImportRemoval)
-        removeImportItem.isEnabled = false
-        menu.addItem(removeImportItem)
-        pauseItem.target = self
-        pauseItem.action = #selector(togglePause)
+        configure(pauseItem, "Aufnahme pausieren", "pause", #selector(togglePause))
         pauseItem.isEnabled = false
         menu.addItem(pauseItem)
-        menu.addItem(.separator())
-
-        paletteItem.image = Symbols.image("magnifyingglass", nil)
-        snippetPaletteItem.image = Symbols.image("text.magnifyingglass", nil)
-        historyItem.image = Symbols.image("clock", nil)
-        pasteboardsItem.image = Symbols.image("rectangle.stack", nil)
-        snippetExplorerItem.image = Symbols.image("curlybraces", nil)
-        templateManagerItem.image = Symbols.image("doc.text", nil)
-        filterEditorItem.image = Symbols.image("wand.and.stars", nil)
-        importItem.image = Symbols.image("square.and.arrow.down", nil)
-        removeImportItem.image = Symbols.image("trash", nil)
-        pastePreviousItem.image = Symbols.image("arrow.uturn.backward", nil)
-        pasteWithLastFilterItem.image = Symbols.image("line.3.horizontal.decrease", nil)
-        newNoteItem.image = Symbols.image("note.text.badge.plus", nil)
-        showNotesItem.image = Symbols.image("note.text", nil)
-
-        settingsItem.title = "Einstellungen …"
-        settingsItem.image = Symbols.image("gearshape", nil)
-        settingsItem.target = self
-        settingsItem.action = #selector(openSettings)
+        configure(settingsItem, "Einstellungen", "gearshape", #selector(openSettings))
         menu.addItem(settingsItem)
 
+        for item in [captureItem, pasteboardItem] {
+            item.isHidden = true
+            menu.addItem(item)
+        }
         captureItem.target = self
         captureItem.action = #selector(showCaptureProblemDetail)
-        captureItem.isEnabled = false
-        captureItem.isHidden = true
-        menu.addItem(captureItem)
-
         pasteboardItem.target = self
         pasteboardItem.action = #selector(openSettings)
-        pasteboardItem.isHidden = true
-        menu.addItem(pasteboardItem)
 
         menu.addItem(.separator())
         let quit = NSMenuItem(
-            title: "ClipKnot beenden", action: #selector(NSApplication.terminate(_:)),
-            keyEquivalent: "q")
+            title: "Beenden", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         quit.image = Symbols.image("xmark.circle", nil)
         menu.addItem(quit)
         return menu
     }
 
+    private func configure(
+        _ item: NSMenuItem, _ title: String, _ symbol: String, _ action: Selector
+    ) {
+        item.title = title
+        item.image = Symbols.image(symbol, nil)
+        item.target = self
+        item.action = action
+    }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
-        refreshShortcutTitles()
         let paused = control?.isPaused ?? false
-        pauseItem.title = paused ? "Aufzeichnung fortsetzen" : "Aufzeichnung pausieren"
+        pauseItem.title = paused ? "Aufnahme fortsetzen" : "Aufnahme pausieren"
         pauseItem.image = Symbols.image(paused ? "play" : "pause", nil)
         captureItem.title = fatalProblem ?? ""
         captureItem.isEnabled = fatalProblemDetail != nil
         captureItem.isHidden = fatalProblem == nil
-        refreshPasteboardAccess()
-        updateIcon()
-    }
-
-    /// Warns when macOS asks before each clipboard read or forbids it, since capture then sees nothing.
-    private func refreshPasteboardAccess() {
+        // Warns when macOS asks before each clipboard read or forbids it, since capture then sees
+        // nothing.
         let hint = pasteboardAccess.current().hint
         pasteboardItem.title = hint ?? ""
         pasteboardItem.isHidden = hint == nil
+        updateIcon()
     }
 
     /// Enables the pause item once the database is open.
@@ -215,45 +107,9 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         updateIcon()
     }
 
-    func attach(palette: PaletteController) {
-        self.palette = palette
-        paletteItem.isEnabled = true
-        snippetPaletteItem.isEnabled = true
-        templatePaletteItem.isEnabled = true
-    }
-
     func attach(notes: NotesController) {
         self.notes = notes
         newNoteItem.isEnabled = true
-        showNotesItem.isEnabled = true
-    }
-
-    /// Enables the quick-paste items and shows each shortcut in its title.
-    func attach(hotKeys: HotKeyRegistry, quickPaste: QuickPasteController) {
-        self.hotKeys = hotKeys
-        self.quickPaste = quickPaste
-        pastePreviousItem.isEnabled = true
-        pasteWithLastFilterItem.isEnabled = true
-    }
-
-    /// The areas that read the database can be opened once it is open.
-    func enableDatabaseAreas() {
-        historyItem.isEnabled = true
-        importItem.isEnabled = true
-        removeImportItem.isEnabled = true
-    }
-
-    /// Each item shows its current combination, or says another app holds it.
-    private func refreshShortcutTitles() {
-        guard let hotKeys else { return }
-        let titles: [(NSMenuItem, ShortcutAction)] = [
-            (paletteItem, .openPalette), (snippetPaletteItem, .openSnippetPalette),
-            (newNoteItem, .newNote), (pastePreviousItem, .pastePreviousItem),
-            (pasteWithLastFilterItem, .pasteWithLastFilter),
-        ]
-        for (item, action) in titles {
-            item.title = hotKeys.menuTitle(action.title, for: action)
-        }
     }
 
     // MARK: - Actions
@@ -266,69 +122,16 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         DispatchQueue.main.async { [mainWindow] in mainWindow.show(.notes) }
     }
 
-    @objc private func openPasteboards() {
-        DispatchQueue.main.async { [mainWindow] in mainWindow.show(.pasteboards) }
-    }
-
-    @objc private func openTemplateManager() {
-        DispatchQueue.main.async { [mainWindow] in mainWindow.show(.templates) }
-    }
-
-    func attach(filterEditor: FilterEditorWindowController) {
-        self.filterEditor = filterEditor
-        filterEditorItem.isEnabled = true
-    }
-
-    @objc private func openFilterEditor() {
-        DispatchQueue.main.async { [filterEditor] in filterEditor?.show() }
-    }
-
-    @objc private func openTemplatePalette() {
-        DispatchQueue.main.async { [palette] in palette?.show(mode: .templates) }
-    }
-
-    @objc private func openSnippetPalette() {
-        // The menu is still closing; the panel opens right after.
-        DispatchQueue.main.async { [palette] in palette?.show(mode: .snippets) }
-    }
-
-    @objc private func openSnippetExplorer() {
-        DispatchQueue.main.async { [mainWindow] in mainWindow.show(.snippets) }
-    }
-
-    @objc private func pastePrevious() {
-        // The menu is still closing; the app that was in front gets the paste afterwards.
-        DispatchQueue.main.async { [quickPaste] in quickPaste?.pastePrevious() }
-    }
-
-    @objc private func pasteWithLastFilter() {
-        DispatchQueue.main.async { [quickPaste] in quickPaste?.pasteWithLastFilter() }
-    }
-
-    /// Opens the main window on the area it showed last.
-    @objc private func openMainWindow() {
-        mainWindow.show(mainWindow.state.selectedArea)
-    }
-
-    @objc private func openSettings() {
-        DispatchQueue.main.async { [mainWindow] in mainWindow.show(.settings) }
-    }
-
-    @objc private func openImport() {
-        DispatchQueue.main.async { [mainWindow] in mainWindow.show(.importer) }
-    }
-
-    @objc private func openImportRemoval() {
-        DispatchQueue.main.async { [mainWindow] in mainWindow.show(.importer) }
-    }
-
     @objc private func openHistory() {
         DispatchQueue.main.async { [mainWindow] in mainWindow.show(.history) }
     }
 
-    @objc private func openPalette() {
-        // The menu is still closing; the panel opens right after.
-        DispatchQueue.main.async { [palette] in palette?.show() }
+    @objc private func openSnippets() {
+        DispatchQueue.main.async { [mainWindow] in mainWindow.show(.snippets) }
+    }
+
+    @objc private func openSettings() {
+        DispatchQueue.main.async { [mainWindow] in mainWindow.show(.settings) }
     }
 
     @objc private func togglePause() {

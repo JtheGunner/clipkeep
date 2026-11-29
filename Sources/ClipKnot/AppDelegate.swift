@@ -294,9 +294,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotKeys.bind(.pastePreviousItem) { [weak quickPaste] in quickPaste?.pastePrevious() }
         hotKeys.bind(.pasteWithLastFilter) { [weak quickPaste] in quickPaste?.pasteWithLastFilter()
         }
-        statusItemController?.attach(palette: palette)
         let shortcutsWindow = ShortcutsWindowController(registry: hotKeys)
-        statusItemController?.attach(hotKeys: hotKeys, quickPaste: quickPaste)
         settingsServices = SettingsServices(
             capture: control, limits: captureLimits, retention: historyRetention,
             paste: pasteControl, snippetCapture: snippetControl, queue: pasteQueue,
@@ -310,7 +308,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             readsSafariKey: SafariContextSetting.key,
             onPauseChanged: { [weak self] in self?.statusItemController?.updateIcon() },
             onShowQueue: { [weak palette] in palette?.show(mode: .queue) },
+            onShowPalette: { [weak palette] in palette?.show() },
             onShowShortcuts: { shortcutsWindow.show() },
+            onShowFilterEditor: { [weak self] in self?.filterEditor?.show() },
             onImageTextEnabled: { imageTextWorker.startBackfill(after: .zero) })
     }
 
@@ -330,13 +330,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let services = AppServices(
             database: database, history: history, importer: importer, settings: settingsServices)
         mainWindowCoordinator.services.markReady(services)
-        statusItemController?.enableDatabaseAreas()
         notes?.attach(area: services.notes)
         let filters = CustomFilterStore(settings: SettingsStore(database: database))
         palette?.customFilters = { (try? filters.load().filters) ?? [] }
         let filterEditor = FilterEditorWindowController(store: filters)
         self.filterEditor = filterEditor
-        statusItemController?.attach(filterEditor: filterEditor)
     }
 
     private func captureFailed(_ error: Error) {
