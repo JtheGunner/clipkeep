@@ -1,9 +1,9 @@
 public enum Schema {
-    public static let latestVersion = 20
+    public static let latestVersion = 21
     public static let migrations = [
         version1, version2, version3, version4, version5, version6, version7, version8, version9,
         version10, version11, version12, version13, version14, version15, version16, version17,
-        version18, version19, version20,
+        version18, version19, version20, version21,
     ]
     public static let migrator = Migrator(migrations: migrations)
 
@@ -520,5 +520,21 @@ public enum Schema {
             CREATE INDEX contents_image_text_pending ON contents(id)
             WHERE kind = 'image' AND image_text_state IN (0, 3)
             """,
+        ])
+
+    /// The rich flavours (RTF, HTML) of a copied text, kept next to the plain text. Dedup and
+    /// search stay on the plain text; the flavours only come back when the entry is pasted. A row
+    /// goes with its entry. `WITHOUT ROWID` is avoided on purpose: it handles large blobs badly.
+    private static let version21 = Migration(
+        version: 21,
+        statements: [
+            """
+            CREATE TABLE content_flavors (
+                content_id INTEGER NOT NULL REFERENCES contents(id) ON DELETE CASCADE,
+                type TEXT NOT NULL CHECK (type IN ('public.rtf', 'public.html')),
+                data BLOB NOT NULL,
+                PRIMARY KEY (content_id, type)
+            )
+            """
         ])
 }

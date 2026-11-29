@@ -30,6 +30,8 @@ public enum PasteOutcome: Equatable, Sendable {
 /// What a paste puts on the pasteboard.
 public enum PasteContent: Equatable, Sendable {
     case text(String)
+    /// Text with the rich flavours (RTF, HTML) it was copied with.
+    case richText(String, [String: Data])
     case image(PasteboardImage)
 }
 
@@ -80,6 +82,7 @@ public final class PasteCoordinator {
         let copied =
             switch content {
             case .text(let text): writer.copy(text)
+            case .richText(let text, let flavours): writer.copy(text, flavours: flavours)
             case .image(let image): writer.copyImage(image)
             }
         guard copied else { return .copyFailed }
@@ -89,7 +92,13 @@ public final class PasteCoordinator {
         guard await system.activate(target) else { return .copiedOnly(.focusNotReturned) }
         system.sendPaste()
         if let backup {
-            await sleep(restoreDelay)
+            // A rich paste is bigger for the target to read, so it gets longer before the
+            // previous clipboard returns.
+            if case .richText(_, let flavours) = content, !flavours.isEmpty {
+                await sleep(restoreDelay * 2)
+            } else {
+                await sleep(restoreDelay)
+            }
             writer.restore(backup, ifChangeCountIs: ownChangeCount)
         }
         return .pasted

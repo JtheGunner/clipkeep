@@ -164,6 +164,7 @@ public struct CapturePipeline: Sendable {
     private let snippets: SnippetCapture?
     private let onRecorded: (@Sendable (String) -> Void)?
     private let onImageRecorded: (@Sendable (RecordedCopy) -> Void)?
+    private let flavourVetting: FlavourVetting
     /// Pause state and ignore rules this pipeline obeys.
     public let control: CaptureControl
 
@@ -177,6 +178,7 @@ public struct CapturePipeline: Sendable {
     ) {
         self.onRecorded = onRecorded
         self.onImageRecorded = onImageRecorded
+        self.flavourVetting = FlavourVetting(detector: detector, control: control)
         self.limits = limits
         self.snippets = snippets
         self.contextDetails = contextDetails
@@ -252,8 +254,16 @@ public struct CapturePipeline: Sendable {
         let kind: ContentKind? =
             snapshot.types.contains(PasteboardSnapshot.colorType)
                 && ContentClassifier.classify(text) == .text ? .color : nil
+        // Rich flavours belong to the pasteboard text; a Finder copy that replaced the text with
+        // paths, or a colour or URL, has none. Every copy replaces what the entry held before, so
+        // a plain re-copy clears old flavours and a copy whose flavours fail the check drops them.
+        let flavours =
+            snapshot.text == raw ? flavourVetting.accepted(snapshot.flavours) : [:]
         let recorded = try store.record(
-            text: text, copiedAt: copiedAt, context: context, kind: kind)
+            text: text, copiedAt: copiedAt, context: context, kind: kind,
+            inTransaction: { connection, copy in
+                try FlavourStore.replace(contentID: copy.contentID, with: flavours, in: connection)
+            })
         onRecorded?(text)
         return .recorded(recorded)
     }

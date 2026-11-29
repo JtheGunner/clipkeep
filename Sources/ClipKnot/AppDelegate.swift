@@ -197,6 +197,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let loadImage: @Sendable (Int64) throws -> PasteboardImage? = {
                     try imageStore.image(contentID: $0)
                 }
+                let flavourStore = FlavourStore(database: database)
+                let loadFlavours: @Sendable (Int64) throws -> [String: Data] = {
+                    try flavourStore.flavours(contentID: $0)
+                }
                 await self?.captureStarted(
                     watcher, control: control, snippetControl: snippetControl,
                     pasteControl: pasteControl, captureLimits: captureLimits,
@@ -204,7 +208,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     historyRetention: historyRetention,
                     bitwarden: bitwarden, secrets: parker,
                     search: PaletteSearch(database: database),
-                    loadImage: loadImage,
+                    loadImage: loadImage, loadFlavours: loadFlavours,
                     suggestions: PasteSuggestions(database: database, control: pasteControl),
                     snippets: snippetStore,
                     templates: TemplateStore(database: database),
@@ -218,7 +222,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         topics: TopicService(database: database), secrets: parker,
                         bitwarden: bitwarden, promoter: snippetPromoter,
                         pasteboards: PasteboardStore(database: database),
-                        loadImage: loadImage),
+                        loadImage: loadImage, loadFlavours: loadFlavours),
                     importer: ImportWindowController(
                         remover: ImportRemover(database: database),
                         importer: TextImporter(
@@ -261,7 +265,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         captureLimits: CaptureLimits, imageText: ImageTextIndexer, imageTextWorker: ImageTextWorker,
         historyRetention: HistoryRetention, bitwarden: BitwardenSync,
         secrets: SecretParker, search: PaletteSearch,
-        loadImage: @escaping (Int64) throws -> PasteboardImage?, suggestions: PasteSuggestions,
+        loadImage: @escaping (Int64) throws -> PasteboardImage?,
+        loadFlavours: @escaping (Int64) throws -> [String: Data], suggestions: PasteSuggestions,
         snippets: SnippetStore,
         templates: TemplateStore,
         snippetPromoter: SnippetPromoter,
@@ -292,7 +297,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             deleteSnippet: { id in _ = try snippets.delete(id: id) },
             pasteControl: pasteControl,
             suggestions: suggestions,
-            loadImage: loadImage)
+            loadImage: loadImage, loadFlavours: loadFlavours)
         self.palette = palette
         // Control + Option + V.
         paletteHotKey = GlobalHotKey(

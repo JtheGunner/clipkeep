@@ -13,13 +13,17 @@ public struct OwnCopyWriter: @unchecked Sendable {
         self.detector = detector
     }
 
+    /// Puts text on the pasteboard, with its rich flavours when there are any. Every type is
+    /// declared in one step: only that call changes the pasteboard's change count, so a poll can
+    /// never see the text without the marker. A flavour that cannot be written does not fail the
+    /// copy; the plain text is still there.
     @discardableResult
-    public func copy(_ text: String) -> Bool {
-        // Both types are declared in one step: only that call changes the pasteboard's change
-        // count, so a poll can never see the text without the marker.
+    public func copy(_ text: String, flavours: [String: Data] = [:]) -> Bool {
         let marker = NSPasteboard.PasteboardType(Self.markerType)
-        pasteboard.declareTypes([.string, marker], owner: nil)
+        let extra = flavours.keys.sorted().map { NSPasteboard.PasteboardType(rawValue: $0) }
+        pasteboard.declareTypes([.string, marker] + extra, owner: nil)
         pasteboard.setData(Data(), forType: marker)
+        for type in extra { pasteboard.setData(flavours[type.rawValue], forType: type) }
         return pasteboard.setString(text, forType: .string)
     }
 

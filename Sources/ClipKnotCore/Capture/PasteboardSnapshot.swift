@@ -45,14 +45,19 @@ public struct PasteboardSnapshot: Sendable, Equatable {
     public let colorHex: String?
     /// An image on the pasteboard, read only when it carries no text, URL or file.
     public let image: PasteboardImage?
+    /// The rich flavours (RTF, HTML) of the text, by type; empty when there are none. Read only
+    /// next to text, within the size limits of `RichFlavour`.
+    public let flavours: [String: Data]
 
     /// Pasteboard type identifier of an NSColor.
     public static let colorType = "com.apple.cocoa.pasteboard.color"
 
     public init(
         changeCount: Int, types: Set<String> = [], text: String? = nil, urls: [String] = [],
-        filePaths: [String] = [], colorHex: String? = nil, image: PasteboardImage? = nil
+        filePaths: [String] = [], colorHex: String? = nil, image: PasteboardImage? = nil,
+        flavours: [String: Data] = [:]
     ) {
+        self.flavours = flavours
         self.image = image
         self.colorHex = colorHex
         self.changeCount = changeCount

@@ -39,6 +39,8 @@ public struct EntryDetail: Sendable, Equatable {
     public let imageText: String?
     /// True when the text in an image was recognised but kept out because it held a secret.
     public let imageTextWithheld: Bool
+    /// The pasteboard types of the rich flavours stored with a text, sorted; empty for none.
+    public let flavourTypes: [String]
 }
 
 /// Read side of the history window: sessions by day or topic, the entries of a session and the
@@ -236,7 +238,8 @@ public struct HistoryBrowser: Sendable {
             isStarred: stored.isStarred, occurrenceCount: stored.occurrenceCount,
             occurrences: stored.occurrences, entities: stored.entities,
             score: try ranking.explain(contentID: contentID, now: now),
-            imageText: stored.imageText, imageTextWithheld: stored.imageTextWithheld)
+            imageText: stored.imageText, imageTextWithheld: stored.imageTextWithheld,
+            flavourTypes: stored.flavourTypes)
     }
 
     private struct StoredDetail {
@@ -249,6 +252,7 @@ public struct HistoryBrowser: Sendable {
         let entities: [SessionSummary.EntityShare]
         let imageText: String?
         let imageTextWithheld: Bool
+        let flavourTypes: [String]
     }
 
     private static func load(_ contentID: Int64, in connection: Connection) throws -> StoredDetail?
@@ -292,7 +296,8 @@ public struct HistoryBrowser: Sendable {
         return StoredDetail(
             text: content.0, kind: content.1, isPinned: content.2, isStarred: content.3,
             occurrenceCount: count, occurrences: occurrences, entities: entities,
-            imageText: content.4, imageTextWithheld: content.5)
+            imageText: content.4, imageTextWithheld: content.5,
+            flavourTypes: try FlavourStore.types(contentID: contentID, in: connection))
     }
 }
 

@@ -246,6 +246,15 @@ Needs the `bw` CLI and a test vault; never use your main vault.
 - [ ] «Text in Bildern erkennen» off: the earlier hits for words inside images are gone, the entries are still found by their label. On again: after a short while they are found by their text again.
 - [ ] After upgrading with images already in the history, they become searchable by text within a few minutes, and the app stays responsive meanwhile.
 
+## 10d. Formatting
+
+- [ ] Copy a bold, coloured paragraph from a web page, open the palette over a word processor (Pages, TextEdit in rich mode) and press <kbd>Return</kbd> on that entry: the paste keeps the formatting.
+- [ ] The same entry pasted into a terminal or a plain text field is plain text.
+- [ ] <kbd>⌥</kbd><kbd>Return</kbd> › «Plain Text» pastes the same entry without formatting in the word processor.
+- [ ] The history detail of that entry says «Enthält Formatierung (RTF, HTML)»; the copy button there also keeps the formatting.
+- [ ] Copy a page that contains a secret in a hidden or tiny element: the entry is stored as text, with no formatting line in the detail.
+- [ ] Copy the same text from a plain editor afterwards: the entry loses its formatting.
+
 ## 11. Upgrade from Clipkeep
 
 Needs a Mac that still has Clipkeep 0.2.0 installed, or can install it. Never launch a ClipKnot build that does not contain the migration (any build before the migration commit on the rename branch) against real data: it would create an empty `ClipKnot/` folder and a new key, and the migration would then treat the upgrade as already done. The old data is never changed, so a run can be repeated after removing `~/Library/Application Support/ClipKnot/` and the ClipKnot Keychain items.

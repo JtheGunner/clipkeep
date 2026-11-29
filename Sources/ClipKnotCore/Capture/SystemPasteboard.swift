@@ -26,10 +26,28 @@ public struct SystemPasteboard: PasteboardReading, @unchecked Sendable {
         let colorHex = types.contains(PasteboardSnapshot.colorType) ? readColorHex() : nil
         let hasOtherContent = text?.isEmpty == false || !urls.isEmpty || !filePaths.isEmpty
         let image = hasOtherContent || colorHex != nil ? nil : readImage(types: types)
+        let flavours = readFlavours(types: types, text: text)
         guard pasteboard.changeCount == before else { return nil }
         return PasteboardSnapshot(
             changeCount: before, types: types, text: text, urls: urls, filePaths: filePaths,
-            colorHex: colorHex, image: image)
+            colorHex: colorHex, image: image, flavours: flavours)
+    }
+
+    /// The rich flavours next to a text. They are not read for a long text, and a flavour over
+    /// the size limit is dropped. Reading one has to load it whole first; the source app may
+    /// have to render it for that.
+    private func readFlavours(types: Set<String>, text: String?) -> [String: Data] {
+        guard let text, !text.isEmpty, text.utf8.count <= RichFlavour.maximumTextBytes else {
+            return [:]
+        }
+        var flavours: [String: Data] = [:]
+        for type in RichFlavour.supportedTypes.sorted() where types.contains(type) {
+            guard let data = pasteboard.data(forType: NSPasteboard.PasteboardType(type)),
+                !data.isEmpty, data.count <= RichFlavour.maximumBytes
+            else { continue }
+            flavours[type] = data
+        }
+        return flavours
     }
 
     /// PNG is preferred; many apps offer TIFF only.

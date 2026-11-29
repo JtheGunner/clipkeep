@@ -104,7 +104,7 @@ public struct SecretDetector: Sendable {
     }
 
     /// All secrets found in `text`, ordered by position. Overlapping findings keep the first rule.
-    public func detect(in text: String) -> [SecretMatch] {
+    public func detect(in text: String, includingEntropyTokens: Bool = true) -> [SecretMatch] {
         let whole = NSRange(text.startIndex..., in: text)
         var claims: [Claim] = []
 
@@ -125,7 +125,8 @@ public struct SecretDetector: Sendable {
         }
 
         var tokens: [Claim] = []
-        for result in Self.tokenPattern.matches(in: text, range: whole) {
+        for result in Self.tokenPattern.matches(in: text, range: whole)
+        where includingEntropyTokens {
             guard let range = Range(result.range, in: text),
                 isHighEntropySecret(text[range], before: text[..<range.lowerBound])
             else { continue }
@@ -137,8 +138,8 @@ public struct SecretDetector: Sendable {
         return claims.compactMap(\.match)
     }
 
-    public func containsSecret(in text: String) -> Bool {
-        !detect(in: text).isEmpty
+    public func containsSecret(in text: String, includingEntropyTokens: Bool = true) -> Bool {
+        !detect(in: text, includingEntropyTokens: includingEntropyTokens).isEmpty
     }
 
     private func claim(
