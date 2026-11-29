@@ -72,10 +72,17 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
         menu.addItem(.separator())
         let quit = NSMenuItem(
-            title: "Beenden", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+            title: "ClipKnot beenden", action: #selector(quitApplication), keyEquivalent: "")
+        quit.target = self
         quit.image = Symbols.image("xmark.circle", nil)
         menu.addItem(quit)
         return menu
+    }
+
+    /// The only way to end the app: the shortcut in the application menu just closes the window.
+    @objc private func quitApplication() {
+        guard BackgroundPresence.quitAction(from: .statusMenu) == .terminate else { return }
+        NSApp.terminate(nil)
     }
 
     private func configure(
