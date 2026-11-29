@@ -5,7 +5,7 @@ import ClipKnotUI
 /// Builds the application menu bar (App, Edit, View, Window) that a regular app shows while it is
 /// active. The menu-bar icon's own menu is separate and lives in `StatusItemController`.
 @MainActor
-final class MainMenuController: NSObject {
+final class MainMenuController: NSObject, NSMenuItemValidation {
     private let coordinator: MainWindowCoordinator
     private let viewMenu = NSMenu(title: "Darstellung")
 
@@ -105,6 +105,14 @@ final class MainMenuController: NSObject {
             action: #selector(NSSplitViewController.toggleSidebar(_:)), keyEquivalent: "s"
         ).keyEquivalentModifierMask = [.command, .control]
         menu.addItem(.separator())
+        for (title, action, key) in [
+            ("Zurück", #selector(goBack), "["), ("Vor", #selector(goForward), "]"),
+        ] {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+            item.target = self
+            menu.addItem(item)
+        }
+        menu.addItem(.separator())
         for (index, area) in coordinator.services.availableAreas.enumerated() {
             let item = NSMenuItem(
                 title: area.title, action: #selector(showArea(_:)), keyEquivalent: "\(index + 1)")
@@ -130,10 +138,28 @@ final class MainMenuController: NSObject {
         coordinator.show(.settings)
     }
 
+    @objc private func goBack() {
+        coordinator.goBack()
+    }
+
+    @objc private func goForward() {
+        coordinator.goForward()
+    }
+
     @objc private func showArea(_ sender: NSMenuItem) {
         guard let rawValue = sender.representedObject as? String,
             let area = AppArea(rawValue: rawValue)
         else { return }
         coordinator.show(area)
+    }
+
+    /// Back and forward are only enabled with a target. Their key equivalents are menu items, so
+    /// they also work while a text field has focus.
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        switch menuItem.action {
+        case #selector(goBack): coordinator.canGoBack
+        case #selector(goForward): coordinator.canGoForward
+        default: true
+        }
     }
 }

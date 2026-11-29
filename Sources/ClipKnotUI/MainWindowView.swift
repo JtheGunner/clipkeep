@@ -4,10 +4,12 @@ import SwiftUI
 public struct MainWindowView: View {
     @Bindable private var state: MainWindowState
     private let services: AppServicesModel
+    private let coordinator: MainWindowCoordinator
 
-    public init(state: MainWindowState, services: AppServicesModel) {
-        self.state = state
-        self.services = services
+    public init(coordinator: MainWindowCoordinator) {
+        self.coordinator = coordinator
+        state = coordinator.state
+        services = coordinator.services
     }
 
     public var body: some View {
@@ -27,12 +29,40 @@ public struct MainWindowView: View {
                 .navigationTitle(state.selectedArea.title)
                 // Every area gets the same tall title bar: without any toolbar item the system
                 // draws a short bar with a small title, and the sidebar no longer reaches the top.
-                .toolbar { Self.placeholderToolbarItem }
+                .toolbar {
+                    navigationToolbarItem
+                    Self.placeholderToolbarItem
+                }
         }
         .frame(minWidth: 760, minHeight: 480)
         // A module switched off while its area is open leaves the window on the default area.
         .onChange(of: services.enabledModules) {
             state.leaveUnavailableArea(in: services.availableAreas)
+        }
+    }
+
+    /// Back and forward as one connected group. The shortcuts (Cmd-[ and Cmd-]) live in the menu.
+    private var navigationToolbarItem: some ToolbarContent {
+        ToolbarItem(placement: .navigation) {
+            ControlGroup {
+                Button {
+                    coordinator.goBack()
+                } label: {
+                    Label("Zurück", systemImage: "chevron.left")
+                }
+                .help("Zurück (⌘[)")
+                .accessibilityLabel("Zurück")
+                .disabled(!coordinator.canGoBack)
+                Button {
+                    coordinator.goForward()
+                } label: {
+                    Label("Vor", systemImage: "chevron.right")
+                }
+                .help("Vor (⌘])")
+                .accessibilityLabel("Vor")
+                .disabled(!coordinator.canGoForward)
+            }
+            .controlGroupStyle(.navigation)
         }
     }
 
@@ -88,12 +118,16 @@ public struct MainWindowView: View {
 #Preview("Bereit") {
     let services = AppServicesModel()
     return MainWindowView(
-        state: MainWindowState(defaults: UserDefaults(suiteName: "preview")!), services: services)
+        coordinator: MainWindowCoordinator(
+            state: MainWindowState(defaults: UserDefaults(suiteName: "preview")!),
+            services: services))
 }
 
 #Preview("Nicht verfügbar") {
     let services = AppServicesModel()
     services.markUnavailable("Aufzeichnung inaktiv: Datenbank oder Einstellungen nicht lesbar")
     return MainWindowView(
-        state: MainWindowState(defaults: UserDefaults(suiteName: "preview")!), services: services)
+        coordinator: MainWindowCoordinator(
+            state: MainWindowState(defaults: UserDefaults(suiteName: "preview")!),
+            services: services))
 }
