@@ -34,6 +34,7 @@ public final class ImageTextWorker: @unchecked Sendable {
     public func startBackfill(after delay: Duration = .seconds(30)) {
         let work: @Sendable () -> Void = { [indexer, batchSize] in
             do {
+                try indexer.clearIfDisabled()
                 while try indexer.indexPending(limit: batchSize) > 0 {}
             } catch {
                 Self.logger.error(

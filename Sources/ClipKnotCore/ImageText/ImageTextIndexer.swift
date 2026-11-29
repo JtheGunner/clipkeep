@@ -60,6 +60,9 @@ public struct ImageTextIndexer: Sendable {
         guard let image = PasteboardImage(detecting: job.data) else {
             return try write(job, state: .failed, text: nil, generation: generation)
         }
+        // Counted before Vision runs: a crash inside it leaves this attempt behind, so an image
+        // that kills the process is given up after `maximumAttempts` starts instead of looping.
+        guard try markAttempt(job, generation: generation) else { return nil }
         let lines: [String]
         do {
             lines = try recognizer.recognizeLines(in: image)
@@ -111,6 +114,26 @@ public struct ImageTextIndexer: Sendable {
         if !value { try clearAll() }
     }
 
+    /// Removes recognised text that a failed clear left behind while recognition is off.
+    public func clearIfDisabled() throws {
+        guard !control.isEnabled else { return }
+        try clearAll()
+    }
+
+    private func markAttempt(_ job: Job, generation: Int) throws -> Bool {
+        try database.write { connection in
+            guard control.isEnabled, control.generation == generation else { return false }
+            try connection.execute(
+                """
+                UPDATE contents SET image_text_state = 3, image_text_attempts = image_text_attempts + 1
+                WHERE id = ? AND hash = ? AND kind = 'image'
+                    AND (image_text_state = 0 OR image_text_state = 3)
+                """,
+                [.int(job.id), .text(job.hash)])
+            return connection.changedRowCount > 0
+        }
+    }
+
     private func clearAll() throws {
         try database.write { connection in
             let rows = try connection.query(
@@ -158,14 +181,13 @@ public struct ImageTextIndexer: Sendable {
             try connection.execute(
                 """
                 UPDATE contents SET image_text = ?, image_text_state = ?,
-                    image_text_attempts = image_text_attempts + ?, search_text = ?
+                    search_text = ?
                 WHERE id = ? AND hash = ? AND kind = 'image'
                     AND (image_text_state = 0 OR image_text_state = 3)
                 """,
                 [
                     text.map { .text($0) } ?? .null, .int(Int64(state.rawValue)),
-                    .int(state == .failed ? 1 : 0), .text(searchText), .int(job.id),
-                    .text(job.hash),
+                    .text(searchText), .int(job.id), .text(job.hash),
                 ])
             return connection.changedRowCount == 0 ? nil : state
         }

@@ -1,5 +1,8 @@
 import Foundation
+import ImageIO
 import Vision
+
+struct ImageTooLarge: Error {}
 
 /// Reads the text of an image. Implementations return the lines in reading order.
 public protocol TextRecognizing: Sendable {
@@ -12,9 +15,16 @@ public protocol TextRecognizing: Sendable {
 public struct VisionTextRecognizer: TextRecognizing {
     private static let preferredLanguages = ["de-DE", "en-US"]
 
-    public init() {}
+    /// Images with more pixels are refused: decoding one needs memory in proportion to its pixel
+    /// count, not its byte size, and a small file can claim a huge canvas.
+    private let maximumPixels: Int
+
+    public init(maximumPixels: Int = 50_000_000) {
+        self.maximumPixels = maximumPixels
+    }
 
     public func recognizeLines(in image: PasteboardImage) throws -> [String] {
+        try checkPixelCount(of: image.data)
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = false
@@ -28,6 +38,16 @@ public struct VisionTextRecognizer: TextRecognizing {
             return Piece(text: text, box: observation.boundingBox)
         }
         return Self.lines(from: pieces)
+    }
+
+    /// Reads the size from the header, without decoding the image.
+    private func checkPixelCount(of data: Data) throws {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+            let width = properties[kCGImagePropertyPixelWidth] as? Int,
+            let height = properties[kCGImagePropertyPixelHeight] as? Int
+        else { throw ImageTooLarge() }
+        guard width > 0, height > 0, width <= maximumPixels / height else { throw ImageTooLarge() }
     }
 
     struct Piece: Equatable {

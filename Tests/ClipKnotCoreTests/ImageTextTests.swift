@@ -259,6 +259,53 @@ private final class StubRecognizer: TextRecognizing, @unchecked Sendable {
         #expect(try fixture.indexer.index(contentID: id) == nil)
     }
 
+    @Test func theAttemptIsCountedBeforeRecognitionStarts() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let id = try fixture.record()
+        let attemptsDuringRecognition = Locked<Int64?>(nil)
+        fixture.recognizer.onRecognize = {
+            attemptsDuringRecognition.withValue {
+                $0 = try? fixture.database.read {
+                    try $0.query(
+                        "SELECT image_text_attempts FROM contents WHERE id = ?", [.int(id)]
+                    ) { $0.int(0) }.first
+                }
+            }
+        }
+
+        try fixture.indexer.index(contentID: id)
+
+        #expect(attemptsDuringRecognition.value == 1)
+    }
+
+    @Test func aCrashDuringRecognitionStillUsesUpTheAttempts() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let id = try fixture.record()
+        try fixture.database.write {
+            try $0.execute(
+                "UPDATE contents SET image_text_state = 3, image_text_attempts = ? WHERE id = ?",
+                [.int(Int64(ImageTextIndexer.maximumAttempts)), .int(id)])
+        }
+
+        #expect(try fixture.indexer.index(contentID: id) == nil)
+        #expect(fixture.recognizer.calls == 0)
+    }
+
+    @Test func textLeftBehindWhileRecognitionIsOffIsClearedAtTheNextStart() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let id = try fixture.record()
+        try fixture.indexer.index(contentID: id)
+        try fixture.control.setEnabled(false)
+
+        try fixture.indexer.clearIfDisabled()
+
+        #expect(try fixture.search("invoice").isEmpty)
+        #expect(try fixture.detail(id)?.imageText == nil)
+    }
+
     @Test func aReusedIDNeverReceivesTheTextOfTheDeletedImage() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
@@ -453,6 +500,14 @@ private final class StubRecognizer: TextRecognizing, @unchecked Sendable {
         let lines = try VisionTextRecognizer().recognizeLines(in: image)
 
         #expect(lines.joined(separator: " ").contains("4711"))
+    }
+
+    @Test func anImageOverThePixelBudgetIsRefusedWithoutBeingRead() throws {
+        let image = try renderedPNG("Invoice 4711")
+
+        #expect(throws: (any Error).self) {
+            try VisionTextRecognizer(maximumPixels: 1_000).recognizeLines(in: image)
+        }
     }
 
     @Test func bytesThatAreNoImageThrow() {
