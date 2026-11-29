@@ -30,14 +30,14 @@ ephemeral: after a single job it deregisters and the container restarts as a fre
 workspace or tool cache survives between jobs.
 
 ```yaml
-runner-clipkeep:
+runner-clipknot:
   image: myoung34/github-runner:latest
   restart: unless-stopped
   deploy:
     replicas: 3
   environment:
-    REPO_URL: "https://github.com/JtheGunner/clipkeep"
-    ACCESS_TOKEN: ${GITHUB_PAT_CLIPKEEP}
+    REPO_URL: "https://github.com/JtheGunner/clipknot"
+    ACCESS_TOKEN: ${GITHUB_PAT_CLIPKNOT}
     RANDOM_RUNNER_SUFFIX: "true"
     RUNNER_NAME_PREFIX: "dev-worker-tp"
     RUNNER_LABELS: "local,laptop,docker,debian"
@@ -51,7 +51,7 @@ runner-clipkeep:
     - /opt/hostedtoolcache:exec
 ```
 
-`GITHUB_PAT_CLIPKEEP` is read from the environment of the host and never committed. It is a
+`GITHUB_PAT_CLIPKNOT` is read from the environment of the host and never committed. It is a
 fine-grained personal access token limited to this repository with the repository permission
 **Administration: Read and write**, which the runner needs to register itself.
 
@@ -79,10 +79,10 @@ Install the runner as the user that stays logged in, then fix the plist. Run `sv
 `sudo`, so the service is a LaunchAgent in the `gui/<uid>` domain:
 
 ```sh
-cd ~/Github/runner-clipkeep-1   # the runner directory
+cd ~/Github/runner-1   # the runner directory
 ./svc.sh install && ./svc.sh start
 
-plist=~/Library/LaunchAgents/actions.runner.JtheGunner-clipkeep.Mac-Studio-1.plist
+plist=~/Library/LaunchAgents/actions.runner.JtheGunner-clipknot.Mac-Studio-1.plist
 launchctl bootout gui/$(id -u) "$plist"
 /usr/libexec/PlistBuddy -c "Delete :SessionCreate" "$plist"
 launchctl bootstrap gui/$(id -u) "$plist"
