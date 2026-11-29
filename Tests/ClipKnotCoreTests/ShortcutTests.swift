@@ -1,0 +1,206 @@
+import Foundation
+import Testing
+
+@testable import ClipKnotCore
+
+@Suite struct ShortcutConfigurationTests {
+    private let controlOption: ShortcutModifiers = [.control, .option]
+
+    @Test func defaultsAreDistinctAndKeepTheKnownCombinations() {
+        let standard = ShortcutConfiguration.standard
+        #expect(Set(standard.assignments.values).count == ShortcutAction.allCases.count)
+        #expect(standard.shortcut(for: .openPalette).display == "⌃⌥V")
+        #expect(standard.shortcut(for: .openSnippetPalette).display == "⌃⌥S")
+        #expect(standard.shortcut(for: .pasteNextQueued).display == "⌃⌥N")
+        #expect(standard.shortcut(for: .newNote).display == "⌃⌥K")
+        #expect(standard.shortcut(for: .pastePreviousItem).display == "⌃⌥P")
+        #expect(standard.shortcut(for: .pasteWithLastFilter).display == "⌃⌥F")
+    }
+
+    @Test func hotKeyIdentifiersAreUnique() {
+        let identifiers = ShortcutAction.allCases.map(\.hotKeyIdentifier)
+        #expect(Set(identifiers).count == identifiers.count)
+    }
+
+    @Test func assigningChangesOnlyThatAction() throws {
+        let shortcut = KeyShortcut(keyCode: 11, modifiers: controlOption)
+        let changed = try ShortcutConfiguration.standard.assigning(shortcut, to: .pastePreviousItem)
+        #expect(changed.shortcut(for: .pastePreviousItem) == shortcut)
+        #expect(changed.shortcut(for: .openPalette) == ShortcutAction.openPalette.defaultShortcut)
+    }
+
+    @Test func aCombinationOfAnotherActionIsAConflict() {
+        let taken = ShortcutAction.openPalette.defaultShortcut
+        #expect(
+            ShortcutConfiguration.standard.problem(assigning: taken, to: .pastePreviousItem)
+                == .alreadyAssigned(to: .openPalette))
+        #expect(throws: ShortcutProblem.alreadyAssigned(to: .openPalette)) {
+            try ShortcutConfiguration.standard.assigning(taken, to: .pasteWithLastFilter)
+        }
+    }
+
+    @Test func keepingTheOwnCombinationIsNoConflict() {
+        let own = ShortcutAction.newNote.defaultShortcut
+        #expect(ShortcutConfiguration.standard.problem(assigning: own, to: .newNote) == nil)
+    }
+
+    @Test func aShortcutWithoutASafeModifierIsRejected() {
+        let plain = KeyShortcut(keyCode: 9, modifiers: [])
+        let shiftOnly = KeyShortcut(keyCode: 9, modifiers: .shift)
+        let optionOnly = KeyShortcut(keyCode: 9, modifiers: .option)
+        for shortcut in [plain, shiftOnly, optionOnly] {
+            #expect(
+                ShortcutConfiguration.standard.problem(assigning: shortcut, to: .newNote)
+                    == .needsModifier)
+        }
+        let optionShift = KeyShortcut(keyCode: 9, modifiers: [.option, .shift])
+        #expect(ShortcutConfiguration.standard.problem(assigning: optionShift, to: .newNote) == nil)
+    }
+
+    @Test func systemCombinationsAreRejected() {
+        let spotlight = KeyShortcut(keyCode: 49, modifiers: .command)
+        #expect(
+            ShortcutConfiguration.standard.problem(assigning: spotlight, to: .newNote)
+                == .reservedBySystem)
+    }
+
+    @Test func chosenCombinationsMayBeSwapped() throws {
+        let configuration = try ShortcutConfiguration(chosen: [
+            .openPalette: ShortcutAction.openSnippetPalette.defaultShortcut,
+            .openSnippetPalette: ShortcutAction.openPalette.defaultShortcut,
+        ])
+        #expect(configuration.shortcut(for: .openPalette).display == "⌃⌥S")
+        #expect(configuration.shortcut(for: .openSnippetPalette).display == "⌃⌥V")
+    }
+
+    @Test func aChosenCombinationThatHitsAKeptDefaultIsRejected() {
+        #expect(throws: ShortcutProblem.self) {
+            try ShortcutConfiguration(chosen: [
+                .pastePreviousItem: ShortcutAction.newNote.defaultShortcut
+            ])
+        }
+    }
+
+    @Test func displayListsModifiersInMenuOrder() {
+        let all = KeyShortcut(keyCode: 0, modifiers: [.command, .shift, .option, .control])
+        #expect(all.display == "⌃⌥⇧⌘A")
+        #expect(KeyShortcut(keyCode: 999, modifiers: .command).display == "⌘Taste 999")
+    }
+}
+
+@Suite struct ShortcutStoreTests {
+    private func store(_ temp: TemporaryDatabase) throws -> (ShortcutStore, SettingsStore) {
+        let settings = SettingsStore(database: try temp.open())
+        return (ShortcutStore(settings: settings), settings)
+    }
+
+    @Test func withoutASavedValueTheStandardApplies() throws {
+        let temp = try TemporaryDatabase()
+        defer { temp.remove() }
+        #expect(try store(temp).0.load() == .standard)
+    }
+
+    @Test func aSavedConfigurationSurvivesARestart() throws {
+        let temp = try TemporaryDatabase()
+        defer { temp.remove() }
+        let changed = try ShortcutConfiguration.standard.assigning(
+            KeyShortcut(keyCode: 11, modifiers: [.control, .command]), to: .pasteWithLastFilter)
+        try store(temp).0.save(changed)
+
+        #expect(try store(temp).0.load() == changed)
+    }
+
+    @Test func unknownActionsAreIgnoredAndMissingOnesKeepTheirDefault() throws {
+        let temp = try TemporaryDatabase()
+        defer { temp.remove() }
+        let (shortcuts, settings) = try store(temp)
+        let json = #"{"futureAction":{"keyCode":1,"modifiers":4096},"newNote":{"keyCode":11,"modifiers":6144}}"#
+        try settings.set(json, for: ShortcutStore.key)
+
+        let loaded = try shortcuts.load()
+        #expect(loaded.shortcut(for: .newNote).display == "⌃⌥B")
+        #expect(loaded.shortcut(for: .openPalette).display == "⌃⌥V")
+    }
+
+    @Test func aDamagedValueThrowsAndFallsBackToTheStandard() throws {
+        let temp = try TemporaryDatabase()
+        defer { temp.remove() }
+        let (shortcuts, settings) = try store(temp)
+        try settings.set("not json", for: ShortcutStore.key)
+
+        #expect(throws: CaptureControlError.self) { try shortcuts.load() }
+        var reported = 0
+        #expect(shortcuts.loadOrStandard { _ in reported += 1 } == .standard)
+        #expect(reported == 1)
+    }
+
+    @Test func aSavedConflictIsTreatedAsDamaged() throws {
+        let temp = try TemporaryDatabase()
+        defer { temp.remove() }
+        let (shortcuts, settings) = try store(temp)
+        // Both on Control+Option+V.
+        let json = #"{"openPalette":{"keyCode":9,"modifiers":6144},"newNote":{"keyCode":9,"modifiers":6144}}"#
+        try settings.set(json, for: ShortcutStore.key)
+
+        #expect(throws: CaptureControlError.self) { try shortcuts.load() }
+    }
+}
+
+@Suite struct LastFilterStoreTests {
+    @Test func startsEmptyAndRemembersTheLastFilter() throws {
+        let temp = try TemporaryDatabase()
+        defer { temp.remove() }
+        let settings = SettingsStore(database: try temp.open())
+        let first = try LastFilterStore(settings: settings)
+        #expect(first.filter == nil)
+        try first.record(.uppercase)
+        try first.record(.urlEncode)
+
+        #expect(first.filter == .urlEncode)
+        #expect(try LastFilterStore(settings: settings).filter == .urlEncode)
+    }
+
+    @Test func aFilterNameThatNoLongerExistsCountsAsNone() throws {
+        let temp = try TemporaryDatabase()
+        defer { temp.remove() }
+        let settings = SettingsStore(database: try temp.open())
+        try settings.set("removedFilter", for: "paste.lastFilter")
+        #expect(try LastFilterStore(settings: settings).filter == nil)
+    }
+}
+
+@Suite struct QuickPasteSourceTests {
+    @Test func currentIsTheNewestAndPreviousTheOneBefore() throws {
+        let temp = try TemporaryDatabase()
+        defer { temp.remove() }
+        let database = try temp.open()
+        let store = ContentStore(database: database)
+        let base = Date(timeIntervalSince1970: 1_700_000_000)
+        _ = try store.record(text: "oldest", copiedAt: base)
+        _ = try store.record(text: "middle", copiedAt: base.addingTimeInterval(10))
+        _ = try store.record(text: "newest", copiedAt: base.addingTimeInterval(20))
+        let source = QuickPasteSource(database: database)
+
+        #expect(try source.current()?.text == "newest")
+        #expect(try source.previous()?.text == "middle")
+    }
+
+    @Test func thereIsNoPreviousWithASingleEntry() throws {
+        let temp = try TemporaryDatabase()
+        defer { temp.remove() }
+        let database = try temp.open()
+        _ = try ContentStore(database: database).record(text: "only")
+        let source = QuickPasteSource(database: database)
+
+        #expect(try source.current()?.text == "only")
+        #expect(try source.previous() == nil)
+    }
+
+    @Test func anEmptyHistoryHasNeither() throws {
+        let temp = try TemporaryDatabase()
+        defer { temp.remove() }
+        let source = QuickPasteSource(database: try temp.open())
+        #expect(try source.current() == nil)
+        #expect(try source.previous() == nil)
+    }
+}
