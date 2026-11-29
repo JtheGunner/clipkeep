@@ -265,6 +265,41 @@ import Testing
         #expect(!fixture.model.topics.contains { $0.name.contains("users") })
     }
 
+    @Test func joiningTheSelectedSnippetWithACommentDoesNotLoseItLater() throws {
+        let fixture = try Fixture()
+        let id = try fixture.add("ls -la")
+        fixture.model.reload()
+        fixture.model.select(id)
+        #expect(fixture.model.create(text: "ls -la", language: .shell, comment: "neu") == nil)
+        #expect(fixture.model.commentDraft == "neu")
+        fixture.model.commitComment()
+        #expect(try fixture.store.snippet(id: id)?.comment == "neu")
+    }
+
+    @Test func aReloadKeepsAnEditInProgress() throws {
+        let fixture = try Fixture()
+        let id = try fixture.add("ls -la")
+        fixture.model.reload()
+        fixture.model.select(id)
+        fixture.model.commentDraft = "halb getippt"
+        fixture.model.reload()
+        #expect(try fixture.store.snippet(id: id)?.comment == "halb getippt")
+        #expect(fixture.model.commentDraft == "halb getippt")
+    }
+
+    @Test func aVariantAddedToTheSelectedSnippetShowsWithoutReselecting() throws {
+        let fixture = try Fixture()
+        let id = try fixture.add("cd /Users/anna/projekt && make")
+        fixture.model.reload()
+        fixture.model.select(id)
+        #expect(fixture.model.variants.isEmpty)
+        #expect(
+            fixture.model.create(
+                text: "cd /Users/ben/projekt && make", language: .shell, comment: "") == nil)
+        #expect(fixture.model.selectedID == id)
+        #expect(fixture.model.variants.count == 2)
+    }
+
     @Test func sortingByTitleOrdersAscending() throws {
         let fixture = try Fixture()
         try fixture.add("zebra --help")

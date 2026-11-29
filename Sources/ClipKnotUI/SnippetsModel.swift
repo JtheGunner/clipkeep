@@ -38,6 +38,10 @@ public final class SnippetsModel {
     /// The snippet whose comment the field shows, so an edit is saved to that snippet even if
     /// the selection has moved by the time it is committed.
     private var commentTargetID: Int64?
+    /// The comment and variant count of the selected snippet as the draft and the picker were
+    /// last filled, to tell an untouched draft from an edit when the list is reloaded.
+    private var loadedComment = ""
+    private var loadedVariantCount = 0
 
     public init(store: SnippetStore, copyWriter: OwnCopyWriter = OwnCopyWriter()) {
         self.store = store
@@ -167,7 +171,7 @@ public final class SnippetsModel {
         }
         let message = notice
         load(selecting: selectedID)
-        commentDraft = edited
+        syncDraftFromSelected()
         notice = message
     }
 
@@ -250,15 +254,47 @@ public final class SnippetsModel {
         let kept = id.flatMap { id in shown.contains { $0.id == id } ? id : nil }
         let changed = kept != selectedID
         selectedID = kept
-        if changed { selectionChanged() }
+        if changed {
+            selectionChanged()
+        } else {
+            refreshSelectedSnippet()
+        }
+    }
+
+    /// The selected snippet may have changed underneath (a capture added a variant, a join set
+    /// its comment): refill what is still untouched, never an edit in progress.
+    private func refreshSelectedSnippet() {
+        guard let snippet = selected else { return }
+        let draft = commentDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        if draft == loadedComment { syncDraftFromSelected() }
+        if snippet.variantCount != loadedVariantCount { loadVariants(of: snippet) }
+    }
+
+    private func syncDraftFromSelected() {
+        guard let snippet = selected else { return }
+        commentDraft = snippet.comment ?? ""
+        loadedComment = commentDraft
     }
 
     private func selectionChanged() {
         commentTargetID = selectedID
-        commentDraft = selected?.comment ?? ""
+        loadedComment = ""
+        commentDraft = ""
+        syncDraftFromSelected()
         variants = []
         variantIndex = 0
-        guard let snippet = selected, snippet.variantCount > 1 else { return }
+        loadVariants(of: selected)
+    }
+
+    /// Fills the variants of a snippet that has several texts. The chosen variant stays chosen
+    /// while it still exists.
+    private func loadVariants(of snippet: Snippet?) {
+        loadedVariantCount = snippet?.variantCount ?? 0
+        variants = []
+        guard let snippet, snippet.variantCount > 1 else {
+            variantIndex = 0
+            return
+        }
         do {
             let loaded = try store.variants(of: snippet.id)
             variants = loaded.count > 1 ? loaded : []
@@ -266,6 +302,7 @@ public final class SnippetsModel {
             Self.logger.error(
                 "Loading snippet variants failed: \(String(describing: error), privacy: .public)")
         }
+        if !variants.indices.contains(variantIndex) { variantIndex = 0 }
     }
 
     private static let relativeDates: RelativeDateTimeFormatter = {
