@@ -32,8 +32,8 @@ struct SnippetsAreaView: View {
         .toolbar {
             AreaToolbar(
                 search: AreaToolbarSearch(text: $model.query.text, prompt: "Snippets durchsuchen"),
+                help: HelpTexts.snippets,
                 actions: {
-                    HelpButton(text: HelpTexts.snippets)
                     Button("Snippet hinzufügen", systemImage: "plus") { showsCreateSheet = true }
                         .help("Ein Snippet von Hand hinzufügen")
                 },

@@ -37,8 +37,9 @@ Run the tests and the linter before opening a pull request. Changes to search ra
 
 Every area (Snippets, Clipboard, Notes, Templates, Pasteboards, filter editor) builds its header
 bar with `AreaToolbar` in `Sources/ClipKnotUI/AreaToolbar.swift`: actions first, then filters, then
-the search field. Do not add toolbar items outside it. Pickers take `.areaToolbarPicker()` for a
-common width.
+the search field. The help button is passed as `help:` and sits after the actions, as the last
+button of the action group, so the primary action ("Add") is always the first button. Do not add
+toolbar items outside `AreaToolbar`. Pickers take `.areaToolbarPicker()` for a common width.
 
 The gap between the groups is a system spacer on macOS 26 when built with Swift 6.2 or newer. On
 macOS 14 and 15, and in builds with an older toolchain (the release runner), it is replaced by
@@ -50,9 +51,9 @@ and Text" (right-click the toolbar, "Customize Toolbar..."):
 
 | Area | Wide window | Narrow window |
 | --- | --- | --- |
-| Snippets | "Add" is the first button; language and topic pickers have the same width; gaps between buttons, pickers and search are equal | Groups that no longer fit move into the overflow menu (`>>`); every control stays reachable there |
+| Snippets | "Add" is the first button and the help button follows it; language and topic pickers have the same width; gaps between buttons, pickers and search are equal | Groups that no longer fit move into the overflow menu (`>>`); every control stays reachable there |
 | Clipboard | View switch, entity filter and (if enabled) pasteboard filter have equal gaps; the pickers share one width; search follows | Same: overflow menu holds the hidden groups, nothing is cut off |
-| Notes | Action buttons sit in one Finder-style capsule; search at the end | Same: overflow menu, nothing is cut off |
+| Notes | "New note" is the first button, the help button the last in the same Finder-style capsule | Same: overflow menu, nothing is cut off |
 
 With "Icon Only" the buttons show only their symbol and a tooltip; with "Icon and Text" each shows
 its title under or next to the symbol, like the buttons in a Finder window.

@@ -21,8 +21,7 @@ struct NotesAreaView: View {
             detail
         }
         .toolbar {
-            AreaToolbar {
-                HelpButton(text: HelpTexts.notes)
+            AreaToolbar(help: HelpTexts.notes) {
                 Button("Neue Notiz", systemImage: "plus") { model.createNote() }
                 Button("Als schwebende Notiz lösen", systemImage: "macwindow.badge.plus") {
                     model.detachSelectedAsPanel()

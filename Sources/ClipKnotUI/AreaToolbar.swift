@@ -6,10 +6,13 @@ struct AreaToolbarSearch {
     let prompt: String
 }
 
-/// The header bar every area builds from: actions first (add, rename, delete), then the filters
-/// (pickers), then the search field. Each part sits in its own group, so the system draws the
-/// buttons as Finder-style capsules and moves the groups that no longer fit into the overflow
-/// menu when the window gets narrow.
+/// The header bar every area builds from: actions first (add, rename, delete), then the help
+/// button, then the filters (pickers), then the search field. The actions and the help button share
+/// one group, with the help button always last, so the primary action is the first button. Each
+/// group is drawn by the system as a Finder-style capsule and moves into the overflow menu when it
+/// no longer fits in a narrow window.
+///
+/// Pass the help text as `help:`; never put a `HelpButton` into `actions`.
 ///
 /// Buttons in `actions` are plain `Button`s with a title and a symbol; the toolbar shows them as
 /// icons, or with their titles when the user switches the toolbar to show labels. Pickers in
@@ -29,20 +32,26 @@ struct AreaToolbar<Actions: View, Filters: View>: ToolbarContent {
     private let actions: Actions?
     private let filters: Filters?
     private let search: AreaToolbarSearch?
+    private let help: String?
 
     init(
         search: AreaToolbarSearch? = nil,
+        help: String? = nil,
         @ViewBuilder actions: () -> Actions,
         @ViewBuilder filters: () -> Filters
     ) {
         self.actions = actions()
         self.filters = filters()
         self.search = search
+        self.help = help
     }
 
     var body: some ToolbarContent {
-        if let actions {
-            ToolbarItemGroup { actions }
+        if actions != nil || help != nil {
+            ToolbarItemGroup {
+                if let actions { actions }
+                if let help { HelpButton(text: help) }
+            }
         }
         if let filters {
             Self.gap
@@ -78,20 +87,28 @@ struct AreaToolbar<Actions: View, Filters: View>: ToolbarContent {
 
 extension AreaToolbar where Filters == EmptyView {
     /// A bar with actions (and optionally a search field), but no filters.
-    init(search: AreaToolbarSearch? = nil, @ViewBuilder actions: () -> Actions) {
+    init(
+        search: AreaToolbarSearch? = nil, help: String? = nil,
+        @ViewBuilder actions: () -> Actions
+    ) {
         self.actions = actions()
         self.filters = nil
         self.search = search
+        self.help = help
     }
 }
 
 extension AreaToolbar where Actions == EmptyView {
     /// A bar with filters (and optionally a search field), but no actions.
     /// `search` has no default and the label differs, so `AreaToolbar { ... }` stays unambiguous.
-    init(search: AreaToolbarSearch?, @ViewBuilder filtersOnly filters: () -> Filters) {
+    init(
+        search: AreaToolbarSearch?, help: String? = nil,
+        @ViewBuilder filtersOnly filters: () -> Filters
+    ) {
         self.actions = nil
         self.filters = filters()
         self.search = search
+        self.help = help
     }
 }
 
