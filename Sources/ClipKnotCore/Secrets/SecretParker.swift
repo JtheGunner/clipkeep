@@ -437,6 +437,29 @@ public struct SecretParker: SecretSink {
         }
     }
 
+    /// Declares a text "not a secret" without waiting for it to be parked first: copies of exactly
+    /// this text are stored as normal entries from now on. Only the keyed fingerprint is kept, the
+    /// list shows a placeholder. Surrounding whitespace is ignored, as capture trims it too.
+    /// Returns false when the text is empty or already an exception.
+    @discardableResult
+    public func addException(text: String, now: Date = Date()) throws -> Bool {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return false }
+        let fingerprint = try fingerprint(of: text)
+        return try database.write { connection in
+            try connection.execute(
+                """
+                INSERT OR IGNORE INTO secret_exceptions (fingerprint, label, created_at)
+                VALUES (?, ?, ?)
+                """,
+                [
+                    .text(fingerprint), .text("Eigene Ausnahme (\(text.count) Zeichen)"),
+                    SQLValue(now),
+                ])
+            return connection.changedRowCount > 0
+        }
+    }
+
     public func exceptions() throws -> [SecretException] {
         try database.read { connection in
             try connection.query(

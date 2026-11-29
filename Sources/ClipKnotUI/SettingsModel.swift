@@ -300,6 +300,28 @@ public final class SettingsModel {
 
     // MARK: - Secrets
 
+    /// Declares `text` "not a secret". Returns whether it was added; an empty or known text is
+    /// reported in `message`.
+    @discardableResult
+    public func addException(text: String) -> Bool {
+        guard let secrets = services.secrets else { return false }
+        do {
+            guard try secrets.addException(text: text) else {
+                message = "Der Text ist leer oder schon eine Ausnahme."
+                return false
+            }
+            message = nil
+        } catch {
+            Self.logger.error(
+                "Adding an exception failed: \(String(describing: error), privacy: .public)")
+            message = "Die Ausnahme konnte nicht gespeichert werden."
+            refresh()
+            return false
+        }
+        refresh()
+        return true
+    }
+
     public func removeException(_ id: Int64) {
         perform { try services.secrets?.removeException(id: id) }
     }

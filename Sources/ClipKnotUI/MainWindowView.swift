@@ -61,7 +61,8 @@ public struct MainWindowView: View {
         case (.snippets, let services?):
             SnippetsAreaView(model: services.snippets)
         case (.settings, let services?):
-            SettingsAreaView(model: services.settings, importer: services.importer)
+            SettingsAreaView(
+                model: services.settings, importer: services.importer, transfer: services.transfer)
         case (.clipboard, let services?):
             ClipboardAreaView(model: services.clipboard)
         case (.notes, let services?):

@@ -12,6 +12,7 @@ public final class AppServices: Sendable {
     let clipboard: ClipboardModel
     let importer: ImportModel
     let modules: ModuleSwitches
+    let transfer: DataTransferModel
     let settings: SettingsModel
 
     @MainActor
@@ -32,5 +33,7 @@ public final class AppServices: Sendable {
         modules = settingsServices.modules
         clipboard = ClipboardModel(database: database, services: clipboardServices)
         clipboard.onExported = { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
+        transfer = DataTransferModel(database: database)
+        transfer.onExported = { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
     }
 }

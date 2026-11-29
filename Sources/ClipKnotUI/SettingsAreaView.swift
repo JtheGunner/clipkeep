@@ -6,6 +6,7 @@ import SwiftUI
 struct SettingsAreaView: View {
     @Bindable var model: SettingsModel
     @Bindable var importer: ImportModel
+    @Bindable var transfer: DataTransferModel
 
     var body: some View {
         Form {
@@ -18,6 +19,7 @@ struct SettingsAreaView: View {
             SettingsPrivacySections(model: model)
             modulesSection
             ImportSections(model: importer)
+            DataTransferSections(model: transfer)
             appearanceSection
         }
         .formStyle(.grouped)
