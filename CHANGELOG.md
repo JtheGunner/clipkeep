@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-29
+
 ### Added
 
 - Sticky notes: «Neue Notiz» in the menu or <kbd>⌃</kbd><kbd>⌥</kbd><kbd>K</kbd> opens a floating note that stays above other windows and can be moved and resized. Notes support bold, italic, bullet lists, checklists (☐ / ☑ marker lines, a click on the box ticks it) and simple tab-aligned tables, in five colours. Content, position, size and colour survive a restart; they are stored as RTF in a new `notes` table of the encrypted database (schema migration 17). Notes are separate from the clipboard history and are never searched, exported or cleaned up by retention. A stored position that is off every screen is moved onto the first screen, a damaged colour falls back to yellow. The close button hides a note; «Alle Notizen anzeigen» shows hidden ones again. A table is a tab-separated block with tab stops, not a real table object, and a checklist is a text marker line.
