@@ -115,44 +115,49 @@ public struct ClipboardBrowser: Sendable {
         }
     }
 
-    /// Every day on which a session started, newest first, with the number of those sessions;
-    /// with `entity` only sessions in which an item with that entity was copied. One grouped
-    /// query, however long the history is.
+    /// Width of the time buckets `days` groups copies by in the database. Every time zone offset
+    /// is a multiple of 15 minutes, so a bucket never straddles a midnight.
+    private static let dayBucketSeconds = 900.0
+
+    /// Every day with a copy of a kept (not deleted) item, newest first, with the number of
+    /// distinct sessions that have a copy on that day. This is the rule the list uses for
+    /// `SearchFilter.copiedOn` (the day of `copy_events.copied_at`, deleted items left out), so
+    /// every day offered here lists at least one entry and no day with entries is missing; a
+    /// session that runs past midnight counts on both days. With `entity`, only copies of items
+    /// with that entity.
     ///
-    /// The database groups by the local day of the session start; the days are then cut at the
-    /// midnights of `calendar`, and groups that land on the same day are merged.
+    /// The database reduces the copies to the distinct (15-minute bucket, session) pairs; the
+    /// days are cut in Swift at the midnights of `calendar`, whatever its time zone is.
     public func days(entity: EntityFilter? = nil, calendar: Calendar = .current) throws
         -> [DayChoice]
     {
-        var sql = "SELECT min(started_at), count(*) FROM sessions WHERE event_count > 0"
+        var sql = """
+            SELECT CAST(e.copied_at / \(Self.dayBucketSeconds) AS INTEGER) AS bucket, e.session_id
+            FROM copy_events e JOIN contents c ON c.id = e.content_id AND c.deleted_at IS NULL
+            """
         var parameters: [SQLValue] = []
         if let entity {
             sql += """
-                 AND id IN (
-                    SELECT e.session_id FROM entities n
-                    JOIN contents k ON k.id = n.content_id AND k.deleted_at IS NULL
-                    JOIN copy_events e ON e.content_id = n.content_id
-                    WHERE n.kind = ? AND n.value = ? AND e.session_id IS NOT NULL)
+
+                WHERE e.content_id IN (
+                    SELECT n.content_id FROM entities n WHERE n.kind = ? AND n.value = ?)
                 """
             parameters = [.text(entity.kind), .text(entity.value)]
         }
-        sql += " GROUP BY date(started_at, 'unixepoch', 'localtime') ORDER BY 1 DESC"
-        let groups: [(Date, Int)] = try database.read { connection in
+        sql += "\nGROUP BY bucket, e.session_id"
+        let pairs: [(bucket: Int64, session: Int64?)] = try database.read { connection in
             try connection.query(sql, parameters) {
-                (Date(timeIntervalSince1970: $0.double(0)), Int($0.int(1)))
+                (bucket: $0.int(0), session: $0.isNull(1) ? nil : $0.int(1))
             }
         }
-        var choices: [DayChoice] = []
-        for (start, count) in groups {
-            let day = calendar.startOfDay(for: start)
-            if let last = choices.last, last.day == day {
-                choices[choices.count - 1] = DayChoice(
-                    day: day, sessionCount: last.sessionCount + count)
-            } else {
-                choices.append(DayChoice(day: day, sessionCount: count))
-            }
+        var sessionsByDay: [Date: Set<Int64>] = [:]
+        for pair in pairs {
+            let moment = Date(timeIntervalSince1970: Double(pair.bucket) * Self.dayBucketSeconds)
+            let day = calendar.startOfDay(for: moment)
+            sessionsByDay[day, default: []].formUnion(pair.session.map { [$0] } ?? [])
         }
-        return choices
+        return sessionsByDay.map { DayChoice(day: $0.key, sessionCount: $0.value.count) }
+            .sorted { $0.day > $1.day }
     }
 
     /// Topics that have a session with the entity (all topics without a filter).

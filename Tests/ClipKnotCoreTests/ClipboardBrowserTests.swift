@@ -103,6 +103,90 @@ import Testing
         #expect(try fixture.browser.days().count == 2)
         #expect(
             try fixture.browser.days(entity: EntityFilter(kind: "repo", value: "none")).isEmpty)
+        try expectEveryOfferedDayListsEntries(fixture, calendar: zurich, entity: filter)
+    }
+
+    @Test func aDeletedItemWithTheEntityDoesNotOfferItsDay() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let copied = try copy(fixture, [repoA + "only match"], start: base)
+        let filter = EntityFilter(kind: "repo", value: "github.com/acme/api")
+        #expect(try fixture.browser.days(entity: filter).count == 1)
+        try ItemActions(database: fixture.database).delete(contentID: copied[0].contentID)
+        #expect(try fixture.browser.days(entity: filter).isEmpty)
+    }
+
+    /// The contract between the day picker and the list: a day is offered exactly when the list
+    /// filtered by that day has an entry.
+    private func expectEveryOfferedDayListsEntries(
+        _ fixture: Fixture, calendar: Calendar, entity: EntityFilter? = nil
+    ) throws {
+        for choice in try fixture.browser.days(entity: entity, calendar: calendar) {
+            let hits = try SearchService(database: fixture.database).search(
+                "", filter: .copiedOn(choice.day, limit: 50, calendar: calendar))
+            #expect(!hits.isEmpty, "\(choice.day) is offered but lists nothing")
+        }
+    }
+
+    @Test func aSessionRunningPastMidnightOffersBothDays() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        // 23:30 and 00:30 (Zurich), an hour apart, one session or two.
+        let evening = zurich.startOfDay(for: base).addingTimeInterval(23.5 * 3_600)
+        try copy(fixture, ["before midnight", "after midnight"], start: evening, minutes: 60)
+        let days = try fixture.browser.days(calendar: zurich)
+        #expect(days.count == 2)
+        #expect(days.allSatisfy { $0.sessionCount >= 1 })
+        for choice in days {
+            let hits = try SearchService(database: fixture.database).search(
+                "", filter: .copiedOn(choice.day, limit: 50, calendar: zurich))
+            #expect(hits.count == 1)
+        }
+        try expectEveryOfferedDayListsEntries(fixture, calendar: zurich)
+    }
+
+    @Test func aDayWhoseEntriesAreAllDeletedIsNotOffered() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let gone = try copy(fixture, ["gone one", "gone two"], start: base)
+        try copy(fixture, ["stays"], start: base.addingTimeInterval(-3 * 86_400))
+        for copied in gone {
+            try ItemActions(database: fixture.database).delete(contentID: copied.contentID)
+        }
+        let days = try fixture.browser.days(calendar: zurich)
+        #expect(days.map(\.day) == [zurich.startOfDay(for: base.addingTimeInterval(-3 * 86_400))])
+        try expectEveryOfferedDayListsEntries(fixture, calendar: zurich)
+    }
+
+    @Test func aDayWithKeptAndDeletedEntriesIsStillOffered() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let copies = try copy(fixture, ["kept", "deleted"], start: base)
+        try ItemActions(database: fixture.database).delete(contentID: copies[1].contentID)
+        let days = try fixture.browser.days(calendar: zurich)
+        #expect(days.count == 1)
+        #expect(days[0].sessionCount == 1)
+        try expectEveryOfferedDayListsEntries(fixture, calendar: zurich)
+    }
+
+    @Test func theDayFollowsTheCalendarTimeZoneNotTheSystemOne() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        var nepal = Calendar(identifier: .gregorian)
+        nepal.timeZone = TimeZone(secondsFromGMT: 5 * 3_600 + 45 * 60) ?? .gmt
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = .gmt
+        // Two minutes around a midnight in Nepal; the same two minutes lie on one day in UTC.
+        let midnight = nepal.startOfDay(for: base).addingTimeInterval(86_400)
+        try copy(fixture, ["last minute"], start: midnight.addingTimeInterval(-60))
+        try copy(fixture, ["first minute"], start: midnight.addingTimeInterval(60))
+        let nepalDays = try fixture.browser.days(calendar: nepal)
+        #expect(nepalDays.map(\.day) == [midnight, midnight.addingTimeInterval(-86_400)])
+        try expectEveryOfferedDayListsEntries(fixture, calendar: nepal)
+        let utcDays = try fixture.browser.days(calendar: utc)
+        #expect(utcDays.count == 1)
+        #expect(utcDays[0].day == utc.startOfDay(for: midnight))
+        try expectEveryOfferedDayListsEntries(fixture, calendar: utc)
     }
 
     @Test func aHistoryWithoutSessionsHasNoDays() throws {
@@ -384,6 +468,11 @@ import Testing
             try TopicService(database: fixture.database).topic(id: topics[0].id))
         #expect(found == topics[0])
         #expect(try TopicService(database: fixture.database).topic(id: 9_999) == nil)
+        // A topic that was merged away is gone.
+        let service = TopicService(database: fixture.database)
+        #expect(try service.merge(topic: topics[0].id, into: topics[1].id))
+        #expect(try service.topic(id: topics[0].id) == nil)
+        #expect(try service.topic(id: topics[1].id)?.sessionCount == 2)
     }
 
     @Test func aDayFilterCoversExactlyThatCalendarDay() {
