@@ -21,7 +21,8 @@ enum AppDatabase {
                 !NSRunningApplication.runningApplications(
                     withBundleIdentifier: LegacyNames.bundleIdentifier
                 ).isEmpty
-            }
+            },
+            willReadLegacyKeychain: { LegacyKeychainExplanation.showOnce() }
         ).run()
 
         let directory = supportRoot.appendingPathComponent(
