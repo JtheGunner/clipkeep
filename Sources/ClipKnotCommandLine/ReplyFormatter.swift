@@ -75,7 +75,8 @@ private func plainText(for reply: ScriptReply, standardOutputIsTerminal: Bool) -
         let dateFormatter = ISO8601DateFormatter()
         return entries.map { entry in
             [
-                String(entry.id), singleLine(entry.kind), dateFormatter.string(from: entry.copiedAt),
+                String(entry.id), singleLine(entry.kind),
+                dateFormatter.string(from: entry.copiedAt),
                 singleLine(entry.preview),
             ].joined(separator: "\t") + "\n"
         }.joined()
@@ -109,7 +110,8 @@ private func escaped(_ text: String, keepingNewlinesAndTabs: Bool) -> String {
         } else if scalar == "\r" && !keepingNewlinesAndTabs {
             result.append(" ")
         } else if isUnsafeForTerminal(scalar) {
-            result += scalar.value <= 0xFF
+            result +=
+                scalar.value <= 0xFF
                 ? "\\x" + hex(scalar.value, width: 2) : "\\u{" + hex(scalar.value, width: 4) + "}"
         } else {
             result.unicodeScalars.append(scalar)

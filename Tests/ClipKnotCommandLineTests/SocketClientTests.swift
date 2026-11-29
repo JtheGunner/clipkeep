@@ -176,7 +176,8 @@ import Testing
     /// A reply whose whole line, newline included, is exactly `total` bytes.
     private func replyLine(totalBytes total: Int) throws -> Data {
         let base = try ScriptFraming.encode(ScriptReply.text("")).count
-        return try ScriptFraming.encode(ScriptReply.text(String(repeating: "a", count: total - base)))
+        return try ScriptFraming.encode(
+            ScriptReply.text(String(repeating: "a", count: total - base)))
     }
 
     @Test func replyLineOfExactlyTheLimitIsAccepted() throws {
