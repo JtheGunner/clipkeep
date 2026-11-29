@@ -114,10 +114,18 @@ struct SnippetsAreaView: View {
             }
             .width(min: 64, ideal: 80)
         }
-        .contextMenu(forSelectionType: Int64.self) { _ in
-            Button("Kopieren") { model.copySelected() }
-            Button("Löschen …") { confirmsDeletion = true }
-        } primaryAction: { _ in
+        .contextMenu(forSelectionType: Int64.self) { ids in
+            // The menu acts on the row that was clicked, which may not be the selected one.
+            Button("Kopieren") {
+                model.select(ids.first)
+                model.copySelected()
+            }
+            Button("Löschen …") {
+                model.select(ids.first)
+                confirmsDeletion = true
+            }
+        } primaryAction: { ids in
+            model.select(ids.first)
             model.copySelected()
         }
         .overlay {
