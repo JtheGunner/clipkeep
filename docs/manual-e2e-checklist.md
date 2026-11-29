@@ -25,10 +25,10 @@ Record the macOS version, the app version and the date next to each run.
 - [ ] The menu bar icon is the ClipKnot logo and reads well in a light and a dark menu bar (it is a template image, so macOS tints it).
 - [ ] `build/ClipKnot.app` shows the ClipKnot icon in Finder and Launchpad, and in the dialogs and notifications the app shows.
 - [ ] The first launch of a fresh install shows no Keychain prompt, because the app created the key itself. After a rebuild with a different signature the prompt appears once; "Always allow" stops it for that build.
-- [ ] The menu shows icons on its action items (palette, history, import, pause, ignore, quit) and none on status lines.
-- [ ] "Beim Anmelden starten" toggles and shows a check mark; after a re-login the app starts.
-- [ ] "Fenstertitel: Bedienungshilfen erlauben …" shows the system prompt on the first click and opens Settings on later clicks. Afterwards the entry reads "Fenstertitel: erlaubt".
-- [ ] "Browser-Adressen: Automation erlauben …" asks for each running browser; "nicht erlaubt – öffnen …" opens the Automation pane after a denial.
+- [ ] The menu shows icons on its action items (palette, history, import, settings, pause, quit) and none on status lines.
+- [ ] Einstellungen > Allgemein > "Beim Anmelden starten" toggles; after a re-login the app starts.
+- [ ] Einstellungen > Systemberechtigungen > Fenstertitel: "Erlauben …" shows the system prompt on the first click and opens Settings on later clicks. Afterwards the row reads "Erlaubt".
+- [ ] Einstellungen > Systemberechtigungen > Browser-Adressen asks for each running browser; after a denial the button opens the Automation pane.
 - [ ] Denying every optional permission still records copies (without window title or address).
 
 ## 1b. Main window
@@ -53,7 +53,17 @@ Record the macOS version, the app version and the date next to each run.
 - [ ] The trash button asks "Template löschen?" and removes the template only after "Löschen"; "Abbrechen" keeps it.
 - [ ] Templates saved here show up in the palette (<kbd>Tab</kbd> to the templates view); <kbd>Return</kbd> opens the form: one input per field, the first text field has the focus, <kbd>Tab</kbd> moves on, a choice field is a pop-up, a date field a date picker, a clipboard field is pre-filled (empty when the clipboard holds a secret), "Einfügen" pastes the result and "Abbrechen" or <kbd>Esc</kbd> pastes nothing.
 
-## 1d. Filter editor
+## 1d. Settings area
+
+- [ ] "Einstellungen …" in the menu bar menu and ⌘, open the main window on Einstellungen. There is no separate appearance window and no queue, limits, retention, permission, exception or Bitwarden entry left in the menu bar menu.
+- [ ] Every switch and picker takes effect at once and survives a restart: Aufzeichnung pausieren, Beim Anmelden starten, Zwischenablage wiederherstellen, Nächste Einfügung vorschlagen, Sequenz-Modus, the capture limits, Text in Bildern erkennen, Snippets automatisch erfassen, Safari-Kontext lesen. A setting that cannot be saved shows a red line at the top.
+- [ ] Aufbewahrung: choosing a period that would delete entries asks first ("N Einträge …"); "Abbrechen" leaves the picker on the old period; "Bereinigen" saves it and the question does not come again for that period. A period that deletes nothing is saved without asking.
+- [ ] Systemberechtigungen: the Accessibility and Automation rows show "Erlaubt" or a button that asks; the rows update when the app comes back to the front after changing the permission in System Settings.
+- [ ] Secrets: a secret exception is listed with its label; the minus button removes the exception and the history entry stays. Without exceptions the list says "Keine Ausnahmen".
+- [ ] Darstellung: mode, accent colour, text size and row density change the palette at once; "Zurücksetzen" restores the defaults and is greyed out on the defaults. The main window itself keeps the system look.
+- [ ] The Einstellungen area follows changes made elsewhere (for example the sequence mode count from copying) within a couple of seconds, without losing a text being typed in "Inhaltsregel".
+
+## 1e. Filter editor
 
 - [ ] "Filter verwalten …" in the menu bar menu opens the filter window; the list shows the group "Eingebaut" with the built-in filters and, once saved, your own groups; the search field narrows the list by name or shortcut.
 - [ ] Selecting a built-in filter shows its step read-only; "Als eigenen Filter kopieren" starts a new filter from it.
@@ -67,24 +77,24 @@ Record the macOS version, the app version and the date next to each run.
 
 Settings → Privacy & Security → Paste from Other Apps → ClipKnot. Only macOS versions that offer this setting can run this section; if it is missing, note the macOS version and skip the section.
 
-- [ ] "Allow": copies are recorded, no hint in the menu.
-- [ ] "Ask": the menu shows the hint about the per-read question; copying still works or the hint explains why not.
-- [ ] "Deny": the menu shows the "Lesen verboten" hint and the entry opens System Settings.
-- [ ] Switching the setting back to "Allow" removes the hint the next time the menu opens.
+- [ ] "Allow": copies are recorded, no hint in the menu or in the Einstellungen area.
+- [ ] "Ask": the menu and the Einstellungen area (Systemberechtigungen) show the hint about the per-read question; copying still works or the hint explains why not.
+- [ ] "Deny": the menu and the Einstellungen area show the "Lesen verboten" hint; clicking it opens System Settings (in the menu it opens the Einstellungen area).
+- [ ] Switching the setting back to "Allow" removes the hint the next time the menu opens and the area refreshes.
 
 ## 3. Capture
 
 - [ ] Copying text from Safari, Chrome, a terminal and an editor creates entries with the right source app.
 - [ ] Window title and address are recorded where the permissions are granted.
-- [ ] "Aufzeichnung pausieren" stops capture, the menu bar logo is dimmed, "Aufzeichnung fortsetzen" resumes it and the logo is back to full strength.
-- [ ] "Snippets automatisch erfassen" is checked by default. With it on, copying a shell command, a SQL statement or a YAML block adds a snippet (secrets shown as placeholders, never the value); with it off, or while capture is paused, nothing is added. The choice survives a restart.
+- [ ] "Aufzeichnung pausieren" in the menu or the switch under Einstellungen > Allgemein stops capture, the menu bar logo is dimmed (also when switched in the area), "Aufzeichnung fortsetzen" resumes it and the logo is back to full strength.
+- [ ] Einstellungen > Erfassung > "Snippets automatisch erfassen" is on by default. With it on, copying a shell command, a SQL statement or a YAML block adds a snippet (secrets shown as placeholders, never the value); with it off, or while capture is paused, nothing is added. The choice survives a restart.
 - [ ] Copying `ls -la /tmp/a/`, then `ls -la /tmp/b/ 2>/dev/null` gives one snippet, not two: the palette shows `ls -la /tmp/b/ 2>/dev/null` with a count of 2×, and searching `/a/` or `/b/` finds that one snippet. Copying `ls -l /tmp/a/` (other flags) adds a separate snippet. After removing the merged snippet with <kbd>⌘</kbd><kbd>⌫</kbd>, copying either text does not bring it back. Snippets collected by an earlier version that differ only in such values appear merged after the first start.
-- [ ] "Snippets aus Verlauf übernehmen …" asks for confirmation first; "Abbrechen" changes nothing. After "Übernehmen" the menu item reads "Snippets werden übernommen …" until a dialog reports how many entries were checked and how many snippets were added (counts only, no text). Parked secrets are not taken over, a snippet removed in the palette does not come back, and running it a second time reports 0 new snippets without raising any snippet's count. The history itself is unchanged.
-- [ ] "… ignorieren" for the front app stops recording from that app; removing it under "Ignorieren" resumes.
-- [ ] A content rule ("Inhaltsregel hinzufügen …") skips matching copies; an invalid pattern shows "Regel nicht übernommen".
-- [ ] "Erfassung" > "Leerraum am Rand trimmen" is checked by default. With it on, copying `  text  ` stores `text`; switch it off and copy `  other  `: the entry keeps its spaces. Copying the same text twice gives one entry with a count of 2× in both modes. The choice survives a restart.
-- [ ] "Erfassung" > "Mindestlänge" offers 1, 2, 5 and 10 Zeichen with a check mark on the current one (2 by default). After choosing 5, copying `abcd` records nothing and `abcde` is recorded; the choice survives a restart.
-- [ ] "Erfassung" > "Maximallänge" offers 10 000, 100 000 and 1 000 000 Zeichen (1 000 000 by default). After choosing 10 000, a copy of more than 10 000 characters is not recorded and one of exactly 10 000 is; the choice survives a restart.
+- [ ] Einstellungen > Erfassung > "Snippets aus Verlauf übernehmen …" asks for confirmation first; "Abbrechen" changes nothing. After "Übernehmen" the row shows a spinner and "Snippets werden übernommen …" until a line reports how many entries were checked and how many snippets were added (counts only, no text). Parked secrets are not taken over, a snippet removed in the palette does not come back, and running it a second time reports 0 new snippets without raising any snippet's count. The history itself is unchanged.
+- [ ] Einstellungen > Ignorieren > "App ignorieren …" lists the running apps; choosing one stops recording from it and the app appears in the list; its minus button resumes.
+- [ ] A content rule typed into "Inhaltsregel" and added skips matching copies; an invalid pattern shows "Der reguläre Ausdruck ist ungültig." and the field keeps its text; the minus button removes a rule.
+- [ ] Einstellungen > Erfassung > "Leerraum am Rand trimmen" is on by default. With it on, copying `  text  ` stores `text`; switch it off and copy `  other  `: the entry keeps its spaces. Copying the same text twice gives one entry with a count of 2× in both modes. The choice survives a restart.
+- [ ] Einstellungen > Erfassung > "Mindestlänge" offers 1, 2, 5 and 10 Zeichen (2 by default). After choosing 5, copying `abcd` records nothing and `abcde` is recorded; the choice survives a restart.
+- [ ] Einstellungen > Erfassung > "Maximallänge" offers 10 000, 100 000 and 1 000 000 Zeichen (1 000 000 by default). After choosing 10 000, a copy of more than 10 000 characters is not recorded and one of exactly 10 000 is; the choice survives a restart.
 - [ ] With "Mindestlänge" raised to 10, copying a token shorter than that which is detected as a secret is still handled as a secret ("Secret gesichert"), not dropped silently.
 
 ## 4. Secrets and notifications
@@ -93,7 +103,7 @@ Settings → Privacy & Security → Paste from Other Apps → ClipKnot. Only mac
 - [ ] Copying a token or private key shows "Secret gesichert" and the history shows only a placeholder.
 - [ ] The "Kein Secret" action works from the notification without a prompt, as long as the Mac is unlocked, and the text is then stored normally. The history area shows it within a few seconds.
 - [ ] After the undo window has passed, "Rückgängig nicht mehr möglich" appears.
-- [ ] "Secret-Ausnahmen" lists the exception; removing it parks the next copy again.
+- [ ] Einstellungen > Secrets lists the exception; removing it parks the next copy again.
 - [ ] With notifications denied, secrets are still parked and nothing breaks.
 
 ## 5. Hotkey and palette
@@ -111,7 +121,7 @@ Settings → Privacy & Security → Paste from Other Apps → ClipKnot. Only mac
 
 ## 5b. Pasting from the palette
 
-Needs the Accessibility permission for the ClipKnot build under test (menu entry "Fenstertitel: Bedienungshilfen erlauben …").
+Needs the Accessibility permission for the ClipKnot build under test (Einstellungen > Systemberechtigungen).
 
 - [ ] With the permission granted: open a text editor, put the cursor in a document, press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>V</kbd>, choose an entry with the arrow keys and press <kbd>Return</kbd>. The palette closes and the entry's text appears at the cursor of the editor, which is the front app again.
 - [ ] Same with a mouse click on a row, and from snippet mode (<kbd>⌃</kbd><kbd>⌥</kbd><kbd>S</kbd>).
@@ -122,7 +132,7 @@ Needs the Accessibility permission for the ClipKnot build under test (menu entry
 - [ ] Checked, and the previous clipboard content is a password copied from a password manager (or a ClipKnot secret): after the paste and the restore the clipboard is empty, and <kbd>⌘</kbd><kbd>V</kbd> pastes nothing. The password is never put back as a normal clipboard item.
 - [ ] Checked, and the previous clipboard content is an API key copied from a plain text editor (no password manager): after the paste and the restore the clipboard is empty.
 - [ ] Checked, and something else is copied within half a second after the paste: that copy stays on the clipboard and is not overwritten.
-- [ ] Without the permission (remove ClipKnot under Privacy & Security → Accessibility): <kbd>Return</kbd> only copies, the palette closes and a short note "Nur kopiert – zum Einfügen Bedienungshilfen im Menü erlauben." appears at the bottom of the screen; <kbd>⌘</kbd><kbd>V</kbd> then pastes the entry by hand.
+- [ ] Without the permission (remove ClipKnot under Privacy & Security → Accessibility): <kbd>Return</kbd> only copies, the palette closes and a short note "Nur kopiert – zum Einfügen Bedienungshilfen unter Einstellungen erlauben." appears at the bottom of the screen; <kbd>⌘</kbd><kbd>V</kbd> then pastes the entry by hand.
 - [ ] With only a ClipKnot window in front (for example the main window) when the palette opens, <kbd>Return</kbd> only copies and the note "Nur kopiert – keine andere App im Vordergrund." appears.
 - [ ] "Nächste Einfügung vorschlagen" is checked by default. Paste entry A and then entry B into one app from the palette on three separate occasions, paste A once more and reopen the palette within half an hour: B stands at the top with the subtitle "Vorschlag: Folge · …", and A itself is not suggested.
 - [ ] Open the palette over an app you often paste the same entry into: that entry shows "Vorschlag: Ziel-App". Typing a query replaces the suggestions with the normal results, and an entry is never listed twice.
@@ -132,14 +142,14 @@ Needs the Accessibility permission for the ClipKnot build under test (menu entry
 
 Needs the Accessibility permission, like section 5b. Uses a web form or a text editor with several fields or lines.
 
-- [ ] The menu item "Warteschlange" has no count while the queue is empty and lists "Sequenz-Modus", "Nächsten Eintrag einfügen (⌃⌥N)", "Warteschlange anzeigen …" and "Warteschlange leeren" (the last two entries are greyed out when there is nothing to paste or clear).
-- [ ] With "Sequenz-Modus" checked, copy three different texts: the menu title reads "Warteschlange (3)". With it unchecked, a further copy does not change the count.
+- [ ] Einstellungen > Einfügen shows "Warteschlange: leer" while the queue is empty, a "Sequenz-Modus" switch, "Warteschlange anzeigen …" and "Warteschlange leeren" (the latter greyed out when the queue is empty). The menu bar menu has no queue entry any more; <kbd>⌃</kbd><kbd>⌥</kbd><kbd>N</kbd> still pastes the next entry.
+- [ ] With "Sequenz-Modus" on, copy three different texts: the area shows "Warteschlange: 3 Einträge" within a couple of seconds. With it off, a further copy does not change the count.
 - [ ] Place the cursor in the first form field and press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>N</kbd>: the first copied text is pasted and a note says "Eingefügt – noch 2 in der Warteschlange." Click into the next field and press it again: the second text follows, then the third with "Eingefügt – die Warteschlange ist leer."
 - [ ] A fourth press says "Die Warteschlange ist leer." and pastes nothing.
 - [ ] The pasted texts do not appear as new history entries and are not appended to the queue again.
 - [ ] In the palette (<kbd>⌃</kbd><kbd>⌥</kbd><kbd>V</kbd>) <kbd>⌘</kbd><kbd>Return</kbd> on an entry adds it to the queue, keeps the palette open and shows "In die Warteschlange gelegt (n)." It works in snippet mode too.
 - [ ] <kbd>Tab</kbd> cycles history, snippets, templates and the queue. In the queue view the entries are listed in paste order ("Nr. 1 · als Nächstes", "Nr. 2", …); <kbd>⌥</kbd><kbd>↑</kbd> / <kbd>⌥</kbd><kbd>↓</kbd> move the selected entry and the next press of <kbd>⌃</kbd><kbd>⌥</kbd><kbd>N</kbd> pastes the new first entry; <kbd>⌘</kbd><kbd>⌫</kbd> removes the selected entry; typing does not filter the list.
-- [ ] "Warteschlange leeren" empties the queue and the count disappears from the menu title; the sequence mode stays as it was.
+- [ ] "Warteschlange leeren" empties the queue and the area shows "leer"; the sequence mode stays as it was. "Warteschlange anzeigen …" opens the palette on the queue.
 - [ ] A secret (for example an API key) or a copy from a password manager is not appended to the queue in sequence mode.
 - [ ] Without the Accessibility permission <kbd>⌃</kbd><kbd>⌥</kbd><kbd>N</kbd> only copies the first entry ("Nur kopiert – …") and the queue moves on.
 - [ ] After a restart of ClipKnot the queue is empty and the sequence mode is off.
@@ -152,13 +162,13 @@ Needs the Accessibility permission for the paste steps, like section 5b.
 - [ ] With a history of one entry <kbd>⌃</kbd><kbd>⌥</kbd><kbd>P</kbd> says "Es gibt kein vorheriges Element." and pastes nothing. A previous image entry is pasted as an image; formatted text keeps its formatting.
 - [ ] Before any filter was used, <kbd>⌃</kbd><kbd>⌥</kbd><kbd>F</kbd> says "Noch kein Filter benutzt – …". After <kbd>⌥</kbd><kbd>Return</kbd> with "Grossbuchstaben" in the palette, <kbd>⌃</kbd><kbd>⌥</kbd><kbd>F</kbd> pastes the newest entry in capitals; after a restart it still does. Picking another filter changes what it applies. With an image as the newest entry it says "Filter gelten nicht für Bilder."
 - [ ] The menu lists "Vorheriges Element einfügen (⌃⌥P)" and "Aktuellen Eintrag mit letztem Filter einfügen (⌃⌥F)" below "Suchpalette öffnen"; both work from the menu. When another app owns a combination the item reads "(Kurzbefehl … ist belegt)" and still works.
-- [ ] "Kurzbefehle …" opens a window with all six actions. Clicking one shows "Taste drücken …"; pressing ⌃⌥B sets it, the menu shows the new combination and it triggers the action; the old combination does nothing. Esc cancels.
+- [ ] Einstellungen > Allgemein > "Kurzbefehle …" opens a window with all six actions. Clicking one shows "Taste drücken …"; pressing ⌃⌥B sets it, the menu shows the new combination and it triggers the action; the old combination does nothing. Esc cancels.
 - [ ] Assigning a combination another action uses (for example ⌃⌥V to the note shortcut) shows "Der Kurzbefehl ist schon für «Suchpalette öffnen» belegt." and changes nothing. A key without ⌃/⌘ and ⌘Space are refused with a message too. A combination another app holds shows "Eine andere App nutzt diesen Kurzbefehl schon." and the old one stays.
 - [ ] The changed combinations survive a restart. "Zurücksetzen" restores ⌃⌥V, S, N, K, P and F.
 
 ## 5a. Snippets area and menu
 
-- [ ] The menu groups "Suchpalette öffnen" and "Verlauf öffnen …" in one block (followed by "Zwischenablage nach dem Einfügen wiederherstellen") and everything about snippets ("Snippet-Suche öffnen", "Snippets öffnen …", "Snippets automatisch erfassen", "Snippets aus Verlauf übernehmen …") in a second block, with a separator between the two blocks and another before "Textdatei importieren …".
+- [ ] The menu groups the search palette, quick paste and history entries in one block and everything about snippets ("Snippet-Suche öffnen", "Snippets öffnen …") in a second block, with a separator between the two blocks and before "Textdatei importieren …". The snippet settings are in the Einstellungen area.
 - [ ] The menu reads "Snippet-Suche öffnen (⌃⌥S)" and opens the palette in snippet mode; when another app owns the shortcut it reads "Snippet-Suche öffnen (Kurzbefehl ⌃⌥S ist belegt)" and still works.
 - [ ] "Snippets öffnen …" opens the main window on Snippets (⌘2 does too) and the table lists every snippet with the columns Snippet, Sprache, Thema, Zuletzt genutzt, Angelegt and Häufigkeit; the count under the table reads "N Snippets". Light and dark appearance both look right.
 - [ ] Clicking a column header sorts by it and a second click reverses it (Snippet, Sprache and Thema start A to Z, Zuletzt genutzt and Häufigkeit start newest or most first); a snippet without a topic stays at the end of a Thema sort.
@@ -213,15 +223,15 @@ Needs the Accessibility permission for the paste steps, like section 5b.
 
 Needs the `bw` CLI and a test vault; never use your main vault.
 
-- [ ] Without `bw`, the status line says it is not installed and parked secrets stay in the Keychain.
-- [ ] Without `bw` but with Homebrew, "Bitwarden-CLI installieren …" is offered; cancelling the dialog installs nothing, confirming installs `bw` and the status updates without a restart, and the item disappears.
-- [ ] Without `bw` and without Homebrew, no install item is offered; only the "not installed" status shows.
-- [ ] A failing installation (e.g. offline) shows a short message without paths, and the item stays available.
+- [ ] Without `bw`, Einstellungen > Bitwarden says it is not installed and parked secrets stay in the Keychain.
+- [ ] Without `bw` but with Homebrew, "Bitwarden-CLI installieren …" is offered; cancelling the dialog installs nothing, confirming installs `bw` and the status updates without a restart, and the button disappears.
+- [ ] Without `bw` and without Homebrew, no install button is offered; only the "not installed" status shows.
+- [ ] A failing installation (e.g. offline) shows a short message without paths, and the button stays available.
 - [ ] Logged out: the status says to run `bw login` in a terminal.
-- [ ] "Entsperren und Secrets übertragen …" with a wrong master password shows "Masterpasswort falsch".
+- [ ] "Entsperren und Secrets übertragen …" opens a sheet for the master password; a wrong one shows "Masterpasswort falsch" and the sheet field is empty afterwards.
 - [ ] With the right password, parked secrets appear as secure notes in the vault and the count is reported.
 - [ ] Running the transfer twice does not create duplicate notes.
-- [ ] "Sperren" locks the vault again; offline, the status says secrets stay in the Keychain.
+- [ ] While the transfer runs the section shows a spinner and the buttons are disabled; the status refreshes when the app comes back to the front. "Sperren" locks the vault again; offline, the status says secrets stay in the Keychain.
 - [ ] Quitting the app locks the vault.
 
 ## 8b. Sticky notes
@@ -243,7 +253,7 @@ Needs the `bw` CLI and a test vault; never use your main vault.
 
 ## 9. Upkeep and quit
 
-- [ ] "Aufbewahrung" offers "Für immer" (checked by default), "30 Tage", "90 Tage" and "365 Tage". Choosing a period when entries older than that exist (not pinned or starred) shows an alert with their number; "Abbrechen" keeps "Für immer", "Bereinigen" checks the period. Choosing the same period again later asks nothing; choosing a period when nothing would be deleted asks nothing. The choice survives a restart.
+- [ ] Einstellungen > Aufbewahrung offers "Für immer" (default), "30 Tage", "90 Tage" and "365 Tage". Choosing a period when entries older than that exist (not pinned or starred) shows a dialog with their number; "Abbrechen" keeps "Für immer", "Bereinigen" saves the period. Choosing the same period again later asks nothing; choosing a period when nothing would be deleted asks nothing. The choice survives a restart.
 - [ ] After the next maintenance pass (about a minute after launch) the old entries are gone from the palette and history area; pinned and starred entries, snippets and entries in the bin remain. "Für immer" deletes nothing.
 - [ ] After a few minutes of use, sessions and topics are rebuilt without visible lag.
 - [ ] Quitting and relaunching keeps the history; the database file is not readable as plain text.
@@ -273,7 +283,7 @@ Needs the `bw` CLI and a test vault; never use your main vault.
 - [ ] Take a screenshot of a page with a distinctive word and search for that word in the palette within a few seconds: the "Bild" entry is found and its subtitle says "Text aus Bild".
 - [ ] In the history area the detail of that entry shows "Text aus Bild:" and the recognised text below the label.
 - [ ] Screenshot a page that shows an API key or password: the entry stays, but a search for words on it finds nothing, and the detail says the text was not stored.
-- [ ] «Text in Bildern erkennen» off: the earlier hits for words inside images are gone, the entries are still found by their label. On again: after a short while they are found by their text again.
+- [ ] Einstellungen > «Text in Bildern erkennen» off: the earlier hits for words inside images are gone, the entries are still found by their label. On again: after a short while they are found by their text again.
 - [ ] After upgrading with images already in the history, they become searchable by text within a few minutes, and the app stays responsive meanwhile.
 
 ## 10c2. Previews of colours and images

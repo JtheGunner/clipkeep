@@ -44,6 +44,8 @@ public struct MainWindowView: View {
             TemplatesAreaView(model: services.templates)
         case (.snippets, let services?):
             SnippetsAreaView(model: services.snippets)
+        case (.settings, let services?):
+            SettingsAreaView(model: services.settings)
         case (.importer, let services?):
             ImportAreaView(model: services.importer)
         case (.history, let services?):
