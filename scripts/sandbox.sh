@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Runs ClipKnot as a throwaway sandbox: its own data directory, no Keychain (no password prompts),
+# demo data, and preferences apart from the installed app. The real data is never touched.
+#
+#   ./scripts/sandbox.sh start [--fresh]   build the sandbox app and start it
+#   ./scripts/sandbox.sh stop              quit the sandbox app
+#   ./scripts/sandbox.sh area <1-7>        select a sidebar area (1 Zwischenablage ... 7 Einstellungen);
+#                                          needs Accessibility permission for the terminal
+#   ./scripts/sandbox.sh shot <name>       save a screenshot of the sandbox window to the
+#                                          screenshots directory (needs Screen Recording
+#                                          permission for the terminal)
+#
+# Environment: SANDBOX_DIR (default build/sandbox/data), SHOT_DIR (default build/sandbox/shots).
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+root="$PWD/build/sandbox"
+data="${SANDBOX_DIR:-$root/data}"
+shots="${SHOT_DIR:-$root/shots}"
+app="$root/ClipKnot-Sandbox.app"
+
+# The data directory is deleted by --fresh and handed to the app: it must be a real absolute path.
+if [[ "$data" != /* || "$data" == "/" ]]; then
+  echo "SANDBOX_DIR must be an absolute path, got: $data" >&2
+  exit 2
+fi
+bundle_id="li.wuermli.clipknot.sandbox"
+
+stop_app() {
+  pkill -f "$app/Contents/MacOS/ClipKnot" 2>/dev/null || true
+}
+
+case "${1:-}" in
+  start)
+    stop_app
+    if [[ "${2:-}" == "--fresh" && -e "$data" ]]; then
+      # Only a directory this script created (it holds the sandbox key) is ever deleted.
+      if [[ ! -f "$data/database.key" ]]; then
+        echo "Refusing to delete $data: it is not a sandbox data directory." >&2
+        exit 1
+      fi
+      rm -rf "$data"
+    fi
+    mkdir -p "$root"
+    APP_PATH="$app" BUNDLE_ID="$bundle_id" CODESIGN_IDENTITY=- ./scripts/bundle-app.sh
+    open -n "$app" --env CLIPKNOT_SANDBOX_DIR="$data"
+    ;;
+  stop)
+    stop_app
+    ;;
+  area)
+    number="${2:?usage: sandbox.sh area <1-7>}"
+    [[ "$number" =~ ^[1-7]$ ]] || { echo "The area is a number from 1 to 7." >&2; exit 2; }
+    pid="$(pgrep -f "$app/Contents/MacOS/ClipKnot" | head -1)"
+    [[ -n "$pid" ]] || { echo "The sandbox app is not running." >&2; exit 1; }
+    osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to set frontmost to true" \
+      -e "tell application \"System Events\" to keystroke \"$number\" using command down"
+    ;;
+  shot)
+    name="${2:?usage: sandbox.sh shot <name>}"
+    mkdir -p "$shots"
+    # Match by process: the installed ClipKnot may run at the same time under the same name.
+    pid="$(pgrep -f "$app/Contents/MacOS/ClipKnot" | head -1)"
+    [[ -n "$pid" ]] || { echo "The sandbox app is not running." >&2; exit 1; }
+    window_id="$(osascript -l JavaScript -e '
+      ObjC.import("CoreGraphics");
+      const list = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(1, 0)));
+      const w = list.find(x => x.kCGWindowOwnerPID === '"$pid"' && x.kCGWindowLayer === 0 && x.kCGWindowBounds.Width > 200);
+      w ? String(w.kCGWindowNumber) : "";')"
+    [[ -n "$window_id" ]] || { echo "No sandbox window found." >&2; exit 1; }
+    screencapture -x -l "$window_id" "$shots/$name.png"
+    echo "$shots/$name.png"
+    ;;
+  *)
+    echo "usage: $0 start [--fresh] | stop | shot <name>" >&2
+    exit 2
+    ;;
+esac

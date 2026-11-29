@@ -24,7 +24,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Lives as long as the app: copies are appended to it while sequence mode is on.
     private let pasteQueue = PasteQueue()
     private let systemContext = SystemContext()
-    private let launchAtLogin = LaunchAtLoginController(service: SystemLoginItemService())
+    /// A sandbox run must never register itself as a login item.
+    private let launchAtLogin = LaunchAtLoginController(
+        service: ProcessInfo.processInfo.environment[Sandbox.environmentKey] == nil
+            ? SystemLoginItemService() : SandboxLoginItemService())
     /// Built once the capture is running; handed to the main window when the database is open.
     private var settingsServices = SettingsServices()
     private let secretNotifier = SecretNotifier()
@@ -86,8 +89,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let store = ContentStore(database: database)
                 // One instance for every parker: it caches the Keychain item, so a second
                 // instance would overwrite what the first one stored.
-                let vault = KeychainSecretVault(
-                    previousService: LegacyNames.bundleIdentifier + ".parked-secrets")
+                // The database opened, so the sandbox variable is either absent or valid.
+                let vault: any SecretVault =
+                    ((try? Sandbox(environment: ProcessInfo.processInfo.environment)) ?? nil)
+                        == nil
+                    ? KeychainSecretVault(
+                        previousService: LegacyNames.bundleIdentifier + ".parked-secrets")
+                    : InMemorySecretVault()
                 let parker = SecretParker(
                     database: database, store: store, vault: vault,
                     onError: { error in
