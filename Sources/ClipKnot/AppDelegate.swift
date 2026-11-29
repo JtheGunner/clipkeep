@@ -257,12 +257,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     templates: TemplateStore(database: database),
                     snippetPromoter: snippetPromoter,
                     appearance: AppearanceStore(settings: SettingsStore(database: database)))
-                await self?.notesAvailable(NoteStore(database: database))
+                let noteStore = NoteStore(database: database)
+                await self?.notesAvailable(noteStore)
                 await self?.databaseOpened(
                     database,
                     clipboard: ClipboardServices(
                         secrets: parker, bitwarden: bitwarden, promoter: snippetPromoter,
-                        loadImage: loadImage, loadFlavours: loadFlavours),
+                        notes: noteStore, loadImage: loadImage, loadFlavours: loadFlavours),
                     importer: textImporter)
             } catch {
                 Self.logger.error(

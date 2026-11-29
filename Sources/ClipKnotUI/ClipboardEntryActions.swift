@@ -46,6 +46,13 @@ struct ClipboardEntryActions: View {
             if model.saveAsSnippet() { handlers.chooseSnippetLanguage() }
         }
         .disabled(!state.canCopy)
+        if model.notesEnabled {
+            Button("Als Notiz speichern", systemImage: "note.text") {
+                prepare()
+                model.saveAsNote()
+            }
+            .disabled(!state.canSaveAsNote)
+        }
         if state.isImage {
             Button("Als Datei speichern …", systemImage: "square.and.arrow.down") {
                 prepare()

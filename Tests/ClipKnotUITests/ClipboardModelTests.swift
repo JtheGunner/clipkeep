@@ -13,6 +13,8 @@ import Testing
         let model: ClipboardModel
         let directory: URL
 
+        let notes: NoteStore
+
         init(loadImage: @escaping @Sendable (Int64) throws -> PasteboardImage? = { _ in nil })
             throws
         {
@@ -25,8 +27,9 @@ import Testing
                 key: Data(repeating: 7, count: 32))
             try Schema.migrator.migrate(database)
             store = ContentStore(database: database)
+            notes = NoteStore(database: database)
             model = ClipboardModel(
-                database: database, services: ClipboardServices(loadImage: loadImage),
+                database: database, services: ClipboardServices(notes: notes, loadImage: loadImage),
                 thumbnails: ThumbnailCache())
         }
 
@@ -183,6 +186,63 @@ import Testing
         fixture.model.open()
         fixture.model.selectRow(fixture.model.rows.first?.id)
         #expect(fixture.model.detail?.preview.colorHex == "#FF8800")
+    }
+
+    // MARK: - Saving an entry as a note
+
+    @Test func aTextEntryBecomesAClosedNoteWithItsText() throws {
+        let fixture = try Fixture()
+        try fixture.copy(["Einkaufsliste\nMilch"])
+        fixture.model.open()
+        fixture.model.selectRow(fixture.model.rows.first?.id)
+        var created = 0
+        fixture.model.onNoteCreated = { created += 1 }
+        #expect(fixture.model.saveAsNote())
+        let note = try #require(try fixture.notes.all().first)
+        #expect(!note.isOpen)
+        let text = NSAttributedString(rtf: note.rtf, documentAttributes: nil)?.string
+        #expect(text == "Einkaufsliste\nMilch")
+        #expect(created == 1)
+        #expect(fixture.model.header.contains("Als Notiz gespeichert."))
+    }
+
+    @Test func anImageEntryIsNotSavedAsANote() throws {
+        let image = PasteboardImage(data: try pngData(width: 4, height: 4), format: .png)
+        let fixture = try Fixture(loadImage: { _ in image })
+        try fixture.store.recordImage(image)
+        fixture.model.open()
+        fixture.model.selectRow(fixture.model.rows.first?.id)
+        #expect(!fixture.model.detailActionState.canSaveAsNote)
+        #expect(!fixture.model.saveAsNote())
+        #expect(try fixture.notes.all().isEmpty)
+    }
+
+    @Test func noNoteIsMadeWhileTheNotesModuleIsOff() throws {
+        let fixture = try Fixture()
+        try fixture.copy(["text"])
+        fixture.model.open()
+        fixture.model.selectRow(fixture.model.rows.first?.id)
+        fixture.model.notesEnabled = false
+        #expect(!fixture.model.saveAsNote())
+        #expect(try fixture.notes.all().isEmpty)
+    }
+
+    @Test func aSecretIsNeverSavedAsANote() {
+        let secret = EntryActionState(
+            hasEntry: true, isPinned: false, isStarred: false, isImage: false, isSecret: true,
+            showsSecretActions: true, memberships: [])
+        #expect(!secret.canSaveAsNote)
+        #expect(!EntryActionState.none.canSaveAsNote)
+    }
+
+    @Test func aTooLargeEntryIsRefusedWithAMessage() throws {
+        let fixture = try Fixture()
+        try fixture.copy([String(repeating: "x", count: NoteStore.maximumRTFBytes + 1)])
+        fixture.model.open()
+        fixture.model.selectRow(fixture.model.rows.first?.id)
+        #expect(!fixture.model.saveAsNote())
+        #expect(fixture.model.header.contains("zu gross"))
+        #expect(try fixture.notes.all().isEmpty)
     }
 
     // MARK: - Saving an image as a file
