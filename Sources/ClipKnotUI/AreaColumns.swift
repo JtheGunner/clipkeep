@@ -42,6 +42,18 @@ struct AreaColumns<Empty: View, ListColumn: View, Detail: View>: View {
         return min(max(width, widthRange.lowerBound), widthRange.upperBound)
     }
 
+    /// The widest the list may get when `available` points are shared with the detail; never
+    /// below the narrowest list.
+    static func widestList(available: CGFloat) -> CGFloat {
+        max(widthRange.lowerBound, min(widthRange.upperBound, available - minimumDetailWidth))
+    }
+
+    /// The list width while dragging: the width at the start of the drag moved by the drag
+    /// distance, kept inside the range the window leaves room for.
+    static func draggedWidth(start: CGFloat, translation: CGFloat, available: CGFloat) -> CGFloat {
+        min(max(start + translation, widthRange.lowerBound), widestList(available: available))
+    }
+
     var body: some View {
         if isEmpty {
             empty
@@ -67,37 +79,65 @@ struct AreaColumns<Empty: View, ListColumn: View, Detail: View>: View {
     private func divider(available: CGFloat) -> some View {
         Divider()
             .overlay {
-                Color.clear
-                    .frame(width: 9)
-                    .contentShape(Rectangle())
-                    .onHover { inside in
-                        if inside { NSCursor.resizeLeftRight.push() } else { NSCursor.pop() }
-                    }
-                    .gesture(
-                        DragGesture(minimumDistance: 1, coordinateSpace: .global)
-                            .onChanged { value in
-                                let start = dragStartWidth ?? listWidth
-                                dragStartWidth = start
-                                let widest = max(
-                                    Self.widthRange.lowerBound,
-                                    min(
-                                        Self.widthRange.upperBound,
-                                        available - Self.minimumDetailWidth))
-                                storedWidth = min(
-                                    max(
-                                        start + value.translation.width, Self.widthRange.lowerBound),
-                                    widest)
-                            }
-                            .onEnded { _ in
-                                dragStartWidth = nil
-                                if let storedWidth {
-                                    UserDefaults.standard.set(
-                                        Double(storedWidth), forKey: defaultsKey)
-                                }
-                            }
-                    )
-                    .accessibilityHidden(true)
+                ResizeHandle(
+                    onDrag: { translation in
+                        let start = dragStartWidth ?? listWidth
+                        dragStartWidth = start
+                        storedWidth = Self.draggedWidth(
+                            start: start, translation: translation, available: available)
+                    },
+                    onEnd: {
+                        dragStartWidth = nil
+                        if let storedWidth {
+                            UserDefaults.standard.set(Double(storedWidth), forKey: defaultsKey)
+                        }
+                    })
             }
+    }
+}
+
+/// The strip over a divider that shows the resize cursor and reports drags. The cursor is pushed
+/// once when the pointer enters and popped once when it leaves or the strip goes away, also in
+/// the middle of a drag, so the cursor stack stays balanced.
+private struct ResizeHandle: View {
+    let onDrag: (CGFloat) -> Void
+    let onEnd: () -> Void
+    @State private var isHovering = false
+    @State private var isDragging = false
+
+    var body: some View {
+        Color.clear
+            .frame(width: 9)
+            .contentShape(Rectangle())
+            .onHover { inside in
+                guard inside != isHovering else { return }
+                // While dragging the pointer may leave the strip; the cursor stays until the end.
+                if inside {
+                    isHovering = true
+                    NSCursor.resizeLeftRight.push()
+                } else if !isDragging {
+                    isHovering = false
+                    NSCursor.pop()
+                }
+            }
+            .gesture(
+                DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                    .onChanged {
+                        isDragging = true
+                        onDrag($0.translation.width)
+                    }
+                    .onEnded { _ in
+                        isDragging = false
+                        onEnd()
+                    }
+            )
+            .onDisappear {
+                if isHovering {
+                    isHovering = false
+                    NSCursor.pop()
+                }
+            }
+            .accessibilityHidden(true)
     }
 }
 

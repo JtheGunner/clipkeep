@@ -18,6 +18,18 @@ struct AreaColumnsTests {
         #expect(Columns.clamped(5000) == Columns.widthRange.upperBound)
     }
 
+    @Test func aDragMovesTheStartWidthAndStaysInRange() {
+        #expect(Columns.draggedWidth(start: 260, translation: 40, available: 1000) == 300)
+        #expect(Columns.draggedWidth(start: 260, translation: -500, available: 1000) == 200)
+        #expect(Columns.draggedWidth(start: 260, translation: 900, available: 1000) == 520)
+    }
+
+    @Test func theDetailKeepsItsMinimumWidthInANarrowWindow() {
+        #expect(Columns.draggedWidth(start: 260, translation: 400, available: 700) == 380)
+        // Too narrow for both minimums: the list keeps its own minimum.
+        #expect(Columns.widestList(available: 400) == Columns.widthRange.lowerBound)
+    }
+
     @Test func aDamagedWidthFallsBackToTheDefault() {
         #expect(Columns.clamped(.nan) == Columns.defaultWidth)
         #expect(Columns.clamped(.infinity) == Columns.defaultWidth)
