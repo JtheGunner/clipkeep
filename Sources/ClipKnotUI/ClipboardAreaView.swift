@@ -152,59 +152,59 @@ struct ClipboardAreaView: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItemGroup {
-            Picker(
-                "Ansicht",
-                selection: Binding(get: { model.mode }, set: { model.setMode($0) })
-            ) {
-                Label("Nach Tag", systemImage: "calendar").tag(ClipboardMode.days)
-                Label("Nach Themen", systemImage: "tag").tag(ClipboardMode.topics)
-            }
-            .pickerStyle(.segmented)
-            .labelStyle(.iconOnly)
-            Picker(
-                "Filter",
-                selection: Binding(get: { model.entityFilter }, set: { model.setEntityFilter($0) })
-            ) {
-                Text("Alle Entitäten").tag(EntityFilter?.none)
-                ForEach(model.entityChoices, id: \.filter) { choice in
-                    Text("\(ClipboardFormat().entityTitle(choice.filter)) (\(choice.uses))")
-                        .tag(EntityFilter?.some(choice.filter))
-                }
-            }
-            .frame(maxWidth: 140)
-            Picker(
-                "Thema",
-                selection: Binding(
-                    get: { model.topicFilterID }, set: { model.setTopicFilter(id: $0) })
-            ) {
-                Text("Alle Themen").tag(Int64?.none)
-                ForEach(model.topicFilterChoices, id: \.id) {
-                    Text("\($0.label) (\($0.sessionCount))").tag(Int64?.some($0.id))
-                }
-            }
-            .help("Nur Einträge aus Sessions dieses Themas, zusammen mit den anderen Filtern")
-            .frame(maxWidth: 140)
-            if model.pasteboardsEnabled {
+        AreaToolbar(
+            search: AreaToolbarSearch(
+                text: Binding(get: { model.query }, set: { model.setQuery($0) }),
+                prompt: "In der Auswahl suchen"),
+            filtersOnly: {
                 Picker(
-                    "Pasteboard",
-                    selection: Binding(
-                        get: { model.pasteboardFilterID },
-                        set: { model.setPasteboardFilter(id: $0) })
+                    "Ansicht",
+                    selection: Binding(get: { model.mode }, set: { model.setMode($0) })
                 ) {
-                    Text("Alle Pasteboards").tag(Int64?.none)
-                    ForEach(model.pasteboardChoices, id: \.id) {
-                        Text("\($0.name) (\($0.entryCount))").tag(Int64?.some($0.id))
+                    Label("Nach Tag", systemImage: "calendar").tag(ClipboardMode.days)
+                    Label("Nach Themen", systemImage: "tag").tag(ClipboardMode.topics)
+                }
+                .pickerStyle(.segmented)
+                .labelStyle(.iconOnly)
+                Picker(
+                    "Filter",
+                    selection: Binding(
+                        get: { model.entityFilter }, set: { model.setEntityFilter($0) })
+                ) {
+                    Text("Alle Entitäten").tag(EntityFilter?.none)
+                    ForEach(model.entityChoices, id: \.filter) { choice in
+                        Text("\(ClipboardFormat().entityTitle(choice.filter)) (\(choice.uses))")
+                            .tag(EntityFilter?.some(choice.filter))
                     }
                 }
-                .frame(maxWidth: 130)
-            }
-        }
-        ToolbarItem {
-            ToolbarSearchField(
-                text: Binding(get: { model.query }, set: { model.setQuery($0) }),
-                prompt: "In der Auswahl suchen", width: 190)
-        }
+                .areaToolbarPicker()
+                Picker(
+                    "Thema",
+                    selection: Binding(
+                        get: { model.topicFilterID }, set: { model.setTopicFilter(id: $0) })
+                ) {
+                    Text("Alle Themen").tag(Int64?.none)
+                    ForEach(model.topicFilterChoices, id: \.id) {
+                        Text("\($0.label) (\($0.sessionCount))").tag(Int64?.some($0.id))
+                    }
+                }
+                .help("Nur Einträge aus Sessions dieses Themas, zusammen mit den anderen Filtern")
+                .areaToolbarPicker()
+                if model.pasteboardsEnabled {
+                    Picker(
+                        "Pasteboard",
+                        selection: Binding(
+                            get: { model.pasteboardFilterID },
+                            set: { model.setPasteboardFilter(id: $0) })
+                    ) {
+                        Text("Alle Pasteboards").tag(Int64?.none)
+                        ForEach(model.pasteboardChoices, id: \.id) {
+                            Text("\($0.name) (\($0.entryCount))").tag(Int64?.some($0.id))
+                        }
+                    }
+                    .areaToolbarPicker()
+                }
+            })
     }
 
     // MARK: - Sheets

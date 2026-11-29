@@ -172,15 +172,14 @@ private struct ResizeHandle: View {
 struct ToolbarSearchField: View {
     @Binding var text: String
     let prompt: String
-    var width: CGFloat = 240
     @FocusState private var isFocused: Bool
 
     var body: some View {
         InputField(
             text: $text, prompt: prompt, systemImage: "magnifyingglass",
-            showsClearButton: true, clearTitle: "Suche löschen", width: width,
-            focus: $isFocused
+            showsClearButton: true, clearTitle: "Suche löschen", focus: $isFocused
         )
+        .frame(minWidth: 120, idealWidth: 200, maxWidth: 200)
         .background {
             // ⌘F reaches the field like it does for the system search field.
             Button("Suchen") { isFocused = true }

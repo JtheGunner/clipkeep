@@ -30,25 +30,28 @@ struct SnippetsAreaView: View {
             detail
         }
         .toolbar {
-            ToolbarItemGroup {
-                HelpButton(text: HelpTexts.snippets)
-                Picker("Sprache", selection: $model.query.language) {
-                    Text("Alle Sprachen").tag(SnippetLanguage?.none)
-                    ForEach(SnippetLanguage.allCases, id: \.self) {
-                        Text(SnippetsModel.languageName($0)).tag(SnippetLanguage?.some($0))
+            AreaToolbar(
+                search: AreaToolbarSearch(text: $model.query.text, prompt: "Snippets durchsuchen"),
+                help: HelpTexts.snippets,
+                actions: {
+                    Button("Snippet hinzufügen", systemImage: "plus") { showsCreateSheet = true }
+                        .help("Ein Snippet von Hand hinzufügen")
+                },
+                filters: {
+                    Picker("Sprache", selection: $model.query.language) {
+                        Text("Alle Sprachen").tag(SnippetLanguage?.none)
+                        ForEach(SnippetLanguage.allCases, id: \.self) {
+                            Text(SnippetsModel.languageName($0)).tag(SnippetLanguage?.some($0))
+                        }
                     }
-                }
-                TopicPicker(
-                    options: model.topics.map { TopicOption(name: $0.name, count: $0.count) },
-                    selection: $model.query.topic
-                )
-                .help("Das Thema steht im Text: Programm, Tabelle oder Schlüssel")
-                Button("Snippet hinzufügen", systemImage: "plus") { showsCreateSheet = true }
-                    .help("Ein Snippet von Hand hinzufügen")
-            }
-            ToolbarItem {
-                ToolbarSearchField(text: $model.query.text, prompt: "Snippets durchsuchen")
-            }
+                    .areaToolbarPicker()
+                    TopicPicker(
+                        options: model.topics.map { TopicOption(name: $0.name, count: $0.count) },
+                        selection: $model.query.topic
+                    )
+                    .areaToolbarPicker()
+                    .help("Das Thema steht im Text: Programm, Tabelle oder Schlüssel")
+                })
         }
         .sheet(isPresented: $showsCreateSheet) { SnippetCreateSheet(model: model) }
         .confirmationDialog("Snippet löschen?", isPresented: $confirmsDeletion) {
