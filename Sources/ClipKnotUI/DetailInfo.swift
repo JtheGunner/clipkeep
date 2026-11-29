@@ -1,12 +1,28 @@
 import ClipKnotCore
 import CoreGraphics
 
+/// The headed sections of the detail info, in the order they are shown.
+enum DetailSection: CaseIterable {
+    case history, source, importance
+}
+
 /// The details of an entry below its text, split into the sections the detail view shows.
+///
+/// The model gives each copy as one line holding time and place. The sections separate them: the
+/// times belong to the copy history, the app, window and URL to the source. `occurrenceLines`
+/// joins them again, so the plain text block reads exactly as it did before the sections existed.
 struct DetailInfo: Equatable {
+    /// One recorded copy: when it happened and where (app, window, URL; empty when unknown).
+    struct Copy: Equatable {
+        let time: String
+        let place: String
+    }
+
     /// Size, copy count, formatting and secret state.
     let copyLines: [String]
-    /// One line per recorded copy with its time and place, and the count of older ones.
-    let sourceLines: [String]
+    let copies: [Copy]
+    /// The count of copies older than the recorded ones, nil when all are listed.
+    let olderLine: String?
     /// The entities found in the text.
     let recognisedLines: [String]
     /// The score breakdown behind the importance; empty when the entry has no score.
@@ -25,16 +41,15 @@ struct DetailInfo: Equatable {
         }
         copyLines = copy
 
-        var source = entry.occurrences.map { occurrence in
-            let place = [occurrence.appName, occurrence.windowTitle, occurrence.url]
-                .compactMap { $0 }.joined(separator: " · ")
-            let time = format.dateTime(occurrence.copiedAt)
-            return "• \(time)" + (place.isEmpty ? "" : " · \(place)")
+        copies = entry.occurrences.map { occurrence in
+            Copy(
+                time: format.dateTime(occurrence.copiedAt),
+                place: [occurrence.appName, occurrence.windowTitle, occurrence.url]
+                    .compactMap { $0 }.joined(separator: " · "))
         }
-        if entry.occurrenceCount > entry.occurrences.count {
-            source.append("• … und \(entry.occurrenceCount - entry.occurrences.count) ältere")
-        }
-        sourceLines = source
+        olderLine =
+            entry.occurrenceCount > entry.occurrences.count
+            ? "• … und \(entry.occurrenceCount - entry.occurrences.count) ältere" : nil
 
         if entry.entities.isEmpty {
             recognisedLines = []
@@ -45,6 +60,31 @@ struct DetailInfo: Equatable {
             recognisedLines = ["Erkannt: " + found.joined(separator: ", ")]
         }
         importanceLines = entry.score.map(format.scoreLines) ?? []
+    }
+
+    /// The copy times and the count of older copies.
+    var historyLines: [String] {
+        copies.map { "• \($0.time)" } + (olderLine.map { [$0] } ?? [])
+    }
+
+    /// The place of every copy that has one.
+    var sourceLines: [String] {
+        copies.filter { !$0.place.isEmpty }.map { "• \($0.place)" }
+    }
+
+    /// The non-empty sections: copy facts, times and entities; places; the score.
+    var sections: [(section: DetailSection, lines: [String])] {
+        let all: [(section: DetailSection, lines: [String])] = [
+            (.history, copyLines + historyLines + recognisedLines),
+            (.source, sourceLines),
+            (.importance, importanceLines),
+        ]
+        return all.filter { !$0.lines.isEmpty }
+    }
+
+    /// Time and place of each copy on one line, as the text block showed them.
+    var occurrenceLines: [String] {
+        copies.map { "• \($0.time)" + ($0.place.isEmpty ? "" : " · \($0.place)") }
     }
 }
 

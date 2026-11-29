@@ -37,7 +37,7 @@ struct ClipboardDetailView: View {
                 }
             }
         }
-        .padding(.top, 8)
+        .padding(.top, AreaSpacing.paneTop)
     }
 
     private var buttons: some View {

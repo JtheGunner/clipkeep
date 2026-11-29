@@ -26,6 +26,8 @@ enum AreaSpacing {
     static let inset: CGFloat = 12
     /// The gap between two blocks stacked or set side by side.
     static let section: CGFloat = 12
+    /// The gap between the top of a pane and its first block.
+    static let paneTop: CGFloat = 8
     /// The gap between a block's heading and its lines.
     static let heading: CGFloat = 6
 }

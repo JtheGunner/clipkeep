@@ -578,7 +578,9 @@ public final class ClipboardModel {
     /// The lines under the entry text: copies, formatting, secret state, places, entities, score.
     public static func infoLines(for entry: EntryDetail, imageSize: PixelSize? = nil) -> [String] {
         let info = DetailInfo(entry: entry, imageSize: imageSize)
-        var lines = info.copyLines + info.sourceLines + info.recognisedLines
+        var lines =
+            info.copyLines + info.occurrenceLines + (info.olderLine.map { [$0] } ?? [])
+            + info.recognisedLines
         if !info.importanceLines.isEmpty {
             lines.append("")
             lines.append("Warum so wichtig:")
