@@ -56,8 +56,8 @@ enum AreaTone {
     }
 
     /// The accent of an entry type icon: secrets and stack traces stand out, the rest by category.
-    static func color(forKind kind: String) -> Color {
-        switch ContentKind(rawValue: kind) {
+    static func color(for kind: ContentKind) -> Color {
+        switch kind {
         case .secret: AreaTone.secret.color
         case .stacktrace: AreaTone.warning.color
         case .url, .email: .blue
@@ -66,7 +66,7 @@ enum AreaTone {
         case .color: .pink
         case .image: .mint
         case .phone, .number: .green
-        case .text, nil: .secondary
+        case .text: .secondary
         }
     }
 }
@@ -75,6 +75,7 @@ enum AreaTone {
 struct ToneLabel: View {
     let tone: AreaTone
     let text: String
+    var font: Font = AreaFont.detail
 
     var body: some View {
         Label {
@@ -82,7 +83,7 @@ struct ToneLabel: View {
         } icon: {
             Image(systemName: tone.symbolName)
         }
-        .font(AreaFont.detail)
+        .font(font)
         .foregroundStyle(tone.color)
     }
 }
@@ -92,10 +93,8 @@ struct SyntaxStatusView: View {
     let check: SnippetCheck
 
     var body: some View {
-        switch check {
-        case .valid: ToneLabel(tone: .success, text: "Syntax gültig")
-        case .invalid(let hint): ToneLabel(tone: .failure, text: "Syntax ungültig: \(hint)")
-        case .notChecked: EmptyView()
+        if let message = check.message {
+            ToneLabel(tone: check == .valid ? .success : .failure, text: message)
         }
     }
 }

@@ -76,7 +76,7 @@ public struct FilterEditorView: View {
                 }
                 .disabled(model.isReadOnly)
                 if let conflict = model.shortcutConflict {
-                    Text(conflict).font(AreaFont.detail).foregroundStyle(.red)
+                    ToneLabel(tone: .warning, text: conflict)
                 }
                 stepsEditor
                 previewPane
@@ -139,16 +139,17 @@ public struct FilterEditorView: View {
                     .frame(minHeight: 120)
                     .accessibilityLabel("Beispieltext vorher")
                 if result.isTruncated {
-                    Text("Die Vorschau nutzt nur die ersten 20 000 Zeichen.")
-                        .font(AreaFont.detail)
-                        .foregroundStyle(.secondary)
+                    ToneLabel(
+                        tone: .info, text: "Die Vorschau nutzt nur die ersten 20 000 Zeichen.")
                 }
             }
             VStack(alignment: .leading) {
                 Text("After").font(AreaFont.heading)
                 ScrollView {
                     Text(result.error ?? result.text)
-                        .foregroundStyle(result.error == nil ? Color.primary : Color.red)
+                        .foregroundStyle(
+                            result.error == nil ? Color.primary : AreaTone.failure.color
+                        )
                         .font(AreaFont.code)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -162,9 +163,7 @@ public struct FilterEditorView: View {
     private var footer: some View {
         HStack {
             if let message = model.message {
-                Text(message)
-                    .font(AreaFont.detail)
-                    .foregroundStyle(model.messageIsError ? Color.red : Color.secondary)
+                ToneLabel(tone: model.messageIsError ? .failure : .info, text: message)
             }
             Spacer()
             if model.isReadOnly {

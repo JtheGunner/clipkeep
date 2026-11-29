@@ -45,7 +45,7 @@ struct SnippetCreateSheet: View {
                 .textFieldStyle(.roundedBorder)
                 .accessibilityLabel("Kommentar")
             if let problem {
-                Text(problem).font(AreaFont.detail).foregroundStyle(.red)
+                ToneLabel(tone: .failure, text: problem)
             }
             HStack {
                 Spacer()

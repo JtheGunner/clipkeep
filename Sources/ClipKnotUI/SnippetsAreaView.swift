@@ -273,7 +273,7 @@ struct SnippetsAreaView: View {
                 }
             }
             if let notice = editError ?? model.notice {
-                Text(notice).font(AreaFont.detail).foregroundStyle(.red)
+                ToneLabel(tone: .failure, text: notice)
             }
             Text(model.countText).font(AreaFont.detail).foregroundStyle(.secondary)
         }

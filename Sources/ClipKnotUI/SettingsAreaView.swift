@@ -11,7 +11,7 @@ struct SettingsAreaView: View {
     var body: some View {
         Form {
             if let message = model.message {
-                Section { Text(message).foregroundStyle(.red) }
+                Section { ToneLabel(tone: .failure, text: message, font: AreaFont.note) }
             }
             generalSection
             pasteSection
@@ -94,7 +94,7 @@ struct SettingsAreaView: View {
             )
             .help(HelpTexts.scriptInterface)
             if let problem = model.scriptInterfaceProblem {
-                ToneLabel(tone: .failure, text: problem).font(AreaFont.note)
+                ToneLabel(tone: .failure, text: problem, font: AreaFont.note)
             }
         } header: {
             Text("Skript-Schnittstelle")

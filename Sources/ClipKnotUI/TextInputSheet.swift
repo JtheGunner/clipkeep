@@ -37,9 +37,7 @@ struct TextInputSheet: View {
                 .focused($isFocused)
                 .onSubmit(submit)
             if let problem {
-                Text(problem)
-                    .font(AreaFont.detail)
-                    .foregroundStyle(.red)
+                ToneLabel(tone: .failure, text: problem)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack {

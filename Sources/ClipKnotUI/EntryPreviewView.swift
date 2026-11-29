@@ -65,7 +65,7 @@ struct ClipboardEntryRowView: View {
         HStack(spacing: 8) {
             if row.preview == .none {
                 Image(systemName: row.symbolName)
-                    .foregroundStyle(AreaTone.color(forKind: row.kind))
+                    .foregroundStyle(AreaTone.color(for: row.contentKind))
                     .frame(width: 20)
                     .help(row.typeName)
             } else {
@@ -84,6 +84,9 @@ struct ClipboardEntryRowView: View {
                         Image(systemName: AreaTone.pinned.symbolName)
                             .foregroundStyle(AreaTone.pinned.color)
                             .accessibilityLabel("angeheftet")
+                    }
+                    if row.isSecret {
+                        ToneLabel(tone: .secret, text: "Secret")
                     }
                     Text(ClipboardModel.subtitle(of: row, imageSize: imageSize))
                         .foregroundStyle(.secondary)

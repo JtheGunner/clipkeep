@@ -1,3 +1,4 @@
+import ClipKnotCore
 import Testing
 
 @testable import ClipKnotUI
@@ -11,8 +12,8 @@ import Testing
     }
 
     @Test func secretsAndStackTracesStandOutFromPlainText() {
-        #expect(AreaTone.color(forKind: "secret") == AreaTone.secret.color)
-        #expect(AreaTone.color(forKind: "stacktrace") == AreaTone.warning.color)
-        #expect(AreaTone.color(forKind: "text") != AreaTone.color(forKind: "url"))
+        #expect(AreaTone.color(for: .secret) == AreaTone.secret.color)
+        #expect(AreaTone.color(for: .stacktrace) == AreaTone.warning.color)
+        #expect(AreaTone.color(for: .text) != AreaTone.color(for: .url))
     }
 }
