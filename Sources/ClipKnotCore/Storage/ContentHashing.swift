@@ -7,6 +7,20 @@ public enum ContentHashing {
         hex(SHA256.hash(data: Data(text.utf8)))
     }
 
+    /// SHA-256 of the text as the identity of a stored entry: line endings are unified to `\n` and
+    /// the text is Unicode-composed (NFC), so the same text in another encoding is the same entry.
+    /// Case and whitespace stay significant. Every lookup against `contents.hash` and
+    /// `snippet_variants.hash` goes through this; the text itself is stored as it was copied.
+    public static func canonicalHash(_ text: String) -> String {
+        exactHash(canonicalForm(text))
+    }
+
+    static func canonicalForm(_ text: String) -> String {
+        text.replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+            .precomposedStringWithCanonicalMapping
+    }
+
     /// SHA-256 of the image bytes with an `image:` prefix, so it never equals the hash of a text.
     public static func imageHash(_ data: Data) -> String {
         "image:" + hex(SHA256.hash(data: data))
