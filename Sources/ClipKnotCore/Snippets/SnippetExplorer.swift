@@ -43,14 +43,14 @@ public struct SnippetTopicCount: Sendable, Equatable {
 public enum SnippetExplorer {
     /// Filters, then sorts. Ties fall back to the most recently used, so the order is stable.
     public static func apply(_ query: SnippetExplorerQuery, to snippets: [Snippet]) -> [Snippet] {
-        let terms = SearchText.fold(query.text).split(whereSeparator: \.isWhitespace)
+        let terms = SearchTerms(query.text)
         let keyed = snippets.compactMap { snippet -> (Snippet, String?)? in
             if let language = query.language, snippet.language != language { return nil }
             let topic = SnippetTopic.of(snippet)
             if let wanted = query.topic, topic != wanted { return nil }
             if !terms.isEmpty {
                 let haystack = SearchText.fold(snippet.searchText + " " + (topic ?? ""))
-                guard terms.allSatisfy({ haystack.contains($0) }) else { return nil }
+                guard terms.matches(folded: haystack) else { return nil }
             }
             return (snippet, topic)
         }

@@ -15,9 +15,13 @@ struct NotesAreaView: View {
             detail
         }
         .toolbar {
-            AreaToolbar(help: HelpTexts.notes) {
-                Button("Neue Notiz", systemImage: "plus") { model.createNote() }
-            }
+            AreaToolbar(
+                search: AreaToolbarSearch(text: $model.searchText, prompt: "Notizen durchsuchen"),
+                help: HelpTexts.notes,
+                actions: {
+                    Button("Neue Notiz", systemImage: "plus") { model.createNote() }
+                }
+            )
         }
         .confirmationDialog("Notiz löschen?", isPresented: $confirmsDeletion) {
             Button("Löschen", role: .destructive) { model.editor?.delete() }
@@ -40,9 +44,11 @@ struct NotesAreaView: View {
 
     private var list: some View {
         AreaList(
-            items: model.notes, id: \.id,
-            selection: Binding(get: { model.selectedID }, set: { model.select($0) }),
-            empty: .notes(loadFailed: model.loadFailed)
+            items: model.visibleNotes, id: \.id,
+            selection: Binding(get: { model.selectedID }, set: { model.selectFromList($0) }),
+            empty: .searched(
+                total: model.notes.count, visible: model.visibleNotes.count,
+                usual: .notes(loadFailed: model.loadFailed))
         ) { note in
             AreaListRowContent(
                 leading: .dot(Color(nsColor: note.color.paperColor)),

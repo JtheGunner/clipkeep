@@ -10,6 +10,8 @@ public final class TemplatesModel {
         subsystem: "li.wuermli.clipknot", category: "templates")
 
     public private(set) var templates: [Template] = []
+    /// What the list is filtered by; not stored. Survives `reload()`.
+    public var searchText = ""
     /// The template being edited; nil while a new one is being written.
     public private(set) var editingID: Int64?
     public var name = ""
@@ -21,6 +23,18 @@ public final class TemplatesModel {
 
     public init(store: TemplateStore) {
         self.store = store
+    }
+
+    /// The templates whose name or text match the search, in list order.
+    public var visibleTemplates: [Template] {
+        let terms = SearchTerms(searchText)
+        guard !terms.isEmpty else { return templates }
+        return templates.filter { terms.matches($0.name + " " + $0.body) }
+    }
+
+    /// The template being edited, unless the search hides it. Deleting acts on this one only.
+    public var editingVisibleTemplate: Template? {
+        visibleTemplates.first { $0.id == editingID }
     }
 
     /// Reads the templates again. The template being edited stays selected while it exists.
@@ -57,6 +71,15 @@ public final class TemplatesModel {
         message = nil
     }
 
+    /// The list's selection setter. The list writes nil when the edited template drops out of
+    /// the filtered rows; that must not start a new draft and drop the unsaved edits. A nil with no
+    /// visible edited template is ignored for the same reason: there is nothing to deselect.
+    public func selectFromList(_ id: Int64?) {
+        if id == nil, editingVisibleTemplate == nil { return }
+        select(id)
+    }
+
+    /// Saves the draft. A new template clears the search, so it is visible and selected.
     public func save() {
         do {
             let saved: Template
@@ -64,6 +87,7 @@ public final class TemplatesModel {
                 saved = try store.update(id: editingID, name: name, body: body)
             } else {
                 saved = try store.add(name: name, body: body)
+                searchText = ""
             }
             editingID = saved.id
             message = nil

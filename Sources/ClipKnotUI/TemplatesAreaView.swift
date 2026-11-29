@@ -16,9 +16,14 @@ struct TemplatesAreaView: View {
             editor
         }
         .toolbar {
-            AreaToolbar(help: HelpTexts.templatesHelp) {
-                Button("Neues Template", systemImage: "plus") { model.startNew() }
-            }
+            AreaToolbar(
+                search: AreaToolbarSearch(
+                    text: $model.searchText, prompt: "Templates durchsuchen"),
+                help: HelpTexts.templatesHelp,
+                actions: {
+                    Button("Neues Template", systemImage: "plus") { model.startNew() }
+                }
+            )
         }
         .confirmationDialog(
             "Template löschen?",
@@ -36,10 +41,12 @@ struct TemplatesAreaView: View {
 
     private var list: some View {
         AreaList(
-            items: model.templates, id: \.id,
-            selection: Binding(get: { model.editingID }, set: { model.select($0) }),
+            items: model.visibleTemplates, id: \.id,
+            selection: Binding(get: { model.editingID }, set: { model.selectFromList($0) }),
             onDelete: askToDeleteSelected,
-            empty: .templates
+            empty: .searched(
+                total: model.templates.count, visible: model.visibleTemplates.count,
+                usual: .templates)
         ) { template in
             AreaListRowContent(leading: .symbol("doc.text"), title: template.name)
         } rowActions: { template in
@@ -54,9 +61,10 @@ struct TemplatesAreaView: View {
         }
     }
 
-    /// The Delete key: asks about the selected template, if there is one.
+    /// The Delete key: asks about the edited template, if there is one and it is not hidden by
+    /// the search.
     private func askToDeleteSelected() {
-        pendingDeletion = model.templates.first { $0.id == model.editingID }
+        pendingDeletion = model.editingVisibleTemplate
     }
 
     private var editor: some View {

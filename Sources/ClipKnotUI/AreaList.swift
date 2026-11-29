@@ -39,6 +39,17 @@ struct AreaEmptyState: View, Equatable {
         title: "Keine Pasteboards", systemImage: "rectangle.stack",
         description: "Lege oben ein Pasteboard an.")
 
+    /// A search that hides every item of a list that is not empty.
+    static let noResults = AreaEmptyState(
+        title: "Keine Treffer", systemImage: "magnifyingglass",
+        description: "Ändere oder lösche den Suchbegriff.")
+
+    /// The state of a searched list: no results when items exist but the search hides all of
+    /// them, else the usual state of the area.
+    static func searched(total: Int, visible: Int, usual: AreaEmptyState) -> AreaEmptyState {
+        total > 0 && visible == 0 ? .noResults : usual
+    }
+
     static let templates = AreaEmptyState(
         title: "Keine Templates", systemImage: "doc.text",
         description: "Lege rechts das erste Template an.")

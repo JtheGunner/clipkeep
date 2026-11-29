@@ -279,3 +279,101 @@ import Testing
         #expect(fixture.model.selectedID == first.id)
     }
 }
+
+// MARK: - Search
+
+extension NotesAreaModelTests {
+    @Test func searchFiltersByTextCaseInsensitivelyWithAllTerms() throws {
+        let fixture = try Fixture()
+        try fixture.add("Einkaufsliste\nMilch und Brot")
+        try fixture.add("Ideen\nBrot backen")
+        fixture.model.reload()
+        fixture.model.searchText = "BROT"
+        #expect(fixture.model.visibleNotes.count == 2)
+        fixture.model.searchText = "milch  brot"
+        #expect(fixture.model.visibleNotes.count == 1)
+        fixture.model.searchText = "nirgends"
+        #expect(fixture.model.visibleNotes.isEmpty)
+        #expect(fixture.model.notes.count == 2)
+    }
+
+    @Test func aBlankSearchShowsEveryNote() throws {
+        let fixture = try Fixture()
+        try fixture.add("eins")
+        try fixture.add("zwei")
+        fixture.model.reload()
+        fixture.model.searchText = "   "
+        #expect(fixture.model.visibleNotes.count == 2)
+    }
+
+    @Test func thePlaceholderTitleIsNotSearchable() throws {
+        let fixture = try Fixture()
+        try fixture.store.setOpen(id: try fixture.store.create().id, false)
+        fixture.model.reload()
+        fixture.model.searchText = "Leere"
+        #expect(fixture.model.visibleNotes.isEmpty)
+    }
+
+    @Test func aHiddenSelectionKeepsItsEditorAndReturnsOnClear() throws {
+        let fixture = try Fixture()
+        let milk = try fixture.add("Milch")
+        try fixture.add("Brot")
+        fixture.model.reload()
+        fixture.model.select(milk.id)
+        fixture.model.searchText = "brot"
+        #expect(fixture.model.isSelectionHiddenBySearch)
+        fixture.model.selectFromList(nil)
+        #expect(fixture.model.selectedID == milk.id)
+        #expect(fixture.model.editor?.note.id == milk.id)
+        fixture.model.searchText = ""
+        #expect(!fixture.model.isSelectionHiddenBySearch)
+        #expect(fixture.model.visibleNotes.contains { $0.id == milk.id })
+    }
+
+    @Test func selectingAnotherVisibleRowWorksWhileFiltering() throws {
+        let fixture = try Fixture()
+        let milk = try fixture.add("Milch")
+        let bread = try fixture.add("Brot")
+        fixture.model.reload()
+        fixture.model.select(milk.id)
+        fixture.model.searchText = "brot"
+        fixture.model.selectFromList(bread.id)
+        #expect(fixture.model.selectedID == bread.id)
+    }
+
+    @Test func clearingAVisibleSelectionStillDeselects() throws {
+        let fixture = try Fixture()
+        let milk = try fixture.add("Milch")
+        fixture.model.reload()
+        fixture.model.select(milk.id)
+        fixture.model.selectFromList(nil)
+        #expect(fixture.model.selectedID == nil)
+    }
+
+    @Test func creatingANoteClearsTheSearchAndSelectsIt() throws {
+        let fixture = try Fixture()
+        try fixture.add("Milch")
+        fixture.model.reload()
+        fixture.model.searchText = "milch"
+        fixture.model.createNote()
+        #expect(fixture.model.searchText.isEmpty)
+        #expect(fixture.model.selectedID == fixture.model.notes.last?.id)
+        #expect(fixture.model.visibleNotes.contains { $0.id == fixture.model.selectedID })
+    }
+
+    @Test func reloadKeepsTheSearchAndSeesStoredChanges() throws {
+        let fixture = try Fixture()
+        let note = try fixture.add("Milch")
+        fixture.model.reload()
+        fixture.model.searchText = "butter"
+        fixture.model.reload()
+        #expect(fixture.model.searchText == "butter")
+        #expect(fixture.model.visibleNotes.isEmpty)
+        let rtf = try NSAttributedString(string: "Butter").data(
+            from: NSRange(location: 0, length: 6),
+            documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf])
+        try fixture.store.setContent(id: note.id, rtf: rtf, now: Date().addingTimeInterval(5))
+        fixture.model.reload()
+        #expect(fixture.model.visibleNotes.map(\.id) == [note.id])
+    }
+}

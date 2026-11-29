@@ -11,6 +11,8 @@ public final class PasteboardsModel {
     private static let titleLength = 48
 
     public private(set) var boards: [NamedPasteboard] = []
+    /// What the list is filtered by; not stored. Survives `reload()`.
+    public var searchText = ""
     public private(set) var selectedID: Int64?
     public private(set) var entries: [PasteboardEntry] = []
     /// Why the last change was refused, in words for the user; the view shows it and clears it.
@@ -26,8 +28,20 @@ public final class PasteboardsModel {
         self.store = store
     }
 
+    /// The pasteboards whose name matches the search, in list order.
+    public var visibleBoards: [NamedPasteboard] {
+        let terms = SearchTerms(searchText)
+        guard !terms.isEmpty else { return boards }
+        return boards.filter { terms.matches($0.name) }
+    }
+
+    /// The selected pasteboard, unless the search hides it. Deleting acts on this one only.
+    public var selectedVisibleBoard: NamedPasteboard? {
+        visibleBoards.first { $0.id == selectedID }
+    }
+
     /// Reads everything again. The selection stays while its pasteboard exists, otherwise the
-    /// first pasteboard is selected.
+    /// first visible pasteboard is selected.
     public func reload() {
         do {
             boards = try store.list()
@@ -39,7 +53,7 @@ public final class PasteboardsModel {
         if let selectedID, !boards.contains(where: { $0.id == selectedID }) {
             self.selectedID = nil
         }
-        if selectedID == nil { selectedID = boards.first?.id }
+        if selectedID == nil { selectedID = visibleBoards.first?.id }
         loadEntries()
     }
 
@@ -48,10 +62,19 @@ public final class PasteboardsModel {
         loadEntries()
     }
 
+    /// The list's selection setter. The list writes nil when the selected pasteboard drops out of
+    /// the filtered rows; the selection and its entries stay then.
+    public func selectFromList(_ id: Int64?) {
+        if id == nil, selectedID != nil, selectedVisibleBoard == nil { return }
+        select(id)
+    }
+
+    /// Creates a pasteboard and selects it. The search is cleared, so the new one is visible.
     @discardableResult
     public func create(name: String) -> Bool {
         change {
             let board = try store.create(name: name)
+            searchText = ""
             selectedID = board.id
         }
     }
