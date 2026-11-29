@@ -45,3 +45,42 @@ struct PasteboardCountLabelTests {
         #expect(PasteboardsModel.countLabel(7) == "7 Einträge")
     }
 }
+
+@MainActor
+@Suite("Area list")
+struct AreaListTests {
+    private struct Item { let id: Int64 }
+    private typealias PlainList = AreaList<Item, Int64, EmptyView, EmptyView>
+
+    @Test func theDotFitsTheSharedIconColumn() {
+        #expect(PlainList.dotSize <= EntryRowMetrics.iconSide)
+    }
+
+    @Test func aRowHasNoSubtitleUnlessGiven() {
+        let row = AreaListRowContent(title: "Title")
+        #expect(row.subtitle == nil)
+        #expect(row.leading == .none)
+    }
+
+    @Test func theNotesEmptyStateSaysWhetherLoadingFailed() {
+        let empty = AreaEmptyState.notes(loadFailed: false)
+        let failed = AreaEmptyState.notes(loadFailed: true)
+        #expect(empty.title == "Keine Notizen")
+        #expect(failed.title == "Notizen nicht lesbar")
+        #expect(empty != failed)
+        #expect(empty == AreaEmptyState.notes(loadFailed: false))
+    }
+
+    @Test func eachAreaHasItsOwnEmptyState() {
+        let states = [
+            AreaEmptyState.notes(loadFailed: false), .pasteboards, .templates,
+        ]
+        #expect(Set(states.map(\.title)).count == 3)
+    }
+
+    @Test func leadingKindsCompareByValue() {
+        #expect(AreaListLeading.symbol("a") == .symbol("a"))
+        #expect(AreaListLeading.symbol("a") != .symbol("b"))
+        #expect(AreaListLeading.dot(.red) == .dot(.red))
+    }
+}
