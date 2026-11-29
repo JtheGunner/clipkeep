@@ -10,7 +10,8 @@ import SwiftUI
 /// | Horizontal inset                 | about 8 pt                  | `horizontalInset` 8   |
 /// | Icon to text                     | about 6 pt                  | `iconSpacing` 6       |
 /// | Label to field, form rows        | 8 pt (HIG, Layout)          | 8 pt, by the stacks   |
-/// | Multi-line text (`NSTextView`)   | rounded 6 pt inset border   | `areaCard`, inset 4   |
+/// | Multi-line text (`NSTextView`)   | 6 pt radius, 1 pt border    | `textAreaCornerRadius` 6, `textAreaBorderWidth` 1, inset 4 |
+/// | Multi-line focus                 | accent focus ring           | `textAreaFocusRingWidth` 3 |
 ///
 /// The Apple values are taken from the Human Interface Guidelines and the AppKit standard fields;
 /// they were not measured on a device.
@@ -28,6 +29,9 @@ enum InputMetrics {
     static let horizontalInset: CGFloat = 8
     static let iconSpacing: CGFloat = 6
     static let textAreaInset: CGFloat = 4
+    static let textAreaCornerRadius: CGFloat = 6
+    static let textAreaBorderWidth: CGFloat = 1
+    static let textAreaFocusRingWidth: CGFloat = 3
     static let defaultTextAreaMinHeight: CGFloat = 80
 }
 
@@ -92,19 +96,35 @@ struct InputField: View {
     }
 }
 
-/// The one multi-line text input of the app: monospaced text on an area card.
+/// The one multi-line text input of the app: monospaced text in a rounded field with a thin border
+/// and, while focused, the accent focus ring of the Apple system text fields.
 struct InputTextArea: View {
     @Binding var text: String
     let accessibilityTitle: String
     var minHeight = InputMetrics.defaultTextAreaMinHeight
     var maxHeight: CGFloat?
+    @FocusState private var isFocused: Bool
+
+    private var shape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: InputMetrics.textAreaCornerRadius)
+    }
 
     var body: some View {
         TextEditor(text: $text)
             .font(AreaFont.code)
             .scrollContentBackground(.hidden)
+            .focused($isFocused)
             .padding(InputMetrics.textAreaInset)
-            .areaCard()
+            .background(Color(nsColor: .textBackgroundColor), in: shape)
+            .overlay(
+                shape.strokeBorder(.separator, lineWidth: InputMetrics.textAreaBorderWidth)
+            )
+            .overlay(
+                shape.strokeBorder(
+                    Color.accentColor.opacity(0.5), lineWidth: InputMetrics.textAreaFocusRingWidth
+                )
+                .opacity(isFocused ? 1 : 0)
+            )
             .frame(minHeight: minHeight, maxHeight: maxHeight)
             .accessibilityLabel(accessibilityTitle)
     }

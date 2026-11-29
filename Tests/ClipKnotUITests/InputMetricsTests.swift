@@ -7,6 +7,12 @@ import Testing
         #expect(InputMetrics.fieldHeight == 22)
     }
 
+    @Test func textAreaIsRoundedLikeTheSystemTextView() {
+        #expect(InputMetrics.textAreaCornerRadius == 6)
+        #expect(InputMetrics.textAreaBorderWidth == 1)
+        #expect(InputMetrics.textAreaFocusRingWidth == 3)
+    }
+
     @Test func textAreasAreTallerThanSingleLineFields() {
         #expect(InputMetrics.defaultTextAreaMinHeight > InputMetrics.fieldHeight)
     }
