@@ -64,7 +64,21 @@ final class NotesController {
     func attach(area: NotesAreaModel) {
         self.area = area
         area.showPanel = { [weak self] id in self?.panels[id]?.focus() }
+        area.detachPanel = { [weak self] id in self?.detach(noteID: id) }
         area.openPanelIDs = Set(panels.keys)
+    }
+
+    /// Opens a stored note as a sticky note again. It stays open at the next launch.
+    private func detach(noteID: Int64) {
+        guard isActive, panels[noteID] == nil else { return }
+        do {
+            try store.setOpen(id: noteID, true)
+            guard let note = try store.all().first(where: { $0.id == noteID }) else { return }
+            open(note).focus()
+        } catch {
+            Self.logger.error(
+                "Opening a note as a panel failed: \(String(describing: error), privacy: .public)")
+        }
     }
 
     /// Writes pending edits of all open notes; called when the app quits.

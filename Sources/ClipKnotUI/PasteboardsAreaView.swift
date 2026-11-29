@@ -106,7 +106,8 @@ struct PasteboardsAreaView: View {
                 description: Text("Füge Einträge in der Zwischenablage über „Pasteboard“ hinzu."))
         } else {
             List(model.entries, id: \.contentID) { entry in
-                HStack {
+                HStack(spacing: 8) {
+                    entryIcon(entry)
                     Text(PasteboardsModel.title(of: entry.text)).lineLimit(1)
                     Spacer()
                     if let shortcut = entry.shortcut {
@@ -125,6 +126,23 @@ struct PasteboardsAreaView: View {
                     Button("Aus Pasteboard entfernen") { model.removeEntry(entry.contentID) }
                 }
             }
+        }
+    }
+
+    /// The type icon, or the colour swatch or image thumbnail, like a row of the clipboard list.
+    @ViewBuilder private func entryIcon(_ entry: PasteboardEntry) -> some View {
+        let preview = EntryPreview(kind: entry.kind, text: entry.text)
+        if preview == .none {
+            Image(systemName: ClipboardRow.symbolName(for: entry.kind))
+                .foregroundStyle(.tint)
+                .frame(width: 20)
+        } else {
+            EntryPreviewView(
+                thumbnail: model.thumbnailLoader, preview: preview, contentID: entry.contentID,
+                maxPixel: Int(ClipboardEntryRowView.previewSide) * 2
+            )
+            .frame(
+                width: ClipboardEntryRowView.previewSide, height: ClipboardEntryRowView.previewSide)
         }
     }
 

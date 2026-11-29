@@ -160,4 +160,46 @@ import Testing
         #expect(reopened.color == .purple)
         #expect(NotesAreaModel.title(of: try #require(fixture.model.selected)) == "neu")
     }
+
+    // MARK: - Detaching
+
+    @Test func aSelectedNoteIsHandedToTheAppAsAPanel() throws {
+        let fixture = try Fixture()
+        let note = try fixture.add("lose")
+        var opened: [Int64] = []
+        fixture.model.detachPanel = { opened.append($0) }
+        fixture.model.reload()
+        #expect(!fixture.model.canDetachSelected)
+
+        fixture.model.select(note.id)
+        #expect(fixture.model.canDetachSelected)
+        fixture.model.detachSelectedAsPanel()
+
+        #expect(opened == [note.id])
+    }
+
+    @Test func aNoteThatIsAlreadyAPanelCannotBeDetachedAgain() throws {
+        let fixture = try Fixture()
+        let note = try fixture.add("offen", isOpen: true)
+        var opened: [Int64] = []
+        fixture.model.detachPanel = { opened.append($0) }
+        fixture.model.openPanelIDs = [note.id]
+        fixture.model.select(note.id)
+
+        #expect(!fixture.model.canDetachSelected)
+        fixture.model.detachSelectedAsPanel()
+        #expect(opened.isEmpty)
+    }
+
+    @Test func detachingNeedsASelectionAndAnApp() throws {
+        let fixture = try Fixture()
+        let note = try fixture.add("lose")
+        fixture.model.reload()
+        fixture.model.select(note.id)
+        // No app attached: there is nothing that could open the panel.
+        #expect(!fixture.model.canDetachSelected)
+        fixture.model.detachPanel = { _ in }
+        fixture.model.select(nil)
+        #expect(!fixture.model.canDetachSelected)
+    }
 }

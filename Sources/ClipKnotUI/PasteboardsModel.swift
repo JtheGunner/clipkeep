@@ -16,6 +16,10 @@ public final class PasteboardsModel {
     /// Why the last change was refused, in words for the user; the view shows it and clears it.
     public var problem: String?
 
+    /// Makes the thumbnail of a stored image, the same way the clipboard list does. Without
+    /// one, image entries show a grey placeholder.
+    public var thumbnailLoader: @MainActor (Int64, Int) async -> Thumbnail? = { _, _ in nil }
+
     private let store: PasteboardStore
 
     public init(store: PasteboardStore) {
