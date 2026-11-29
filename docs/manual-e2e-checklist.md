@@ -86,7 +86,7 @@ Settings → Privacy & Security → Paste from Other Apps → ClipKnot. Only mac
 
 - [ ] Copying text from Safari, Chrome, a terminal and an editor creates entries with the right source app.
 - [ ] Window title and address are recorded where the permissions are granted.
-- [ ] "Aufzeichnung pausieren" in the menu or the switch under Einstellungen > Allgemein stops capture, the menu bar logo is dimmed (also when switched in the area), "Aufzeichnung fortsetzen" resumes it and the logo is back to full strength.
+- [ ] "Aufnahme pausieren" in the menu or the switch "Aufzeichnung pausieren" under Einstellungen > Allgemein stops capture, the menu bar logo is dimmed (also when switched in the area), "Aufnahme fortsetzen" resumes it and the logo is back to full strength.
 - [ ] Einstellungen > Erfassung > "Snippets automatisch erfassen" is on by default. With it on, copying a shell command, a SQL statement or a YAML block adds a snippet (secrets shown as placeholders, never the value); with it off, or while capture is paused, nothing is added. The choice survives a restart.
 - [ ] Copying `ls -la /tmp/a/`, then `ls -la /tmp/b/ 2>/dev/null` gives one snippet, not two: the palette shows `ls -la /tmp/b/ 2>/dev/null` with a count of 2×, and searching `/a/` or `/b/` finds that one snippet. Copying `ls -l /tmp/a/` (other flags) adds a separate snippet. After removing the merged snippet with <kbd>⌘</kbd><kbd>⌫</kbd>, copying either text does not bring it back. Snippets collected by an earlier version that differ only in such values appear merged after the first start.
 - [ ] Einstellungen > Erfassung > "Snippets aus Verlauf übernehmen …" asks for confirmation first; "Abbrechen" changes nothing. After "Übernehmen" the row shows a spinner and "Snippets werden übernommen …" until a line reports how many entries were checked and how many snippets were added (counts only, no text). Parked secrets are not taken over, a snippet removed in the palette does not come back, and running it a second time reports 0 new snippets without raising any snippet's count. The history itself is unchanged.
@@ -257,7 +257,7 @@ Needs the `bw` CLI and a test vault; never use your main vault.
 - [ ] After the next maintenance pass (about a minute after launch) the old entries are gone from the palette and history area; pinned and starred entries, snippets and entries in the bin remain. "Für immer" deletes nothing.
 - [ ] After a few minutes of use, sessions and topics are rebuilt without visible lag.
 - [ ] Quitting and relaunching keeps the history; the database file is not readable as plain text.
-- [ ] "ClipKnot beenden" quits cleanly; no stray `bw` process remains.
+- [ ] "Beenden" quits cleanly; no stray `bw` process remains.
 
 ## 10. Pasteboards
 

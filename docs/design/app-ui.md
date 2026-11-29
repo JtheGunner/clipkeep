@@ -42,7 +42,7 @@ Pearcleaner's settings internals were not read in detail; its settings structure
 ## Menu bar item
 
 - **Decision (1 of 2):** the menu-bar item stays an `NSStatusItem`. It already shows the paused state and a menu; `MenuBarExtra` brings no benefit that justifies the migration.
-- It shows a **menu**, not a popover, with the entries: Verlauf öffnen, Snippets öffnen, Neue Notiz, Alle Notizen anzeigen, Aufnahme pausieren / fortsetzen, Einstellungen, ClipKnot beenden. An action available in the dropdown is also available as a command in the app's menus.
+- It shows a **menu**, not a popover, with the entries: Verlauf öffnen, Snippets öffnen, Neue Notiz, Alle Notizen anzeigen, Aufnahme pausieren / fortsetzen, Einstellungen, Beenden. An action available in the dropdown is also available as a command in the app's menus.
 - The HIG guidance on menu bar extras was only available as an extracted summary (menu rather than popover, a symbol as icon, same functionality in a Dock menu); the Dock menu is not part of this epic.
 
 ## App menus
