@@ -57,4 +57,6 @@ public struct SearchHit: Sendable, Equatable {
     public let lastURL: String?
     public var isPinned = false
     public var isStarred = false
+    /// An image whose recognised text is stored and searchable.
+    public var hasImageText = false
 }

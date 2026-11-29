@@ -1416,7 +1416,7 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSOutlineViewDa
             parkedSecret =
                 loaded.kind == ContentKind.secret.rawValue
                 ? try secrets.secret(forContentID: contentID) : nil
-            contentView.string = loaded.text
+            contentView.string = Self.displayedText(of: loaded)
             infoView.string = info(for: loaded).joined(separator: "\n")
         } catch {
             Self.logger.error("Detail failed: \(String(describing: error), privacy: .public)")
@@ -1425,6 +1425,18 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSOutlineViewDa
         }
         reloadPasteboardButton()
         updateButtons()
+    }
+
+    /// The entry text; an image also shows the text recognised in it, or says that it was kept out.
+    private static func displayedText(of entry: EntryDetail) -> String {
+        if let imageText = entry.imageText {
+            return entry.text + "\n\nText aus Bild:\n" + imageText
+        }
+        if entry.imageTextWithheld {
+            return entry.text
+                + "\n\nText aus Bild: nicht gespeichert (enthält vermutlich ein Secret oder passt zu einer Ignorier-Regel)."
+        }
+        return entry.text
     }
 
     private func info(for entry: EntryDetail) -> [String] {

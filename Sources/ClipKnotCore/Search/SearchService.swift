@@ -29,6 +29,7 @@ public struct SearchService: Sendable {
         // BM25 is negative (lower is better), so scaling it up pulls important items forward.
         var inner =
             "SELECT c.id, c.text, c.kind, c.last_copied_at, c.importance, c.pinned, c.starred, "
+            + "c.kind = 'image' AND c.image_text_state = 1 AND c.image_text <> '' AS has_image_text, "
         inner +=
             indexed.isEmpty
             ? "0.0 AS score\nFROM contents c"
@@ -102,6 +103,7 @@ public struct SearchService: Sendable {
         let sql = """
             WITH page AS (\(inner))
             SELECT page.id, page.text, page.kind, page.last_copied_at, page.pinned, page.starred,
+                page.has_image_text,
                 (SELECT count(*) FROM copy_events WHERE content_id = page.id),
                 (SELECT app_name FROM copy_events WHERE content_id = page.id
                     ORDER BY copied_at DESC, id DESC LIMIT 1),
@@ -118,9 +120,10 @@ public struct SearchService: Sendable {
                 SearchHit(
                     contentID: row.int(0), text: row.text(1), kind: row.text(2),
                     lastCopiedAt: Date(timeIntervalSince1970: row.double(3)),
-                    occurrenceCount: Int(row.int(6)), lastAppName: row.optionalText(7),
-                    lastWindowTitle: row.optionalText(8), lastURL: row.optionalText(9),
-                    isPinned: row.int(4) != 0, isStarred: row.int(5) != 0)
+                    occurrenceCount: Int(row.int(7)), lastAppName: row.optionalText(8),
+                    lastWindowTitle: row.optionalText(9), lastURL: row.optionalText(10),
+                    isPinned: row.int(4) != 0, isStarred: row.int(5) != 0,
+                    hasImageText: row.int(6) != 0)
             }
         }
     }
@@ -131,6 +134,7 @@ public struct SearchService: Sendable {
         let marks = Array(repeating: "?", count: ids.count).joined(separator: ",")
         let sql = """
             SELECT c.id, c.text, c.kind, c.last_copied_at, c.pinned, c.starred,
+                c.kind = 'image' AND c.image_text_state = 1 AND c.image_text <> '',
                 (SELECT count(*) FROM copy_events WHERE content_id = c.id),
                 (SELECT app_name FROM copy_events WHERE content_id = c.id
                     ORDER BY copied_at DESC, id DESC LIMIT 1),
@@ -145,9 +149,10 @@ public struct SearchService: Sendable {
                 SearchHit(
                     contentID: row.int(0), text: row.text(1), kind: row.text(2),
                     lastCopiedAt: Date(timeIntervalSince1970: row.double(3)),
-                    occurrenceCount: Int(row.int(6)), lastAppName: row.optionalText(7),
-                    lastWindowTitle: row.optionalText(8), lastURL: row.optionalText(9),
-                    isPinned: row.int(4) != 0, isStarred: row.int(5) != 0)
+                    occurrenceCount: Int(row.int(7)), lastAppName: row.optionalText(8),
+                    lastWindowTitle: row.optionalText(9), lastURL: row.optionalText(10),
+                    isPinned: row.int(4) != 0, isStarred: row.int(5) != 0,
+                    hasImageText: row.int(6) != 0)
             }
         }
         let byID = Dictionary(
