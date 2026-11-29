@@ -1,6 +1,6 @@
 import Foundation
 
-/// How long history entries are kept after their last copy.
+/// How long clipboard history entries are kept after their last copy.
 public enum RetentionPeriod: String, Sendable, CaseIterable {
     case forever
     case days30 = "30"
@@ -26,7 +26,7 @@ public enum RetentionChange: Sendable, Equatable {
     case needsConfirmation(affected: Int)
 }
 
-/// The "Aufbewahrung" setting: after how many days unprotected history entries are deleted by
+/// The "Aufbewahrung" setting: after how many days unprotected clipboard history entries are deleted by
 /// the background maintenance. Forever by default. Saved in the settings table; a missing or
 /// unreadable value falls back to forever on its own. Safe to use from any thread.
 ///
@@ -34,7 +34,7 @@ public enum RetentionChange: Sendable, Equatable {
 /// delete right now, unless that number is zero or this very period was confirmed before.
 /// A confirmation is remembered per period and survives choosing "forever" in between.
 /// Maintenance only deletes for a period that is in effect, so nothing is removed unasked.
-public final class HistoryRetention: @unchecked Sendable {
+public final class ClipboardRetention: @unchecked Sendable {
     static let periodKey = "retention.period"
     static let confirmedKey = "retention.confirmedPeriods"
 
@@ -57,12 +57,12 @@ public final class HistoryRetention: @unchecked Sendable {
     /// Loads the saved values, or "forever" when the database cannot be read.
     public static func loadOrDefault(
         settings: SettingsStore, database: Database, onError: (Error) -> Void
-    ) -> HistoryRetention {
+    ) -> ClipboardRetention {
         do {
-            return try HistoryRetention(settings: settings, database: database)
+            return try ClipboardRetention(settings: settings, database: database)
         } catch {
             onError(error)
-            return HistoryRetention()
+            return ClipboardRetention()
         }
     }
 

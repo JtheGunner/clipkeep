@@ -9,7 +9,7 @@ import Testing
     @MainActor private struct Fixture {
         let capture = CaptureControl()
         let limits = CaptureLimits()
-        let retention = HistoryRetention()
+        let retention = ClipboardRetention()
         let paste = PasteControl()
         let snippetCapture = SnippetCaptureControl(enabled: false)
         let queue = PasteQueue()

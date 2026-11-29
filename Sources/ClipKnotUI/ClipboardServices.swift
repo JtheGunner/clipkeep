@@ -1,10 +1,10 @@
 import ClipKnotCore
 import Foundation
 
-/// The collaborators of the history area that the database alone cannot build: the secret
+/// The collaborators of the clipboard history area that the database alone cannot build: the secret
 /// vault, Bitwarden, the snippet promotion and the readers for stored images and rich flavours.
 /// A missing secret vault or Bitwarden only disables the secret actions.
-public struct HistoryServices: Sendable {
+public struct ClipboardServices: Sendable {
     let secrets: SecretParker?
     let bitwarden: BitwardenSync?
     let promoter: SnippetPromoter?

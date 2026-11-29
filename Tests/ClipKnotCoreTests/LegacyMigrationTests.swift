@@ -93,7 +93,7 @@ import Testing
         }
     }
 
-    @Test func copiesDatabaseAndKeySoTheOldHistoryStaysReadable() throws {
+    @Test func copiesDatabaseAndKeySoTheOldClipboardStaysReadable() throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
         let legacyKey = try fixture.legacy.loadOrCreateKey()
@@ -281,7 +281,7 @@ import Testing
         #expect(description.contains("neu starten"))
     }
 
-    @Test func legacyKeyMissingErrorExplainsWhyTheHistoryCannotOpen() throws {
+    @Test func legacyKeyMissingErrorExplainsWhyTheClipboardCannotOpen() throws {
         let description = try #require(LegacyMigrationError.legacyKeyMissing.errorDescription)
         #expect(description.contains("Clipkeep"))
         #expect(description.contains("Schlüsselbund"))

@@ -1,7 +1,7 @@
 import Foundation
 
 /// One copy inside a session, as the entry list shows it. The text is cut to `previewLength`;
-/// `HistoryBrowser.detail` loads the whole text.
+/// `ClipboardBrowser.detail` loads the whole text.
 public struct SessionEntry: Sendable, Equatable {
     public let eventID: Int64
     public let contentID: Int64
@@ -31,7 +31,7 @@ public struct EntryDetail: Sendable, Equatable {
     public let isPinned: Bool
     public let isStarred: Bool
     public let occurrenceCount: Int
-    /// Newest first, at most `HistoryBrowser.occurrenceLimit`.
+    /// Newest first, at most `ClipboardBrowser.occurrenceLimit`.
     public let occurrences: [EntryOccurrence]
     public let entities: [SessionSummary.EntityShare]
     public let score: ScoreExplanation?
@@ -46,10 +46,10 @@ public struct EntryDetail: Sendable, Equatable {
     public var preview: EntryPreview { EntryPreview(kind: kind, text: text) }
 }
 
-/// Read side of the history window: sessions by day or topic, the entries of a session and the
+/// Read side of the clipboard history window: sessions by day or topic, the entries of a session and the
 /// detail of one entry. Every list is paged by a cursor, so a window over 100 000 entries only
 /// ever holds the pages the user scrolled to.
-public struct HistoryBrowser: Sendable {
+public struct ClipboardBrowser: Sendable {
     public static let previewLength = 400
     public static let occurrenceLimit = 20
     private static let topicScanLimit = 100_000
@@ -59,7 +59,7 @@ public struct HistoryBrowser: Sendable {
     private let topics: TopicService
     private let ranking: RankingService
 
-    /// A cheap fingerprint of what the history shows. It changes when a copy is recorded, an entry
+    /// A cheap fingerprint of what the clipboard history shows. It changes when a copy is recorded, an entry
     /// is deleted or restored, or a parked secret is restored, so an open window can tell it is out of date
     /// without loading the lists. It reads index-backed counts only, never entry text.
     public func changeToken() throws -> String {

@@ -255,7 +255,7 @@ import Testing
         #expect(try source.previous() == nil)
     }
 
-    @Test func anEmptyHistoryHasNeither() throws {
+    @Test func anEmptyClipboardHasNeither() throws {
         let temp = try TemporaryDatabase()
         defer { temp.remove() }
         let source = QuickPasteSource(database: try temp.open())

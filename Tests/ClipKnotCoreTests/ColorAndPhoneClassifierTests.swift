@@ -60,8 +60,8 @@ import Testing
     @Test func newKindsAreStoredAsPlainText() {
         #expect(ContentKind.color.rawValue == "color")
         #expect(ContentKind.phone.rawValue == "phone")
-        #expect(HistoryRow.symbolName(for: "color") == "paintpalette")
-        #expect(HistoryRow.symbolName(for: "phone") == "phone")
+        #expect(ClipboardRow.symbolName(for: "color") == "paintpalette")
+        #expect(ClipboardRow.symbolName(for: "phone") == "phone")
     }
 }
 

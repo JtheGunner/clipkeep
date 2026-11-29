@@ -15,7 +15,7 @@ public struct ParkedSecret: Sendable, Equatable {
     public let id: Int64
     public let contentID: Int64?
     public let kind: SecretKind
-    /// The placeholder text shown in the history.
+    /// The placeholder text shown in the clipboard history.
     public let label: String
     public let state: ParkedSecretState
     public let parkedAt: Date
@@ -40,7 +40,7 @@ public enum ParkingError: Error, Equatable {
     case vaultItemMissing
 }
 
-/// Parks detected secrets in a vault (the Keychain) and leaves only a placeholder in the history.
+/// Parks detected secrets in a vault (the Keychain) and leaves only a placeholder in the clipboard history.
 /// The database never sees the secret: not in a table, not in the full-text index.
 public struct SecretParker: SecretSink {
     /// Serialises parking and reconciling within the process.
@@ -89,7 +89,7 @@ public struct SecretParker: SecretSink {
             }
             return true
         } catch {
-            // The secret stays out of the history even when parking fails.
+            // The secret stays out of the clipboard history even when parking fails.
             onError(error)
             onParkFailed()
             return false
@@ -193,7 +193,7 @@ public struct SecretParker: SecretSink {
         try secrets(where: "id = ?", [.int(id)], limit: 1).first
     }
 
-    /// The secret behind a placeholder entry of the history, if there is one.
+    /// The secret behind a placeholder entry of the clipboard history, if there is one.
     public func secret(forContentID contentID: Int64) throws -> ParkedSecret? {
         try secrets(where: "content_id = ?", [.int(contentID)], limit: 1).first
     }
@@ -323,7 +323,7 @@ public struct SecretParker: SecretSink {
         }
     }
 
-    /// Turns a parked secret back into a normal history entry with all its copies, removes it
+    /// Turns a parked secret back into a normal clipboard history entry with all its copies, removes it
     /// from the Keychain and remembers the text as an exception, so it is never parked again.
     /// `value` is needed only once the Keychain item is gone (the secret moved to Bitwarden).
     public func markNotSecret(id: Int64, value providedValue: String? = nil) throws {

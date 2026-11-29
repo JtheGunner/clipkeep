@@ -40,12 +40,12 @@ public struct SnippetEvaluationReport: Sendable {
     }
 }
 
-/// Measures the snippet filter against stored history, to tune its thresholds before the
+/// Measures the snippet filter against stored clipboard history, to tune its thresholds before the
 /// collection is switched on.
 public enum SnippetEvaluationError: Error, Equatable {
     /// The database lacks what the evaluation reads. The cause is left out on purpose, so no
     /// SQL text or stored content ends up in an error message.
-    case unreadableHistory
+    case unreadableClipboard
 }
 
 public enum SnippetEvaluation {
@@ -60,7 +60,7 @@ public enum SnippetEvaluation {
         do {
             texts = try readTexts(from: database)
         } catch {
-            throw SnippetEvaluationError.unreadableHistory
+            throw SnippetEvaluationError.unreadableClipboard
         }
 
         var accepted: [SnippetEvaluationReport.Entry] = []

@@ -28,7 +28,7 @@ public struct PaletteRow: Sendable, Equatable {
     public init(entry: PasteboardEntry, pasteboardName: String) {
         contentID = entry.contentID
         typeName = Self.typeName(entry.kind)
-        symbolName = HistoryRow.symbolName(for: entry.kind)
+        symbolName = ClipboardRow.symbolName(for: entry.kind)
         text = entry.text
         title = Self.title(of: entry.text)
         isPinned = false
@@ -41,7 +41,7 @@ public struct PaletteRow: Sendable, Equatable {
     public init(hit: SearchHit, now: Date = Date(), calendar: Calendar = .current) {
         contentID = hit.contentID
         typeName = Self.typeName(hit.kind)
-        symbolName = HistoryRow.symbolName(for: hit.kind)
+        symbolName = ClipboardRow.symbolName(for: hit.kind)
         isSuggested = false
         text = hit.text
         title = Self.title(of: hit.text)
@@ -62,7 +62,7 @@ public struct PaletteRow: Sendable, Equatable {
     public init(queuedText: String, position: Int) {
         contentID = Int64(position)
         typeName = "Warteschlange"
-        symbolName = HistoryRow.symbolName(for: ContentKind.text.rawValue)
+        symbolName = ClipboardRow.symbolName(for: ContentKind.text.rawValue)
         text = queuedText
         title = Self.title(of: queuedText)
         isPinned = false
@@ -77,7 +77,7 @@ public struct PaletteRow: Sendable, Equatable {
         contentID = snippet.id
         typeName = Self.languageName(snippet.language)
         let kind: ContentKind = snippet.language == .shell ? .command : .code
-        symbolName = HistoryRow.symbolName(for: kind.rawValue)
+        symbolName = ClipboardRow.symbolName(for: kind.rawValue)
         isSuggested = false
         text = snippet.text
         title = Self.title(of: snippet.text)
@@ -185,7 +185,7 @@ public protocol PaletteSource: Sendable {
     func rows(for query: String, now: Date) throws -> [PaletteRow]
 }
 
-/// The history search behind the palette. Pinned entries come first. A query that is exactly a
+/// The clipboard history search behind the palette. Pinned entries come first. A query that is exactly a
 /// pasteboard shortcut puts that entry on top, and `@Name` at the start limits the search to the
 /// pasteboard with that name (`@Name docker` searches it for "docker").
 public struct PaletteSearch: PaletteSource {

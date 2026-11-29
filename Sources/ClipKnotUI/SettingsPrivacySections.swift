@@ -85,7 +85,7 @@ struct SettingsPrivacySections: View {
                 HStack {
                     VStack(alignment: .leading) {
                         Text(exception.label)
-                        Text("Ausnahme entfernen: der Verlaufseintrag bleibt")
+                        Text("Ausnahme entfernen: der Zwischenablage-Eintrag bleibt")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()

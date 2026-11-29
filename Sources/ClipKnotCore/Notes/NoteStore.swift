@@ -18,7 +18,7 @@ public enum NoteError: Error, Equatable {
 }
 
 /// Stores sticky notes in the `notes` table of the encrypted database. The table is separate from
-/// the clipboard history, so history searches, exports and cleanups never see a note.
+/// the clipboard history, so clipboard history searches, exports and cleanups never see a note.
 public struct NoteStore: Sendable {
     /// More than any hand-written note; keeps one pasted picture from bloating the database.
     public static let maximumRTFBytes = 5_000_000

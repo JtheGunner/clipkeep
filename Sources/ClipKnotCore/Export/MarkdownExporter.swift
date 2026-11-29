@@ -111,7 +111,7 @@ public struct MarkdownExporter: Sendable {
     // MARK: - Scope
 
     private func resolve(_ scope: ExportScope) throws -> (String, String, [SessionSummary]) {
-        let format = HistoryFormat(calendar: calendar)
+        let format = ClipboardFormat(calendar: calendar)
         let service = SessionService(database: database)
         switch scope {
         case .session(let id):
@@ -180,7 +180,7 @@ public struct MarkdownExporter: Sendable {
     // MARK: - Content
 
     private func heading(of session: SessionSummary) -> String {
-        let format = HistoryFormat(calendar: calendar)
+        let format = ClipboardFormat(calendar: calendar)
         var heading = "\(format.dateTime(session.startedAt)) – \(format.time(session.endedAt))"
         let sources = format.sessionSubtitle(session)
         if !sources.isEmpty { heading += " · \(Self.oneLine(sources))" }
@@ -206,7 +206,7 @@ public struct MarkdownExporter: Sendable {
     }
 
     private func render(_ block: Block, withhold: Bool) -> [String] {
-        let format = HistoryFormat(calendar: calendar)
+        let format = ClipboardFormat(calendar: calendar)
         var title = "### \(format.time(block.time))"
         if let app = block.app { title += " · \(Self.oneLine(app))" }
         title += " · \(PaletteRow.typeName(block.kind))"

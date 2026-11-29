@@ -57,7 +57,7 @@ struct SettingsCaptureSections: View {
         }
         Section("Aufbewahrung") {
             Picker(
-                "Verlauf behalten",
+                "Zwischenablage behalten",
                 selection: Binding(
                     get: { model.retention }, set: { model.chooseRetention($0) })
             ) {
@@ -68,7 +68,7 @@ struct SettingsCaptureSections: View {
         }
         .confirmationDialog(
             model.retentionPrompt.map {
-                "Verlauf nach \(SettingsModel.title(of: $0.period)) bereinigen?"
+                "Zwischenablage nach \(SettingsModel.title(of: $0.period)) bereinigen?"
             }
                 ?? "",
             isPresented: Binding(
@@ -86,7 +86,7 @@ struct SettingsCaptureSections: View {
 
     @ViewBuilder private var backfillRow: some View {
         HStack {
-            Button("Snippets aus Verlauf übernehmen …") { confirmsBackfill = true }
+            Button("Snippets aus der Zwischenablage übernehmen …") { confirmsBackfill = true }
                 .disabled(!model.canBackfillSnippets)
             if model.backfill == .running {
                 ProgressView().controlSize(.small)
@@ -98,13 +98,13 @@ struct SettingsCaptureSections: View {
         }
         Color.clear.frame(height: 0)
             .confirmationDialog(
-                "Snippets aus Verlauf übernehmen?", isPresented: $confirmsBackfill
+                "Snippets aus der Zwischenablage übernehmen?", isPresented: $confirmsBackfill
             ) {
                 Button("Übernehmen") { model.startBackfill() }
                 Button("Abbrechen", role: .cancel) {}
             } message: {
                 Text(
-                    "ClipKnot durchsucht den Verlauf nach Shell-, SQL- und YAML-Befehlen und übernimmt sie anonymisiert als Snippets. Gelöschte Snippets kommen nicht zurück, der Verlauf bleibt unverändert."
+                    "ClipKnot durchsucht die Zwischenablage nach Shell-, SQL- und YAML-Befehlen und übernimmt sie anonymisiert als Snippets. Gelöschte Snippets kommen nicht zurück, die Zwischenablage bleibt unverändert."
                 )
             }
     }

@@ -1,7 +1,7 @@
 import Foundation
 
 /// A built-in text transformation applied to an entry while it is pasted. Filters are pure
-/// functions of the text; the history entry is never touched. Custom filters are meant to be
+/// functions of the text; the clipboard history entry is never touched. Custom filters are meant to be
 /// chains of these, so there is no scripting.
 public enum TextFilter: String, CaseIterable, Sendable {
     case lowercase

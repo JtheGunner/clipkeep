@@ -8,7 +8,7 @@ Statements marked **(HIG)** come from the Apple Human Interface Guidelines pages
 
 | Reference | What it shows | Taken over | Not taken over |
 |---|---|---|---|
-| Apple Mail | Sidebar, list and reading pane in one window; settings in a separate window with a left list of panes | Sidebar → list → detail structure for history, snippets and notes; a left-hand list of panes inside settings | Settings as a separate window (ClipKnot keeps them in the main window, by product decision) |
+| Apple Mail | Sidebar, list and reading pane in one window; settings in a separate window with a left list of panes | Sidebar → list → detail structure for clipboard history, snippets and notes; a left-hand list of panes inside settings | Settings as a separate window (ClipKnot keeps them in the main window, by product decision) |
 | Pearcleaner | One SwiftUI main window with a unified toolbar; page switching through an enum; tabbed settings window; the sidebar width is a stored setting | One main window, unified toolbar, remembered sidebar width | Switching pages with a toolbar menu and a custom window style: ClipKnot uses a standard navigation split view |
 | Raycast | Settings opened with ⌘, as a window with tabs (General, Shortcuts, Keyboard, Advanced …); a per-setting search; menu-bar item with Settings and Quit | Settings opened with ⌘, as the standard entry; a menu-bar item that only offers the essentials | Per-setting search and the hotkey overview are new features and out of scope here |
 
@@ -17,9 +17,9 @@ Pearcleaner's settings internals were not read in detail; its settings structure
 ## Window anatomy
 
 - **One main window** **(HIG: "There can be only one main window per app")**. Closing it does not quit the app.
-- **Navigation split view:** a sidebar with the top-level areas on the leading side, the area's content to its right. Areas with a collection (history, snippets, notes, pasteboards, templates) show a list and a detail pane, like Mail.
+- **Navigation split view:** a sidebar with the top-level areas on the leading side, the area's content to its right. Areas with a collection (clipboard history, snippets, notes, pasteboards, templates) show a list and a detail pane, like Mail.
 - **Sidebar:** one flat level of areas **(HIG: at most two levels)**. It can be hidden and shown with a toolbar button and a *Show Sidebar / Hide Sidebar* command in the View menu, and it is visible by default **(HIG)**. It does not carry critical actions at its bottom **(HIG)**.
-- **Order of areas (author):** Verlauf, Snippets, Notizen, Pasteboards, Templates, Import, Einstellungen. Einstellungen is the last item.
+- **Order of areas (author):** Zwischenablage, Snippets, Notizen, Pasteboards, Templates, Import, Einstellungen. Einstellungen is the last item.
 - **Title:** the window title shows the selected area's name, not the app name, and stays short **(HIG: not the app name, under about 15 characters)**.
 - **Toolbar:** unified with the title. Leading: sidebar toggle. Trailing: search and at most one primary action per area. Keep to at most three groups, use system symbols without borders, and offer every toolbar item as a menu command too **(HIG)**. There is no settings button in the toolbar; settings are reached from the sidebar and from the App menu **(HIG)**.
 - **Dividers:** the thin divider style **(HIG)**. The selection is highlighted persistently in every pane that leads to the detail pane **(HIG)**.
@@ -42,7 +42,7 @@ Pearcleaner's settings internals were not read in detail; its settings structure
 ## Menu bar item
 
 - **Decision (1 of 2):** the menu-bar item stays an `NSStatusItem`. It already shows the paused state and a menu; `MenuBarExtra` brings no benefit that justifies the migration.
-- It shows a **menu**, not a popover, with the entries: Verlauf öffnen, Snippets öffnen, Neue Notiz, Alle Notizen anzeigen, Aufnahme pausieren / fortsetzen, Einstellungen, Beenden. An action available in the dropdown is also available as a command in the app's menus.
+- It shows a **menu**, not a popover, with the entries: Zwischenablage öffnen, Snippets öffnen, Neue Notiz, Alle Notizen anzeigen, Aufnahme pausieren / fortsetzen, Einstellungen, Beenden. An action available in the dropdown is also available as a command in the app's menus.
 - The HIG guidance on menu bar extras was only available as an extracted summary (menu rather than popover, a symbol as icon, same functionality in a Dock menu); the Dock menu is not part of this epic.
 
 ## App menus

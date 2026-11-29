@@ -87,7 +87,7 @@ import Testing
         #expect(fixture.model.selectedID == id)
     }
 
-    @Test func deletingKeepsTheEntriesInTheHistory() throws {
+    @Test func deletingKeepsTheEntriesInTheClipboard() throws {
         let fixture = try Fixture()
         let (_, contentID) = try fixture.board("Alpha", entry: "eins")
         fixture.model.reload()

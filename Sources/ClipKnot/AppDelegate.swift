@@ -124,7 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         return false
                     }
                 }
-                // A snippet setting problem must not stop the history: collection stays off.
+                // A snippet setting problem must not stop the clipboard history: collection stays off.
                 let snippetControl = SnippetCaptureControl.loadOrDisabled(
                     settings: SettingsStore(database: database),
                     onError: { error in
@@ -146,7 +146,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                             "Capture limits not loaded: \(String(describing: error), privacy: .public)"
                         )
                     })
-                let historyRetention = HistoryRetention.loadOrDefault(
+                let clipboardRetention = ClipboardRetention.loadOrDefault(
                     settings: SettingsStore(database: database), database: database,
                     onError: { error in
                         Self.logger.error(
@@ -195,7 +195,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 // The images stored before text recognition existed are read in the background.
                 imageTextWorker.startBackfill()
                 await MaintenanceScheduler.start(
-                    database: database, historyRetention: historyRetention)
+                    database: database, clipboardRetention: clipboardRetention)
                 let imageStore = ContentStore(database: database, sessions: nil)
                 let loadImage: @Sendable (Int64) throws -> PasteboardImage? = {
                     try imageStore.image(contentID: $0)
@@ -222,7 +222,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     watcher, control: control, snippetControl: snippetControl,
                     pasteControl: pasteControl, captureLimits: captureLimits,
                     imageText: imageTextIndexer, imageTextWorker: imageTextWorker,
-                    historyRetention: historyRetention,
+                    clipboardRetention: clipboardRetention,
                     bitwarden: bitwarden, secrets: parker,
                     search: PaletteSearch(database: database),
                     loadImage: loadImage, loadFlavours: loadFlavours,
@@ -241,7 +241,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 await self?.notesAvailable(NoteStore(database: database))
                 await self?.databaseOpened(
                     database,
-                    history: HistoryServices(
+                    clipboard: ClipboardServices(
                         secrets: parker, bitwarden: bitwarden, promoter: snippetPromoter,
                         loadImage: loadImage, loadFlavours: loadFlavours),
                     importer: textImporter)
@@ -268,7 +268,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _ watcher: ClipboardWatcher, control: CaptureControl,
         snippetControl: SnippetCaptureControl, pasteControl: PasteControl,
         captureLimits: CaptureLimits, imageText: ImageTextIndexer, imageTextWorker: ImageTextWorker,
-        historyRetention: HistoryRetention, bitwarden: BitwardenSync,
+        clipboardRetention: ClipboardRetention, bitwarden: BitwardenSync,
         secrets: SecretParker, search: PaletteSearch,
         loadImage: @escaping (Int64) throws -> PasteboardImage?,
         loadFlavours: @escaping (Int64) throws -> [String: Data], suggestions: PasteSuggestions,
@@ -283,7 +283,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.bitwarden = bitwarden
         statusItemController?.attach(control: control)
         let palette = PaletteController(
-            history: search, snippets: SnippetPaletteSearch(store: snippets),
+            clipboard: search, snippets: SnippetPaletteSearch(store: snippets),
             templates: TemplatePaletteSearch(store: templates), queue: pasteQueue,
             deleteSnippet: { id in _ = try snippets.delete(id: id) },
             pasteControl: pasteControl,
@@ -291,7 +291,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             loadImage: loadImage, loadFlavours: loadFlavours)
         self.palette = palette
         hotKeys.load(store: shortcuts)
-        hotKeys.bind(.openPalette) { [weak palette] in palette?.toggle(mode: .history) }
+        hotKeys.bind(.openPalette) { [weak palette] in palette?.toggle(mode: .clipboard) }
         hotKeys.bind(.openSnippetPalette) { [weak palette] in palette?.toggle(mode: .snippets) }
         let queueController = PasteQueueController(queue: pasteQueue, pasteControl: pasteControl)
         self.queueController = queueController
@@ -306,7 +306,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         let shortcutsWindow = ShortcutsWindowController(registry: hotKeys)
         settingsServices = SettingsServices(
-            capture: control, limits: captureLimits, retention: historyRetention,
+            capture: control, limits: captureLimits, retention: clipboardRetention,
             paste: pasteControl, snippetCapture: snippetControl, queue: pasteQueue,
             imageText: SettingsServices.ImageTextAccess(
                 isEnabled: { imageText.control.isEnabled },
@@ -335,10 +335,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Tells the main window that its areas can read and write.
     private func databaseOpened(
-        _ database: Database, history: HistoryServices, importer: TextImporter
+        _ database: Database, clipboard: ClipboardServices, importer: TextImporter
     ) {
         let services = AppServices(
-            database: database, history: history, importer: importer, settings: settingsServices)
+            database: database, clipboard: clipboard, importer: importer, settings: settingsServices
+        )
         mainWindowCoordinator.services.markReady(services)
         notes?.attach(area: services.notes)
         let filters = CustomFilterStore(settings: SettingsStore(database: database))

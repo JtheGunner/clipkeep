@@ -335,11 +335,11 @@ public final class SettingsModel {
         setAppearance(.standard)
     }
 
-    // MARK: - Snippets from the history
+    // MARK: - Snippets from the clipboard history
 
     public var canBackfillSnippets: Bool { services.promoter != nil && backfill != .running }
 
-    /// Reads the whole history off the main thread and reports counts only.
+    /// Reads the whole clipboard history off the main thread and reports counts only.
     public func startBackfill() {
         guard let promoter = services.promoter, backfill != .running else { return }
         backfill = .running

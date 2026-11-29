@@ -2,7 +2,7 @@ import AppKit
 import ClipKnotCore
 import Foundation
 
-/// Opens the encrypted history database in Application Support. The key lives in the Keychain.
+/// Opens the encrypted clipboard history database in Application Support. The key lives in the Keychain.
 enum AppDatabase {
     /// Runs the Clipkeep migration first. A migration error is thrown before any key is loaded or
     /// created, so a failed migration is retried on the next launch instead of being replaced by

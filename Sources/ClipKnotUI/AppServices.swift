@@ -9,13 +9,13 @@ public final class AppServices: Sendable {
     let pasteboards: PasteboardsModel
     let snippets: SnippetsModel
     public let notes: NotesAreaModel
-    let history: HistoryModel
+    let clipboard: ClipboardModel
     let importer: ImportModel
     let settings: SettingsModel
 
     @MainActor
     public init(
-        database: Database, history historyServices: HistoryServices = HistoryServices(),
+        database: Database, clipboard clipboardServices: ClipboardServices = ClipboardServices(),
         importer textImporter: TextImporter? = nil,
         settings settingsServices: SettingsServices = SettingsServices()
     ) {
@@ -28,7 +28,7 @@ public final class AppServices: Sendable {
             importer: textImporter ?? TextImporter(database: database, secretSink: nil),
             remover: ImportRemover(database: database))
         settings = SettingsModel(services: settingsServices)
-        history = HistoryModel(database: database, services: historyServices)
-        history.onExported = { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
+        clipboard = ClipboardModel(database: database, services: clipboardServices)
+        clipboard.onExported = { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
     }
 }

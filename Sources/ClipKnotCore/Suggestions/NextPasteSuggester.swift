@@ -52,9 +52,9 @@ public struct SuggestionConfiguration: Sendable, Equatable {
     /// The session counts as going on this long after its last copy.
     public var sessionWindow: TimeInterval = 25 * 60
     /// How many of the latest pastes are looked at.
-    public var pasteHistoryLimit = 5_000
+    public var pasteClipboardLimit = 5_000
     /// How many of the latest copies of a session or topic are looked at.
-    public var copyHistoryLimit = 2_000
+    public var copyClipboardLimit = 2_000
     /// Half-lives of the evidence, so recent habits count more than old ones.
     public var pasteHalfLife: TimeInterval = 30 * 86_400
     public var sessionHalfLife: TimeInterval = 25 * 60
@@ -69,9 +69,9 @@ public struct SuggestionConfiguration: Sendable, Equatable {
     public init() {}
 }
 
-/// Suggests which history entries are likely to be pasted next, from local signals only: the
+/// Suggests which clipboard history entries are likely to be pasted next, from local signals only: the
 /// entry pasted last and what followed it before, the app that receives the paste, the running
-/// session and its topic. Everything is a decayed count over the local history; no model runs
+/// session and its topic. Everything is a decayed count over the local clipboard history; no model runs
 /// and nothing leaves the machine. Only data before `context.now` is read, so the same code can
 /// replay the past for the evaluation.
 public struct NextPasteSuggester: Sendable {
@@ -187,7 +187,7 @@ public struct NextPasteSuggester: Sendable {
         guard let current,
             now.timeIntervalSince1970 - current.at <= configuration.sessionWindow
         else { return }
-        let limit = Int64(configuration.copyHistoryLimit)
+        let limit = Int64(configuration.copyClipboardLimit)
         let sessionEvents = try database.read { connection in
             try connection.query(
                 """
@@ -225,7 +225,7 @@ public struct NextPasteSuggester: Sendable {
                 """
                 SELECT content_id, pasted_at, app_bundle_id FROM paste_events
                 WHERE pasted_at < ? ORDER BY pasted_at DESC, id DESC LIMIT ?
-                """, [SQLValue(now), .int(Int64(configuration.pasteHistoryLimit))]
+                """, [SQLValue(now), .int(Int64(configuration.pasteClipboardLimit))]
             ) {
                 Paste(
                     contentID: $0.int(0), at: Date(timeIntervalSince1970: $0.double(1)),

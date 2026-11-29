@@ -77,14 +77,14 @@ private final class ErrorCounter: @unchecked Sendable {
         #expect(stored.first?.copyCount == 2)
     }
 
-    @Test func proseIsNotStoredAsASnippetButStaysInTheHistory() throws {
+    @Test func proseIsNotStoredAsASnippetButStaysInTheClipboard() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
         expectRecorded(try fixture.copy("Let us meet tomorrow at noon to talk about the plan."))
         #expect(try fixture.snippets.count() == 0)
     }
 
-    @Test func secretBearingCodeIsStoredAnonymisedAndSkippedInTheHistory() throws {
+    @Test func secretBearingCodeIsStoredAnonymisedAndSkippedInTheClipboard() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
         #expect(try fixture.copy(Self.secretShell) == .skipped(.secret))
@@ -102,7 +102,7 @@ private final class ErrorCounter: @unchecked Sendable {
         #expect(try fixture.snippets.search("hunter2", limit: 10).isEmpty)
     }
 
-    @Test func aSnippetWithAResidualSecretIsDroppedAndTheHistoryContinues() throws {
+    @Test func aSnippetWithAResidualSecretIsDroppedAndTheClipboardContinues() throws {
         // An anonymiser that lets the value through simulates a redaction that missed a secret.
         let lenient = SnippetAnonymizer(
             detector: SecretDetector(allowedHashes: [ContentHashing.exactHash("hunter2hunter2")]))
@@ -117,7 +117,7 @@ private final class ErrorCounter: @unchecked Sendable {
         #expect(fixture.counter.errors == 1)
     }
 
-    @Test func aCodeCopyOverTheSizeCapIsNotASnippetButStaysInTheHistory() throws {
+    @Test func aCodeCopyOverTheSizeCapIsNotASnippetButStaysInTheClipboard() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
         let huge = String(repeating: "git status\n", count: 20_000)
@@ -215,7 +215,7 @@ private final class ErrorCounter: @unchecked Sendable {
         #expect(try fixture.snippets.count() == 0)
     }
 
-    @Test func aSnippetStoreFailureDoesNotBlockTheHistory() throws {
+    @Test func aSnippetStoreFailureDoesNotBlockTheClipboard() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
         try fixture.database.write { try $0.execute("DROP TABLE snippets") }

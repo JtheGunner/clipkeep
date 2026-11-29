@@ -74,7 +74,7 @@ import Testing
         }
     }
 
-    @Test func aRealHistoryIsJudgedInPlaceWithoutWritingToIt() throws {
+    @Test func aRealClipboardIsJudgedInPlaceWithoutWritingToIt() throws {
         let temp = try TemporaryDatabase()
         defer { temp.remove() }
         let database = try temp.open()

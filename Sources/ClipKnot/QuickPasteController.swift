@@ -2,7 +2,7 @@ import AppKit
 import ClipKnotCore
 import os
 
-/// Pastes the previous history entry, or the current one through the filter used last, into the
+/// Pastes the previous clipboard history entry, or the current one through the filter used last, into the
 /// app in front when its shortcut is pressed.
 @MainActor
 final class QuickPasteController {
@@ -80,7 +80,8 @@ final class QuickPasteController {
             return try query()
         } catch {
             Self.logger.error(
-                "Reading the history failed: \(String(describing: error), privacy: .public)")
+                "Reading the clipboard history failed: \(String(describing: error), privacy: .public)"
+            )
             return nil
         }
     }

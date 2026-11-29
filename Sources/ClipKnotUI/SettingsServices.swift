@@ -35,7 +35,7 @@ public struct SettingsServices {
 
     let capture: CaptureControl
     let limits: CaptureLimits
-    let retention: HistoryRetention
+    let retention: ClipboardRetention
     let paste: PasteControl
     let snippetCapture: SnippetCaptureControl
     let queue: PasteQueue
@@ -60,7 +60,7 @@ public struct SettingsServices {
     public init(
         capture: CaptureControl = CaptureControl(),
         limits: CaptureLimits = CaptureLimits(),
-        retention: HistoryRetention = HistoryRetention(),
+        retention: ClipboardRetention = ClipboardRetention(),
         paste: PasteControl = PasteControl(),
         snippetCapture: SnippetCaptureControl = SnippetCaptureControl(),
         queue: PasteQueue = PasteQueue(),

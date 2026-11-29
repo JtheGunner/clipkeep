@@ -44,7 +44,7 @@ public struct OwnCopyWriter: @unchecked Sendable {
     /// Pasteboard types whose content is never backed up: every marker the capture pipeline
     /// treats as concealed or transient, derived from CaptureConfiguration.markerTypes so the
     /// two cannot drift apart. Auto-generated markers are deliberately left out: that content is
-    /// merely not worth keeping in the history, not secret, so restoring it is harmless.
+    /// merely not worth keeping in the clipboard history, not secret, so restoring it is harmless.
     static let noBackupTypes: Set<String> = Set(
         CaptureConfiguration.markerTypes.filter { $0.value == .concealed || $0.value == .transient }
             .keys)

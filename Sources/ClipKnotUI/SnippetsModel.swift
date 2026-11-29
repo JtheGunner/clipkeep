@@ -328,7 +328,7 @@ public final class SnippetsModel {
 
     public static func originName(_ origin: SnippetOrigin) -> String {
         switch origin {
-        case .history: "aus dem Verlauf übernommen"
+        case .clipboard: "aus der Zwischenablage übernommen"
         case .manual: "von Hand hinzugefügt"
         case .auto: "automatisch erfasst"
         }

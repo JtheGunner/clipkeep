@@ -115,19 +115,19 @@ import Testing
         #expect(try fixture.search.rows(for: "", now: now).isEmpty)
     }
 
-    @Test func historyPaletteSearchStillConformsAndIsUnchanged() throws {
+    @Test func clipboardPaletteSearchStillConformsAndIsUnchanged() throws {
         let temp = try TemporaryDatabase()
         defer { temp.remove() }
         let database = try temp.open()
         let store = ContentStore(database: database)
         _ = try store.record(text: "older entry", copiedAt: now.addingTimeInterval(-100))
         _ = try store.record(text: "newer entry", copiedAt: now)
-        let history = PaletteSearch(database: database)
-        let source: any PaletteSource = history
+        let clipboard = PaletteSearch(database: database)
+        let source: any PaletteSource = clipboard
 
         let throughProtocol = try source.rows(for: "entry", now: now)
 
-        #expect(throughProtocol == (try history.rows(for: "entry", now: now)))
+        #expect(throughProtocol == (try clipboard.rows(for: "entry", now: now)))
         #expect(throughProtocol.map(\.text) == ["newer entry", "older entry"])
         #expect(throughProtocol.first?.subtitle == "gerade eben · Text")
     }
@@ -218,7 +218,7 @@ import Testing
                 inSnippetMode: true) == .consume)
     }
 
-    @Test func otherKeysAndTheHistoryModeAreLeftToTheField() {
+    @Test func otherKeysAndTheClipboardModeAreLeftToTheField() {
         #expect(
             PaletteDeleteShortcut.decision(
                 keyCode: kVK_ForwardDelete, modifiers: .command, isRepeat: false,

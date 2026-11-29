@@ -7,7 +7,7 @@ public struct DaySection: Sendable, Equatable {
     public fileprivate(set) var sessions: [SessionSummary]
 }
 
-/// Sessions grouped by day. Pages arrive newest first (see `HistoryBrowser.sessions`); a page
+/// Sessions grouped by day. Pages arrive newest first (see `ClipboardBrowser.sessions`); a page
 /// that continues the day of the previous one extends that section instead of opening a new one.
 public struct DayTimeline: Sendable {
     public private(set) var sections: [DaySection] = []

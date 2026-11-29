@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - Inputs
 
-/// One event of the suggestion corpus. A copy stores `text` as a history entry (`app` is the app
+/// One event of the suggestion corpus. A copy stores `text` as a clipboard history entry (`app` is the app
 /// it came from); a paste logs that the entry with this text was pasted into `app`.
 public struct PasteEvalEvent: Codable, Sendable, Equatable {
     public enum Kind: String, Codable, Sendable {
@@ -95,7 +95,7 @@ public enum SuggestionEvalError: Error, Equatable {
 /// Replays the past: for every logged paste it asks for suggestions as of the moment just before
 /// it, using only what was known then, and checks whether the pasted entry was among them.
 /// `run(corpus:)` builds a throwaway database from fictional events; `run(database:)` judges a
-/// real history in place and only reads from it.
+/// real clipboard history in place and only reads from it.
 public enum SuggestionEvaluator {
     public static func run(
         corpus: PasteEvalCorpus, configuration: SuggestionConfiguration = .default

@@ -5,7 +5,7 @@ import SwiftUI
 /// area above the text in the detail. An image shows a grey placeholder until its thumbnail is
 /// made; the model makes it off the main thread, so scrolling a list of images never stalls.
 struct EntryPreviewView: View {
-    let model: HistoryModel
+    let model: ClipboardModel
     let preview: EntryPreview
     let contentID: Int64
     /// The longer side of the thumbnail to make, in pixels.
@@ -53,11 +53,11 @@ struct EntryPreviewView: View {
 }
 
 /// One row of the entry list: the type icon, or the swatch or thumbnail of a colour or image.
-struct HistoryEntryRowView: View {
+struct ClipboardEntryRowView: View {
     static let previewSide: CGFloat = 32
 
-    let model: HistoryModel
-    let row: HistoryRow
+    let model: ClipboardModel
+    let row: ClipboardRow
     @State private var imageSize: PixelSize?
 
     var body: some View {
@@ -77,7 +77,7 @@ struct HistoryEntryRowView: View {
             }
             VStack(alignment: .leading, spacing: 1) {
                 Text(row.title).lineLimit(1).truncationMode(.tail)
-                Text(HistoryModel.subtitle(of: row, imageSize: imageSize))
+                Text(ClipboardModel.subtitle(of: row, imageSize: imageSize))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)

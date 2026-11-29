@@ -48,7 +48,7 @@ public struct ImportReport: Sendable, Equatable {
     public var headingCount = 0
 }
 
-/// Imports a collected text document (for example years of notes in one file) into the history.
+/// Imports a collected text document (for example years of notes in one file) into the clipboard history.
 ///
 /// Every entry goes through the same checks as a live copy: length limits, the secret detector
 /// (secrets go to the `SecretSink`, or are dropped when there is none, never into the database),

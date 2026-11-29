@@ -3,20 +3,20 @@ import Testing
 
 @testable import ClipKnotCore
 
-@Suite struct HistoryBrowserTests {
+@Suite struct ClipboardBrowserTests {
     private let base = Date(timeIntervalSince1970: 1_800_000_000)
 
     private struct Fixture {
         let temp: TemporaryDatabase
         let database: Database
         let store: ContentStore
-        let browser: HistoryBrowser
+        let browser: ClipboardBrowser
 
         init() throws {
             temp = try TemporaryDatabase()
             database = try temp.open()
             store = ContentStore(database: database)
-            browser = HistoryBrowser(database: database)
+            browser = ClipboardBrowser(database: database)
         }
     }
 
@@ -180,7 +180,7 @@ import Testing
         let copied = try copy(fixture, [long], start: base)
         let session = try #require(try fixture.browser.sessions().first)
         let entry = try #require(try fixture.browser.entries(inSession: session.id).first)
-        #expect(entry.preview.count == HistoryBrowser.previewLength)
+        #expect(entry.preview.count == ClipboardBrowser.previewLength)
         let detail = try #require(try fixture.browser.detail(contentID: copied[0].contentID))
         #expect(detail.text == long)
     }
@@ -221,14 +221,14 @@ import Testing
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
         var last: RecordedCopy?
-        for index in 0..<(HistoryBrowser.occurrenceLimit + 5) {
+        for index in 0..<(ClipboardBrowser.occurrenceLimit + 5) {
             last = try fixture.store.record(
                 text: "same text again", copiedAt: base.addingTimeInterval(Double(index)))
         }
         let lastID = try #require(last).contentID
         let detail = try #require(try fixture.browser.detail(contentID: lastID))
-        #expect(detail.occurrences.count == HistoryBrowser.occurrenceLimit)
-        #expect(detail.occurrenceCount == HistoryBrowser.occurrenceLimit + 5)
+        #expect(detail.occurrences.count == ClipboardBrowser.occurrenceLimit)
+        #expect(detail.occurrenceCount == ClipboardBrowser.occurrenceLimit + 5)
     }
 
     // MARK: - Entities and topics
@@ -371,7 +371,7 @@ import Testing
         let hit = SearchHit(
             contentID: 1, text: "note", kind: "text", lastCopiedAt: base, occurrenceCount: 1,
             lastAppName: nil, lastWindowTitle: nil, lastURL: nil)
-        let row = HistoryRow(hit: hit, format: HistoryFormat(now: base, calendar: zurich))
+        let row = ClipboardRow(hit: hit, format: ClipboardFormat(now: base, calendar: zurich))
         let pinned = row.with(isPinned: true, isStarred: false)
         #expect(pinned.subtitle.hasSuffix("Text · angeheftet"))
         #expect(pinned.with(isPinned: false, isStarred: false) == row)
@@ -380,14 +380,14 @@ import Testing
     // MARK: - Formatting
 
     @Test func daysAreNamedRelativeToToday() {
-        let format = HistoryFormat(now: base, calendar: zurich)
+        let format = ClipboardFormat(now: base, calendar: zurich)
         #expect(format.dayTitle(base) == "Heute")
         #expect(format.dayTitle(base.addingTimeInterval(-86_400)) == "Gestern")
         #expect(format.dayTitle(base.addingTimeInterval(-5 * 86_400)).hasSuffix("10.01.2027"))
     }
 
     @Test func aSessionRowShowsTimesCountAndApps() {
-        let format = HistoryFormat(now: base, calendar: zurich)
+        let format = ClipboardFormat(now: base, calendar: zurich)
         let session = SessionSummary(
             id: 1, startedAt: base, endedAt: base.addingTimeInterval(47 * 60), eventCount: 12,
             start: .first,
@@ -404,7 +404,7 @@ import Testing
                 ScoreComponent(name: "frecency", value: 1.5, detail: ""),
                 ScoreComponent(name: "star", value: 0, detail: ""),
             ], total: 1.5, importance: 0.4, tier: .hot)
-        let lines = HistoryFormat(now: base, calendar: zurich).scoreLines(score)
+        let lines = ClipboardFormat(now: base, calendar: zurich).scoreLines(score)
         #expect(
             lines == [
                 "Aktualität und Häufigkeit: +1.50", "Summe: +1.50 → Wichtigkeit 40 %",
@@ -413,7 +413,7 @@ import Testing
     }
 
     @Test func aDayScopeCoversExactlyThatCalendarDay() {
-        let filter = HistoryScope.day(base).filter(limit: 10, calendar: zurich)
+        let filter = ClipboardScope.day(base).filter(limit: 10, calendar: zurich)
         // 1_800_000_000 is 2027-01-15 09:00 in Zurich.
         #expect(filter.copiedAfter == base.addingTimeInterval(-9 * 3_600))
         #expect(filter.copiedBefore == base.addingTimeInterval(15 * 3_600))
@@ -421,9 +421,9 @@ import Testing
     }
 
     @Test func otherScopesSetOneField() {
-        #expect(HistoryScope.all.filter(limit: 5) == SearchFilter(limit: 5))
-        #expect(HistoryScope.session(4).filter(limit: 5).sessionID == 4)
-        #expect(HistoryScope.topic(6).filter(limit: 5).topicID == 6)
+        #expect(ClipboardScope.all.filter(limit: 5) == SearchFilter(limit: 5))
+        #expect(ClipboardScope.session(4).filter(limit: 5).sessionID == 4)
+        #expect(ClipboardScope.topic(6).filter(limit: 5).topicID == 6)
     }
 
     @Test func rowsFromEntriesAndHitsShowFlagsAppAndType() throws {
@@ -434,13 +434,13 @@ import Testing
             context: CopyContext(appName: "Notes"))
         try ItemActions(database: fixture.database).setPinned(true, contentID: copied[0].contentID)
         try ItemActions(database: fixture.database).setStarred(true, contentID: copied[0].contentID)
-        let format = HistoryFormat(now: base, calendar: zurich)
+        let format = ClipboardFormat(now: base, calendar: zurich)
 
         let session = try #require(try fixture.browser.sessions().first)
         let entry = try #require(try fixture.browser.entries(inSession: session.id).first)
-        let fromEntry = HistoryRow(entry: entry, format: format)
+        let fromEntry = ClipboardRow(entry: entry, format: format)
         let hit = try #require(try SearchService(database: fixture.database).search("pinned").first)
-        let fromHit = HistoryRow(hit: hit, format: format)
+        let fromHit = ClipboardRow(hit: hit, format: format)
 
         #expect(fromEntry == fromHit)
         #expect(fromEntry.title == "pinned note text")
@@ -451,11 +451,11 @@ import Testing
     }
 
     @Test func everyContentKindHasItsOwnSymbol() {
-        let names = ContentKind.allCases.map { HistoryRow.symbolName(for: $0.rawValue) }
+        let names = ContentKind.allCases.map { ClipboardRow.symbolName(for: $0.rawValue) }
         #expect(Set(names).count == ContentKind.allCases.count)
-        #expect(HistoryRow.symbolName(for: "url") == "link")
-        #expect(HistoryRow.symbolName(for: "secret") == "lock")
-        #expect(HistoryRow.symbolName(for: "unknown") == "text.alignleft")
+        #expect(ClipboardRow.symbolName(for: "url") == "link")
+        #expect(ClipboardRow.symbolName(for: "secret") == "lock")
+        #expect(ClipboardRow.symbolName(for: "unknown") == "text.alignleft")
     }
 
     // MARK: - Scale
@@ -529,7 +529,7 @@ import Testing
                 try best {
                     let day = Date(timeIntervalSince1970: 7_200 * 10)
                     _ = try SearchService(database: fixture.database).search(
-                        "", filter: HistoryScope.day(day).filter(limit: 200))
+                        "", filter: ClipboardScope.day(day).filter(limit: 200))
                 }
             ),
             (

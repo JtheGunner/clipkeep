@@ -303,7 +303,7 @@ import Testing
         #expect(latest == early.timeIntervalSince1970)
     }
 
-    @Test func datedEntriesStayBeforeLiveHistory() throws {
+    @Test func datedEntriesStayBeforeLiveClipboard() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
         let live = calendarDate(2024, 3, 5, 9, 30)
@@ -637,7 +637,7 @@ import Testing
         #expect(try importer.preview(text: "export TOKEN=\(token)").alreadyStoredCount == 1)
     }
 
-    @Test func importedEntriesGoBeforeLiveHistoryWithAPause() throws {
+    @Test func importedEntriesGoBeforeLiveClipboardWithAPause() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
         let live = end.addingTimeInterval(-600)

@@ -16,7 +16,7 @@ public enum LegacyMigrationError: Error, Equatable, LocalizedError {
             "Clipkeep läuft noch. Bitte Clipkeep beenden und \(AppInfo.name) neu starten."
         case .legacyKeyMissing:
             "Der Schlüssel der alten Clipkeep-Datenbank fehlt im Schlüsselbund dieses Macs "
-                + "(etwa nach einem Umzug auf einen neuen Mac). Der Verlauf lässt sich nicht öffnen."
+                + "(etwa nach einem Umzug auf einen neuen Mac). Die Zwischenablage lässt sich nicht öffnen."
         case .databaseKeyMismatch:
             "Die alte Clipkeep-Datenbank lässt sich mit dem für \(AppInfo.name) gespeicherten "
                 + "Schlüssel nicht öffnen. Bitte in der Schlüsselbundverwaltung den Eintrag "

@@ -316,7 +316,7 @@ private func rtf(_ body: String) -> [String: Data] {
         let id = try fixture.record("hi", with: bold.merging(rtf("hi")) { a, _ in a })
 
         let detail = try #require(
-            try HistoryBrowser(database: fixture.database).detail(contentID: id))
+            try ClipboardBrowser(database: fixture.database).detail(contentID: id))
 
         #expect(detail.flavourTypes == ["public.html", "public.rtf"])
     }

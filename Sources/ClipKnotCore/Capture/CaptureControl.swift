@@ -10,7 +10,7 @@ public enum CaptureControlError: Error, Equatable {
     case corruptSetting(String)
 }
 
-/// What the user chose to keep out of the history: apps and regular expressions on the content.
+/// What the user chose to keep out of the clipboard history: apps and regular expressions on the content.
 public struct IgnoreRules: Sendable, Equatable {
     public var apps: Set<String> = []
     public var patterns: [String] = []
