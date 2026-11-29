@@ -46,6 +46,9 @@ public final class ClipboardModel {
 
     public private(set) var pasteboardChoices: [NamedPasteboard] = []
     public private(set) var pasteboardFilterID: Int64?
+    /// The topics offered by the topic filter (only those with a session of the entity filter).
+    public private(set) var topicFilterChoices: [TopicSummary] = []
+    public private(set) var topicFilterID: Int64?
     public private(set) var query = ""
     public private(set) var rows: [EntryRow] = []
     public internal(set) var selectedRowID: Int?
@@ -222,6 +225,21 @@ public final class ClipboardModel {
             entityFilter = nil
         }
         reloadPasteboardChoices()
+        reloadTopicFilterChoices()
+    }
+
+    /// Rebuilds the topic filter choices and keeps the chosen topic if it still exists, for
+    /// example not after a merge.
+    func reloadTopicFilterChoices() {
+        do {
+            topicFilterChoices = try browser.topics(limit: Self.searchLimit, entity: entityFilter)
+        } catch {
+            Self.logger.error("Topic filter failed: \(String(describing: error), privacy: .public)")
+            topicFilterChoices = []
+        }
+        if let id = topicFilterID, !topicFilterChoices.contains(where: { $0.id == id }) {
+            topicFilterID = nil
+        }
     }
 
     /// Rebuilds the pasteboard choices and keeps the chosen pasteboard if it still exists.
@@ -332,6 +350,7 @@ public final class ClipboardModel {
     public func setEntityFilter(_ filter: EntityFilter?) {
         guard filter != entityFilter else { return }
         entityFilter = filter
+        reloadTopicFilterChoices()
         topicSessions = [:]
         selectedItem = .all
         baseHeader = ""
@@ -345,8 +364,30 @@ public final class ClipboardModel {
         reloadRows()
     }
 
+    /// Narrows the entries to those copied in a session of this topic, together with the
+    /// selection, the search and the pasteboard filter.
+    ///
+    /// Why it exists next to the "Nach Themen" view: that view only selects one topic in the
+    /// sidebar and replaces the day grouping. The filter works in either view, so a topic can be
+    /// combined with a day or session, a pasteboard and the search, and it stays when the
+    /// sidebar is switched. The entity filter narrows the offered topics.
+    ///
+    /// A topic chosen in the sidebar is the more specific choice, so the two never disagree:
+    /// choosing one clears the other.
+    public func setTopicFilter(id: Int64?) {
+        guard id != topicFilterID else { return }
+        topicFilterID = id
+        if id != nil, case .topic = selectedItem {
+            selectedItem = .all
+            baseHeader = ""
+            exportNote = ""
+        }
+        reloadRows()
+    }
+
     public func select(_ item: SidebarItem) {
         selectedItem = item
+        if case .topic = item { topicFilterID = nil }
         baseHeader = header(for: item)
         exportNote = ""
         reloadRows()
@@ -416,7 +457,9 @@ public final class ClipboardModel {
 
     /// Whether the list shows the entries of one session in order, so more pages can follow.
     private var isPagedSession: Bool {
-        if trimmedQuery.isEmpty, pasteboardFilterID == nil, case .session = selectedItem {
+        if trimmedQuery.isEmpty, pasteboardFilterID == nil, topicFilterID == nil,
+            case .session = selectedItem
+        {
             return true
         }
         return false
@@ -461,6 +504,7 @@ public final class ClipboardModel {
     private func searchHits(limit: Int) throws -> [SearchHit] {
         var filter = selectedItem.scope.filter(limit: limit)
         filter.pasteboardID = pasteboardFilterID
+        if let topicFilterID { filter.topicID = topicFilterID }
         return try search.search(trimmedQuery, filter: filter)
     }
 
