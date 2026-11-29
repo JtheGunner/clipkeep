@@ -29,7 +29,7 @@ struct SettingsPrivacySections: View {
             }
             ForEach(model.patterns, id: \.self) { pattern in
                 HStack {
-                    Text("/\(pattern)/").font(.body.monospaced())
+                    Text("/\(pattern)/").font(AreaFont.code)
                     Spacer()
                     Button("Entfernen", systemImage: "minus.circle") {
                         model.removeRule(pattern)
@@ -48,12 +48,12 @@ struct SettingsPrivacySections: View {
                     .disabled(newRule.isEmpty)
             }
             if let ruleMessage = model.ruleMessage {
-                Text(ruleMessage).font(.callout).foregroundStyle(.red)
+                Text(ruleMessage).font(AreaFont.note).foregroundStyle(.red)
             }
             Text(
                 "Kopien, auf die eine Regel passt, werden nicht gespeichert (geprüft werden die ersten 20 000 Zeichen)."
             )
-            .font(.callout).foregroundStyle(.secondary)
+            .font(AreaFont.note).foregroundStyle(.secondary)
         }
         Section("Systemberechtigungen") {
             if let hint = model.pasteboardHint {
@@ -90,7 +90,7 @@ struct SettingsPrivacySections: View {
             Text(
                 "Kopien genau dieses Textes werden nicht mehr als Secret gesichert. Gespeichert wird nur ein Fingerabdruck, nie der Text."
             )
-            .font(.caption).foregroundStyle(.secondary)
+            .font(AreaFont.detail).foregroundStyle(.secondary)
             if model.exceptions.isEmpty {
                 Text("Keine Ausnahmen").foregroundStyle(.secondary)
             }
@@ -99,7 +99,7 @@ struct SettingsPrivacySections: View {
                     VStack(alignment: .leading) {
                         Text(exception.label)
                         Text("Ausnahme entfernen: der Zwischenablage-Eintrag bleibt")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(AreaFont.detail).foregroundStyle(.secondary)
                     }
                     Spacer()
                     Button("Ausnahme entfernen", systemImage: "minus.circle") {

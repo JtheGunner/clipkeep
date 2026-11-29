@@ -56,6 +56,8 @@ Standard order **(HIG)**: App, File, Edit, View, Window, Help.
 ## Visual rules (author)
 
 - **Type:** system fonts with the semantic text styles; monospaced only for copied content and code.
+- **Fonts by role:** the areas take their text styles from `AreaFont` (`detail` for hints, counts and secondary lines, `note` for explanatory messages, `heading` for block and sheet titles, `code` and `codeLabel` for monospaced text) instead of choosing a style per view.
+- **Cards:** editors, code views and notes are drawn with `.areaCard()`, one corner radius (`AreaShape.cornerRadius`, 8 pt) for every area. The Settings form sits on the same area background as the other areas.
 - **Colour:** semantic system colours only, so light and dark appearance and the accent colour follow the system. The sidebar icons use the accent colour **(HIG default)**. No custom palette.
 - **Icons:** SF Symbols throughout; one symbol per area, defined once in `AppArea.symbolName`.
 - **Spacing:** multiples of 4 pt; content padding of 16 pt; consistent row heights per list.

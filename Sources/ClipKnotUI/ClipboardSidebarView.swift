@@ -34,13 +34,13 @@ struct ClipboardSidebarView: View {
         switch row {
         case .all:
             Label("Alle Einträge", systemImage: "tray.full")
-                .font(.headline)
+                .font(AreaFont.heading)
                 .padding(.leading, 18)
         case .day(let section, let isExpanded):
             HStack(spacing: 4) {
                 chevron(isExpanded) { model.toggleDay(section.day) }
                 Label(format.dayTitle(section.day), systemImage: "calendar")
-                    .font(.headline)
+                    .font(AreaFont.heading)
             }
         case .topic(let topic, let isExpanded):
             HStack(spacing: 4) {
@@ -89,7 +89,7 @@ struct ClipboardSidebarView: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
             Text(subtitle)
-                .font(.caption)
+                .font(AreaFont.detail)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .truncationMode(.tail)

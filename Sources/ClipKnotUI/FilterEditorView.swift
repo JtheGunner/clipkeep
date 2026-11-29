@@ -41,7 +41,7 @@ public struct FilterEditorView: View {
                             Text(model.title(of: entry))
                             Spacer()
                             if let shortcut = model.shortcut(of: entry) {
-                                Text(shortcut).font(.caption).foregroundStyle(.secondary)
+                                Text(shortcut).font(AreaFont.detail).foregroundStyle(.secondary)
                             }
                         }
                         .tag(entry)
@@ -65,7 +65,7 @@ public struct FilterEditorView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 Text(HelpTexts.filters)
-                    .font(.caption)
+                    .font(AreaFont.detail)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 TextField("Name", text: $model.name)
@@ -76,7 +76,7 @@ public struct FilterEditorView: View {
                 }
                 .disabled(model.isReadOnly)
                 if let conflict = model.shortcutConflict {
-                    Text(conflict).font(.caption).foregroundStyle(.red)
+                    Text(conflict).font(AreaFont.detail).foregroundStyle(.red)
                 }
                 stepsEditor
                 previewPane
@@ -88,7 +88,7 @@ public struct FilterEditorView: View {
 
     private var stepsEditor: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Schritte (von oben nach unten)").font(.headline)
+            Text("Schritte (von oben nach unten)").font(AreaFont.heading)
             ForEach($model.steps) { $step in
                 HStack {
                     Picker("Schritt", selection: $step.kind) {
@@ -133,23 +133,23 @@ public struct FilterEditorView: View {
         let result = model.previewResult
         return HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading) {
-                Text("Before").font(.headline)
+                Text("Before").font(AreaFont.heading)
                 TextEditor(text: $model.sample)
-                    .font(.system(.body, design: .monospaced))
+                    .font(AreaFont.code)
                     .frame(minHeight: 120)
                     .accessibilityLabel("Beispieltext vorher")
                 if result.isTruncated {
                     Text("Die Vorschau nutzt nur die ersten 20 000 Zeichen.")
-                        .font(.caption)
+                        .font(AreaFont.detail)
                         .foregroundStyle(.secondary)
                 }
             }
             VStack(alignment: .leading) {
-                Text("After").font(.headline)
+                Text("After").font(AreaFont.heading)
                 ScrollView {
                     Text(result.error ?? result.text)
                         .foregroundStyle(result.error == nil ? Color.primary : Color.red)
-                        .font(.system(.body, design: .monospaced))
+                        .font(AreaFont.code)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -163,7 +163,7 @@ public struct FilterEditorView: View {
         HStack {
             if let message = model.message {
                 Text(message)
-                    .font(.caption)
+                    .font(AreaFont.detail)
                     .foregroundStyle(model.messageIsError ? Color.red : Color.secondary)
             }
             Spacer()

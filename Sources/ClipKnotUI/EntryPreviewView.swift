@@ -80,7 +80,7 @@ struct ClipboardEntryRowView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(row.title).lineLimit(1).truncationMode(.tail)
                 Text(ClipboardModel.subtitle(of: row, imageSize: imageSize))
-                    .font(.caption)
+                    .font(AreaFont.detail)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.tail)

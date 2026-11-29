@@ -94,7 +94,7 @@ struct SettingsCaptureSections: View {
             }
         }
         if case .finished(let text) = model.backfill {
-            Text(text).font(.callout).foregroundStyle(.secondary)
+            Text(text).font(AreaFont.note).foregroundStyle(.secondary)
         }
         Color.clear.frame(height: 0)
             .confirmationDialog(

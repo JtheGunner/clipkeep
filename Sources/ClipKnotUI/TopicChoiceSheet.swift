@@ -15,9 +15,9 @@ struct TopicChoiceSheet: View {
     var body: some View {
         let format = ClipboardFormat()
         VStack(alignment: .leading, spacing: 12) {
-            Text(title).font(.headline)
+            Text(title).font(AreaFont.heading)
             Text(detail)
-                .font(.callout)
+                .font(AreaFont.note)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Picker("Thema", selection: $selection) {

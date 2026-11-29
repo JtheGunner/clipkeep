@@ -53,7 +53,7 @@ struct NotesAreaView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(NotesAreaModel.title(of: note)).lineLimit(1)
                         Text(SnippetsModel.relativeDate(note.updatedAt))
-                            .font(.caption)
+                            .font(AreaFont.detail)
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
