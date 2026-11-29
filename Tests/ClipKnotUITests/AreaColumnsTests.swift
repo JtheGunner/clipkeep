@@ -65,6 +65,26 @@ struct AreaListTests {
         #expect(row.leading == .none)
     }
 
+    @Test func rowsHaveOneMinimumHeight() {
+        #expect(PlainList.minimumRowHeight == 34)
+    }
+
+    @Test func theNotesEmptyStateSaysWhetherLoadingFailed() {
+        let empty = AreaEmptyState.notes(loadFailed: false)
+        let failed = AreaEmptyState.notes(loadFailed: true)
+        #expect(empty.title == "Keine Notizen")
+        #expect(failed.title == "Notizen nicht lesbar")
+        #expect(empty != failed)
+        #expect(empty == AreaEmptyState.notes(loadFailed: false))
+    }
+
+    @Test func eachAreaHasItsOwnEmptyState() {
+        let states = [
+            AreaEmptyState.notes(loadFailed: false), .pasteboards, .templates,
+        ]
+        #expect(Set(states.map(\.title)).count == 3)
+    }
+
     @Test func leadingKindsCompareByValue() {
         #expect(AreaListLeading.symbol("a") == .symbol("a"))
         #expect(AreaListLeading.symbol("a") != .symbol("b"))

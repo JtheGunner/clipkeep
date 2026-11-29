@@ -17,7 +17,7 @@ struct AreaListRowContent {
 }
 
 /// An empty state in the style of every area: a symbol, a title and one line of help.
-struct AreaEmptyState: View {
+struct AreaEmptyState: View, Equatable {
     let title: String
     let systemImage: String
     let description: String
@@ -25,6 +25,23 @@ struct AreaEmptyState: View {
     var body: some View {
         ContentUnavailableView(title, systemImage: systemImage, description: Text(description))
     }
+
+    /// The notes area; also tells when the notes could not be read.
+    static func notes(loadFailed: Bool) -> AreaEmptyState {
+        AreaEmptyState(
+            title: loadFailed ? "Notizen nicht lesbar" : "Keine Notizen", systemImage: "note.text",
+            description: loadFailed
+                ? "Die Notizen konnten nicht geladen werden."
+                : "Lege oben eine Notiz an oder drücke ⌃⌥K.")
+    }
+
+    static let pasteboards = AreaEmptyState(
+        title: "Keine Pasteboards", systemImage: "rectangle.stack",
+        description: "Lege oben ein Pasteboard an.")
+
+    static let templates = AreaEmptyState(
+        title: "Keine Templates", systemImage: "doc.text",
+        description: "Lege rechts das erste Template an.")
 }
 
 /// The list column shared by the areas with a list on the left and a detail on the right: one
@@ -42,6 +59,8 @@ struct AreaList<Item, ID: Hashable, Accessory: View>: View {
     static var dotSize: CGFloat { 12 }
     static var symbolWidth: CGFloat { 20 }
     static var rowPadding: CGFloat { 2 }
+    /// Every row is as high as one with a title and a subtitle, so rows without a subtitle match.
+    static var minimumRowHeight: CGFloat { 34 }
 
     init(
         items: [Item], id: KeyPath<Item, ID>, selection: Binding<ID?>, empty: AreaEmptyState,
@@ -85,6 +104,7 @@ struct AreaList<Item, ID: Hashable, Accessory: View>: View {
             accessory(item)
         }
         .padding(.vertical, Self.rowPadding)
+        .frame(minHeight: Self.minimumRowHeight, alignment: .leading)
     }
 
     @ViewBuilder private func leading(_ leading: AreaListLeading) -> some View {

@@ -7,12 +7,7 @@ struct NotesAreaView: View {
 
     var body: some View {
         AreaColumns(area: "notes", isEmpty: model.notes.isEmpty) {
-            AreaEmptyState(
-                title: model.loadFailed ? "Notizen nicht lesbar" : "Keine Notizen",
-                systemImage: "note.text",
-                description: model.loadFailed
-                    ? "Die Notizen konnten nicht geladen werden."
-                    : "Lege oben eine Notiz an oder drücke ⌃⌥K.")
+            AreaEmptyState.notes(loadFailed: model.loadFailed)
         } list: {
             list
         } detail: {
@@ -45,9 +40,7 @@ struct NotesAreaView: View {
         AreaList(
             items: model.notes, id: \.id,
             selection: Binding(get: { model.selectedID }, set: { model.select($0) }),
-            empty: AreaEmptyState(
-                title: "Keine Notizen", systemImage: "note.text",
-                description: "Lege oben eine Notiz an oder drücke ⌃⌥K.")
+            empty: .notes(loadFailed: model.loadFailed)
         ) { note in
             AreaListRowContent(
                 leading: .dot(Color(nsColor: note.color.paperColor)),

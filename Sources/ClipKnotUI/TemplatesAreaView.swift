@@ -36,9 +36,7 @@ struct TemplatesAreaView: View {
         AreaList(
             items: model.templates, id: \.id,
             selection: Binding(get: { model.editingID }, set: { model.select($0) }),
-            empty: AreaEmptyState(
-                title: "Keine Templates", systemImage: "doc.text",
-                description: "Lege rechts das erste Template an.")
+            empty: .templates
         ) { template in
             AreaListRowContent(leading: .symbol("doc.text"), title: template.name)
         }

@@ -25,7 +25,7 @@ struct PasteboardsAreaView: View {
 
     var body: some View {
         AreaColumns(area: "pasteboards", isEmpty: model.boards.isEmpty) {
-            Self.noBoards
+            AreaEmptyState.pasteboards
         } list: {
             boards
         } detail: {
@@ -77,17 +77,13 @@ struct PasteboardsAreaView: View {
         AreaList(
             items: model.boards, id: \.id,
             selection: Binding(get: { model.selectedID }, set: { model.select($0) }),
-            empty: Self.noBoards
+            empty: .pasteboards
         ) { board in
             AreaListRowContent(
                 leading: .symbol("rectangle.stack"), title: board.name,
                 subtitle: PasteboardsModel.countLabel(board.entryCount))
         }
     }
-
-    private static let noBoards = AreaEmptyState(
-        title: "Keine Pasteboards", systemImage: "rectangle.stack",
-        description: "Lege oben ein Pasteboard an.")
 
     @ViewBuilder private var entries: some View {
         if selectedBoard == nil {
