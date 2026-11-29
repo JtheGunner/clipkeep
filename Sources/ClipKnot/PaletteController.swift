@@ -527,7 +527,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         switch outcome {
         case .pasted: nil
         case .copiedOnly(.accessibilityMissing):
-            "Nur kopiert – zum Einfügen Bedienungshilfen im Menü erlauben."
+            "Nur kopiert – zum Einfügen Bedienungshilfen unter Einstellungen erlauben."
         case .copiedOnly(.noTargetApp): "Nur kopiert – keine andere App im Vordergrund."
         case .copiedOnly(.focusNotReturned):
             "Nur kopiert – die vorherige App ließ sich nicht aktivieren."

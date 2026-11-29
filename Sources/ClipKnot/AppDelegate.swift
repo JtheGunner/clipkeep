@@ -24,11 +24,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Lives as long as the app: copies are appended to it while sequence mode is on.
     private let pasteQueue = PasteQueue()
     private let systemContext = SystemContext()
+    private let launchAtLogin = LaunchAtLoginController(service: SystemLoginItemService())
+    /// Built once the capture is running; handed to the main window when the database is open.
+    private var settingsServices = SettingsServices()
     private let secretNotifier = SecretNotifier()
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         // Before anything reads a preference: settings changed under Clipkeep stay as they were.
-        let carriedOver = LegacyDefaultsMigration(keys: [StatusItemController.readsSafariKey]).run()
+        let carriedOver = LegacyDefaultsMigration(keys: [SafariContextSetting.key]).run()
         if !carriedOver.isEmpty {
             Self.logger.info(
                 "Carried over Clipkeep preferences: \(carriedOver.joined(separator: ", "), privacy: .public)"
@@ -45,11 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let menuController = MainMenuController(coordinator: mainWindowCoordinator)
         mainMenuController = menuController
         NSApp.mainMenu = menuController.makeMainMenu()
-        statusItemController = StatusItemController(
-            launchAtLogin: LaunchAtLoginController(service: SystemLoginItemService()),
-            systemContext: systemContext,
-            mainWindow: mainWindowCoordinator
-        )
+        statusItemController = StatusItemController(mainWindow: mainWindowCoordinator)
         startCapture()
     }
 
@@ -174,7 +173,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         store: store, secretSink: parker,
                         contextDetails: ContextReader(
                             environment: systemContext.environment,
-                            readsSafari: { StatusItemController.readsSafari }),
+                            readsSafari: { SafariContextSetting.isEnabled }),
                         control: control, snippets: snippetCapture, limits: captureLimits,
                         onRecorded: { pasteQueue.appendCopy($0) },
                         onImageRecorded: { imageTextWorker.schedule(contentID: $0.contentID) }),
@@ -275,16 +274,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.watcher = watcher
         self.bitwarden = bitwarden
         statusItemController?.attach(control: control)
-        statusItemController?.attach(appearance: AppearanceWindowController())
-        statusItemController?.attach(snippetControl: snippetControl)
-        statusItemController?.attach(pasteControl: pasteControl)
-        statusItemController?.attach(captureLimits: captureLimits)
-        statusItemController?.attach(imageText: imageText)
-        statusItemController?.onImageTextEnabled = { imageTextWorker.startBackfill(after: .zero) }
-        statusItemController?.attach(historyRetention: historyRetention)
-        statusItemController?.attach(snippetPromoter: snippetPromoter)
-        statusItemController?.attach(bitwarden: bitwarden)
-        statusItemController?.attach(secrets: secrets)
         let palette = PaletteController(
             history: search, snippets: SnippetPaletteSearch(store: snippets),
             templates: TemplatePaletteSearch(store: templates), queue: pasteQueue,
@@ -307,11 +296,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotKeys.bind(.pastePreviousItem) { [weak quickPaste] in quickPaste?.pastePrevious() }
         hotKeys.bind(.pasteWithLastFilter) { [weak quickPaste] in quickPaste?.pasteWithLastFilter()
         }
-        statusItemController?.attach(queueController: queueController)
-        statusItemController?.attach(palette: palette)
-        statusItemController?.attach(
-            hotKeys: hotKeys, shortcutsWindow: ShortcutsWindowController(registry: hotKeys),
-            quickPaste: quickPaste)
+        let shortcutsWindow = ShortcutsWindowController(registry: hotKeys)
+        settingsServices = SettingsServices(
+            capture: control, limits: captureLimits, retention: historyRetention,
+            paste: pasteControl, snippetCapture: snippetControl, queue: pasteQueue,
+            imageText: SettingsServices.ImageTextAccess(
+                isEnabled: { imageText.control.isEnabled },
+                setEnabled: { try imageText.setEnabled($0) }),
+            appearance: SettingsServices.AppearanceAccess(
+                current: { Theme.settings }, update: { try Theme.update($0) }),
+            launchAtLogin: launchAtLogin, promoter: snippetPromoter, secrets: secrets,
+            bitwarden: bitwarden, systemContext: systemContext,
+            readsSafariKey: SafariContextSetting.key,
+            onPauseChanged: { [weak self] in self?.statusItemController?.updateIcon() },
+            onShowQueue: { [weak palette] in palette?.show(mode: .queue) },
+            onShowPalette: { [weak palette] in palette?.show() },
+            onShowShortcuts: { shortcutsWindow.show() },
+            onShowFilterEditor: { [weak self] in self?.filterEditor?.show() },
+            onImageTextEnabled: { imageTextWorker.startBackfill(after: .zero) })
     }
 
     /// Opens the stored sticky notes and enables the menu items and the shortcut for new ones.
@@ -327,9 +329,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func databaseOpened(
         _ database: Database, history: HistoryServices, importer: TextImporter
     ) {
-        let services = AppServices(database: database, history: history, importer: importer)
+        let services = AppServices(
+            database: database, history: history, importer: importer, settings: settingsServices)
         mainWindowCoordinator.services.markReady(services)
-        statusItemController?.enableDatabaseAreas()
         notes?.attach(area: services.notes)
         let filters = CustomFilterStore(settings: SettingsStore(database: database))
         let load: () -> [CustomFilter] = { (try? filters.load().filters) ?? [] }
@@ -337,7 +339,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         customFilters = load
         let filterEditor = FilterEditorWindowController(store: filters)
         self.filterEditor = filterEditor
-        statusItemController?.attach(filterEditor: filterEditor)
     }
 
     private func captureFailed(_ error: Error) {

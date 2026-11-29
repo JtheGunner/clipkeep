@@ -54,13 +54,6 @@ final class HotKeyRegistry {
         hotKeys[action] != nil
     }
 
-    /// "Base (⌃⌥V)", or a hint that another app holds the combination.
-    func menuTitle(_ base: String, for action: ShortcutAction) -> String {
-        let display = configuration.shortcut(for: action).display
-        return isRegistered(action)
-            ? "\(base) (\(display))" : "\(base) (Kurzbefehl \(display) ist belegt)"
-    }
-
     /// Moves the action to `shortcut` and saves it. Nothing changes when this throws.
     func change(_ action: ShortcutAction, to shortcut: KeyShortcut) throws(ShortcutChangeError) {
         let previous = configuration

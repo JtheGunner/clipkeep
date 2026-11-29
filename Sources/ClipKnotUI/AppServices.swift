@@ -11,11 +11,13 @@ public final class AppServices: Sendable {
     public let notes: NotesAreaModel
     let history: HistoryModel
     let importer: ImportModel
+    let settings: SettingsModel
 
     @MainActor
     public init(
         database: Database, history historyServices: HistoryServices = HistoryServices(),
-        importer textImporter: TextImporter? = nil
+        importer textImporter: TextImporter? = nil,
+        settings settingsServices: SettingsServices = SettingsServices()
     ) {
         self.database = database
         templates = TemplatesModel(store: TemplateStore(database: database))
@@ -25,6 +27,7 @@ public final class AppServices: Sendable {
         importer = ImportModel(
             importer: textImporter ?? TextImporter(database: database, secretSink: nil),
             remover: ImportRemover(database: database))
+        settings = SettingsModel(services: settingsServices)
         history = HistoryModel(database: database, services: historyServices)
         history.onExported = { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
     }
