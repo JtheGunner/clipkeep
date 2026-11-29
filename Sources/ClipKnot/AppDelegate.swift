@@ -16,7 +16,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var watcher: ClipboardWatcher?
     private var bitwarden: BitwardenSync?
     private var palette: PaletteController?
-    private var importer: ImportWindowController?
     private var paletteHotKey: GlobalHotKey?
     private var snippetHotKey: GlobalHotKey?
     private var notes: NotesController?
@@ -199,6 +198,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let loadFlavours: @Sendable (Int64) throws -> [String: Data] = {
                     try flavourStore.flavours(contentID: $0)
                 }
+                let textImporter = TextImporter(
+                    database: database,
+                    // Its own parker: an import of many secrets must not raise one
+                    // notification per secret.
+                    secretSink: SecretParker(
+                        database: database,
+                        store: ContentStore(database: database, sessions: nil),
+                        vault: vault,
+                        onError: { error in
+                            Self.logger.error(
+                                "Parking an imported secret failed: \(String(describing: error), privacy: .public)"
+                            )
+                        }))
                 await self?.captureStarted(
                     watcher, control: control, snippetControl: snippetControl,
                     pasteControl: pasteControl, captureLimits: captureLimits,
@@ -211,28 +223,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     snippets: snippetStore,
                     templates: TemplateStore(database: database),
                     snippetPromoter: snippetPromoter,
-                    appearance: AppearanceStore(settings: SettingsStore(database: database)),
-                    importer: ImportWindowController(
-                        remover: ImportRemover(database: database),
-                        importer: TextImporter(
-                            database: database,
-                            // Its own parker: an import of many secrets must not raise one
-                            // notification per secret.
-                            secretSink: SecretParker(
-                                database: database,
-                                store: ContentStore(database: database, sessions: nil),
-                                vault: vault,
-                                onError: { error in
-                                    Self.logger.error(
-                                        "Parking an imported secret failed: \(String(describing: error), privacy: .public)"
-                                    )
-                                }))))
+                    appearance: AppearanceStore(settings: SettingsStore(database: database)))
                 await self?.notesAvailable(NoteStore(database: database))
                 await self?.databaseOpened(
                     database,
                     history: HistoryServices(
                         secrets: parker, bitwarden: bitwarden, promoter: snippetPromoter,
-                        loadImage: loadImage, loadFlavours: loadFlavours))
+                        loadImage: loadImage, loadFlavours: loadFlavours),
+                    importer: textImporter)
             } catch {
                 Self.logger.error(
                     "Capture disabled: \(String(describing: error), privacy: .public)")
@@ -263,8 +261,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         snippets: SnippetStore,
         templates: TemplateStore,
         snippetPromoter: SnippetPromoter,
-        appearance: AppearanceStore,
-        importer: ImportWindowController
+        appearance: AppearanceStore
     ) {
         Theme.configure(store: appearance)
         self.watcher = watcher
@@ -280,8 +277,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItemController?.attach(snippetPromoter: snippetPromoter)
         statusItemController?.attach(bitwarden: bitwarden)
         statusItemController?.attach(secrets: secrets)
-        self.importer = importer
-        statusItemController?.attach(importer: importer)
         let palette = PaletteController(
             history: search, snippets: SnippetPaletteSearch(store: snippets),
             templates: TemplatePaletteSearch(store: templates), queue: pasteQueue,
@@ -334,10 +329,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Tells the main window that its areas can read and write.
-    private func databaseOpened(_ database: Database, history: HistoryServices) {
-        let services = AppServices(database: database, history: history)
+    private func databaseOpened(
+        _ database: Database, history: HistoryServices, importer: TextImporter
+    ) {
+        let services = AppServices(database: database, history: history, importer: importer)
         mainWindowCoordinator.services.markReady(services)
-        statusItemController?.enableHistory()
+        statusItemController?.enableDatabaseAreas()
         notes?.attach(area: services.notes)
     }
 

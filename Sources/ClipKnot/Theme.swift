@@ -19,7 +19,6 @@ enum Metrics {
 
     enum Radius {
         static let panel: CGFloat = 12
-        static let card: CGFloat = 10
     }
 
     enum Row {
@@ -35,18 +34,12 @@ enum Metrics {
 
     enum Pane {
         static let parentIconSize: CGFloat = 15
-        static let sampleMinHeight: CGFloat = 180
     }
 
     enum Window {
-        static let importer = NSSize(width: 640, height: 520)
-        static let importerMin = NSSize(width: 520, height: 400)
         static let settings = NSSize(width: 360, height: 220)
         static let paletteWidth: CGFloat = 640
     }
-
-    /// Inner margin of the text in a card.
-    static let cardTextInset = NSSize(width: Space.m, height: Space.s)
 }
 
 /// The look the user chose: accent colour, text size, row density and light/dark. Changes apply to
@@ -137,37 +130,7 @@ enum Typography {
 
     static var paletteInput: NSFont { NSFont.systemFont(ofSize: size(18)) }
     static var paletteTitle: NSFont { NSFont.systemFont(ofSize: size(14)) }
-    static var sectionTitle: NSFont { NSFont.boldSystemFont(ofSize: size(13)) }
-    static var detail: NSFont { NSFont.systemFont(ofSize: size(12)) }
     static var caption: NSFont { NSFont.systemFont(ofSize: size(11)) }
-    static var monoSmall: NSFont {
-        NSFont.monospacedSystemFont(ofSize: size(11), weight: .regular)
-    }
-}
-
-/// A view filled with a dynamic colour that follows light and dark appearance.
-final class BackgroundView: NSView {
-    private let color: NSColor
-
-    init(color: NSColor, cornerRadius: CGFloat = 0) {
-        self.color = color
-        super.init(frame: .zero)
-        wantsLayer = true
-        layer?.cornerRadius = cornerRadius
-        layer?.masksToBounds = cornerRadius > 0
-    }
-
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) is not used")
-    }
-
-    override var wantsUpdateLayer: Bool { true }
-
-    override func updateLayer() {
-        effectiveAppearance.performAsCurrentDrawingAppearance {
-            layer?.backgroundColor = color.cgColor
-        }
-    }
 }
 
 /// SF Symbols used across the windows.

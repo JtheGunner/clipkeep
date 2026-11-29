@@ -78,7 +78,6 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let pasteboardsItem = NSMenuItem()
     private let importItem = NSMenuItem()
     private let removeImportItem = NSMenuItem()
-    private var importer: ImportWindowController?
     private let exceptionsItem = NSMenuItem()
     private var secrets: SecretParker?
     private var control: CaptureControl?
@@ -772,23 +771,19 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         mainWindow.show(mainWindow.state.selectedArea)
     }
 
-    /// The history area can read the database once it is open.
-    func enableHistory() {
+    /// The areas that read the database can be opened once it is open.
+    func enableDatabaseAreas() {
         historyItem.isEnabled = true
-    }
-
-    func attach(importer: ImportWindowController) {
-        self.importer = importer
         importItem.isEnabled = true
         removeImportItem.isEnabled = true
     }
 
     @objc private func openImport() {
-        DispatchQueue.main.async { [importer] in importer?.start() }
+        DispatchQueue.main.async { [mainWindow] in mainWindow.show(.importer) }
     }
 
     @objc private func openImportRemoval() {
-        DispatchQueue.main.async { [importer] in importer?.removeImports() }
+        DispatchQueue.main.async { [mainWindow] in mainWindow.show(.importer) }
     }
 
     @objc private func openHistory() {

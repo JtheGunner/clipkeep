@@ -39,10 +39,10 @@ Everything stays on your Mac. There is no cloud, no account and no AI at runtime
 | 🖋️ | Formatting | A text copied from a document or page keeps its RTF and HTML next to the plain text; pasting from the palette or copying from the history area puts both on the clipboard, so a word processor gets the formatted text and a terminal the plain one. «Plain Text» in the filter menu pastes without formatting. Search and duplicates stay on the plain text. The formatting is encrypted with the rest, limited in size, and dropped for the whole copy if the markup looks like it holds a secret |
 | 🔎 | Text in images | The text in a captured image is read on the device (Vision, German and English, no network) and becomes searchable; the entry shows «Text aus Bild» in the palette and the history. «Text in Bildern erkennen» in the menu switches it off and deletes the recognised text. The text passes a stricter secret check than copied text and your ignore rules; if it matches, no text is stored for that image |
 | 🔐 | Secret handling | Detected secrets are moved to the Keychain; the history keeps only a placeholder |
-| 🎨 | Appearance | «Erscheinungsbild …» in the menu sets light, dark or system, accent colour (tints the type icons in the palette only), text size and row density; the palette and the import window follow at once (the areas of the main window use the system look), «Zurücksetzen» restores the defaults |
+| 🎨 | Appearance | «Erscheinungsbild …» in the menu sets light, dark or system, accent colour (tints the type icons in the palette only), text size and row density; the palette follows at once (the areas of the main window use the system look), «Zurücksetzen» restores the defaults |
 | 🗒️ | Sticky notes | «Neue Notiz» in the menu or <kbd>⌃</kbd><kbd>⌥</kbd><kbd>K</kbd> puts a floating note above other windows; move it by its background, resize it at the edges. Bold, italic, bullet lists, checklists (☐ / ☑, click the box to tick; Return continues the list) and simple tables, in one of five colours. The close button hides a note, «Alle Notizen anzeigen» brings hidden ones back, the trash button deletes. Content, position, size and colour are stored as RTF in the encrypted database and restored at launch (a note that would be off-screen after a display change moves onto the main screen). Notes live in their own table: they are not part of the clipboard history, search, export or cleanup. Limitation: a table is a tab-separated block with tab stops (columns do not wrap or resize), not a real table object, and a checklist is a text marker line, not a control |
 | ⏸️ | Control | Pause capture, ignore apps, add content rules, set trimming and minimum / maximum length |
-| 📥 | Import | Split a text file into entries, dated by its date headings («Textdatei importieren …»); an import can be deleted again («Import löschen …») |
+| 📥 | Import | Split a text file into entries, dated by its date headings (the Import area of the main window, also reached with «Textdatei importieren …»); an import can be deleted again in the same area, with undo |
 | 📤 | Export | A session, a topic or a day as Markdown |
 | 🧹 | Upkeep | Sessions, topics and ranking are maintained in the background |
 
@@ -134,7 +134,7 @@ The old data is never deleted or changed, so Clipkeep keeps working. Each step r
 > [!WARNING]
 > Do not run `brew uninstall --zap --cask clipkeep` before ClipKnot has migrated. The zap removes `~/Library/Application Support/Clipkeep/`, which is where the migration copies from.
 
-Bitwarden notes that Clipkeep created are still recognised, and files imported in Clipkeep can still be removed with "Import löschen …" in the menu.
+Bitwarden notes that Clipkeep created are still recognised, and files imported in Clipkeep can still be removed in the Import area.
 
 If the migration cannot finish, the menu shows a message and nothing is copied or installed:
 
