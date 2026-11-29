@@ -10,6 +10,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - The two migration key errors ("Schlüssel passt nicht", "Schlüssel fehlt") no longer fill the menu with a 200-character line. The menu shows a short title ending in "Details …"; clicking it opens a dialog with the full explanation and the recovery steps.
 
+### Fixed
+
+- A declined Keychain prompt for the previous version's parked secrets is no longer repeated. ClipKnot asks once per start; after a refusal the vault stays unusable until the next start, so macOS does not prompt again for every detected secret. As before, nothing is cached as empty and the new Keychain item is not created. A detected secret that cannot be parked is not stored, and a notification now says so ("Secret nicht gesichert").
+- A `{{clipboard}}` template field stays empty when the clipboard is marked concealed or transient (for example by a password manager), not only when the secret detector flags the text. The check shares one list of markers with the clipboard backup of palette pastes.
+
 ## [0.3.0] - 2026-11-29
 
 ### Added
