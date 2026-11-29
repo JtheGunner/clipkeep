@@ -12,7 +12,7 @@ struct EntryInfo: Equatable {
 
     /// The session of the newest copy and the topic it belongs to.
     struct Session: Equatable {
-        let change: String
+        let change: String?
         let topic: Topic?
     }
 

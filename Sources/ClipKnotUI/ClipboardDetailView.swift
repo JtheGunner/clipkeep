@@ -27,17 +27,13 @@ struct ClipboardDetailView: View {
                         monospaced: true)
                 }
                 .frame(minHeight: 80)
-                Group {
-                    if let info = model.info(
-                        imageSize: model.detail?.preview == .image ? imageSize : nil)
-                    {
-                        EntryInfoView(info: info)
-                            .padding(.top, AreaSpacing.section)
-                    } else {
-                        Color.clear
-                    }
+                if let info = model.info(
+                    imageSize: model.detail?.preview == .image ? imageSize : nil)
+                {
+                    EntryInfoView(info: info)
+                        .padding(.top, AreaSpacing.section)
+                        .frame(minHeight: 80, idealHeight: 180)
                 }
-                .frame(minHeight: 80, idealHeight: 180)
             }
         }
         .padding(.top, AreaSpacing.paneTop)

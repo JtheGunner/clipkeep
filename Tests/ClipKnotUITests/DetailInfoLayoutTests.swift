@@ -80,4 +80,14 @@ import Testing
         #expect(info.olderOccurrences == 4)
         #expect(info.occurrences.first?.app == "Mail")
     }
+
+    @Test func aTopicWithoutSessionChangeStillGivesTheSessionSection() {
+        let topic = EntryInfo.topic(label: "Swift", reason: "von Hand", isManual: true)
+        let info = EntryInfo(
+            entry: detail(occurrences: []),
+            session: EntryInfo.Session(change: nil, topic: topic))
+        #expect(info.hasSessionSection)
+        #expect(info.topic == topic)
+        #expect(info.sections == [.session])
+    }
 }

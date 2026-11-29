@@ -340,6 +340,102 @@ import Testing
         #expect(info.hasSessionSection)
     }
 
+    @Test func theInfoListsEveryOccurrenceWithItsOwnPlace() throws {
+        let fixture = try Fixture()
+        let base = Date().addingTimeInterval(-600)
+        let contexts = [
+            CopyContext(appName: "Safari", windowTitle: nil, url: "https://a.b"),
+            CopyContext(appName: "Xcode", windowTitle: "Main.swift", url: nil),
+            CopyContext(appName: nil, windowTitle: nil, url: nil),
+        ]
+        for (index, context) in contexts.enumerated() {
+            _ = try fixture.store.record(
+                text: "Hallo", copiedAt: base.addingTimeInterval(Double(index) * 60),
+                context: context)
+        }
+        fixture.model.open()
+        fixture.model.selectRow(fixture.model.rows.first?.id)
+        let info = try #require(fixture.model.info(imageSize: nil))
+        #expect(info.facts == ["3× kopiert"])
+        #expect(info.occurrences.count == 3)
+        #expect(Set(info.occurrences.map(\.place)) == ["https://a.b", "Main.swift", nil])
+        #expect(Set(info.occurrences.map(\.app)) == ["Safari", "Xcode", nil])
+    }
+
+    @Test func theInfoListsRecognisedEntitiesAndTheScore() throws {
+        let fixture = try Fixture()
+        try fixture.copy(["Siehe https://example.com/doku"])
+        fixture.model.open()
+        fixture.model.selectRow(fixture.model.rows.first?.id)
+        let detail = try #require(fixture.model.detail)
+        let info = try #require(fixture.model.info(imageSize: nil))
+        #expect(!info.entities.isEmpty)
+        #expect(
+            info.entities.map(\.value) == detail.entities.map(\.value))
+        #expect(
+            info.entities.map(\.kind)
+                == detail.entities.map { ClipboardFormat.entityKindName($0.kind) })
+        let score = try #require(detail.score)
+        #expect(info.scoreLines == ClipboardFormat().scoreLines(score))
+        #expect(info.sections.contains(.entities))
+        #expect(info.sections.contains(.score))
+    }
+
+    @Test func theInfoJoinsWindowTitleAndUrlAsThePlace() throws {
+        let fixture = try Fixture()
+        let cases: [(String, String?, String?, String?)] = [
+            ("nur Titel", "Docs", nil, "Docs"),
+            ("nur URL", nil, "https://a.b", "https://a.b"),
+            ("beides", "Docs", "https://a.b", "Docs · https://a.b"),
+        ]
+        for (index, entry) in cases.enumerated() {
+            _ = try fixture.store.record(
+                text: entry.0, copiedAt: Date().addingTimeInterval(Double(-600 + index * 60)),
+                context: CopyContext(appName: nil, windowTitle: entry.1, url: entry.2))
+        }
+        fixture.model.open()
+        for entry in cases {
+            let row = try #require(fixture.model.rows.first { $0.row.title.hasPrefix(entry.0) })
+            fixture.model.selectRow(row.id)
+            #expect(fixture.model.info(imageSize: nil)?.occurrences.first?.place == entry.3)
+        }
+    }
+
+    @Test func theTopicOfTheSessionReachesTheInfo() throws {
+        let fixture = try Fixture()
+        try clusteredTopics(fixture)
+        fixture.model.open()
+        let row = try #require(fixture.model.rows.first { $0.row.title.contains("swift actor") })
+        fixture.model.selectRow(row.id)
+        let info = try #require(fixture.model.info(imageSize: nil))
+        let topic = try #require(info.topic)
+        #expect(topic.label.contains("swift"))
+        #expect(!topic.isManual)
+        #expect(!topic.reason.isEmpty)
+    }
+
+    @Test func aSessionThatCannotBeFoundLeavesTheInfoWithoutSessionSection() throws {
+        let fixture = try Fixture()
+        try fixture.copy(["Hallo"])
+        try fixture.database.write { try $0.execute("DELETE FROM sessions") }
+        fixture.model.open()
+        fixture.model.selectRow(fixture.model.rows.first?.id)
+        let info = try #require(fixture.model.info(imageSize: nil))
+        #expect(!info.hasSessionSection)
+        #expect(!info.sections.contains(.session))
+    }
+
+    @Test func aFailingTopicReadLeavesTheInfoWithoutSessionSection() throws {
+        let fixture = try Fixture()
+        try fixture.copy(["Hallo"])
+        try fixture.database.write { try $0.execute("DROP TABLE topics") }
+        fixture.model.open()
+        fixture.model.selectRow(fixture.model.rows.first?.id)
+        let info = try #require(fixture.model.info(imageSize: nil))
+        #expect(!info.hasSessionSection)
+        #expect(info.occurrences.count == 1)
+    }
+
     @Test func aTopicReasonSplitsIntoTextAndSimilarity() {
         let topic = EntryInfo.topic(
             label: "Swift",
