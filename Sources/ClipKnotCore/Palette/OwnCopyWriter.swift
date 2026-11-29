@@ -45,6 +45,25 @@ public struct OwnCopyWriter: @unchecked Sendable {
         CaptureConfiguration.markerTypes.filter { $0.value == .concealed || $0.value == .transient }
             .keys)
 
+    /// Whether any of the types is a concealed or transient marker. The one check shared by the
+    /// backup and by everything else that reads the clipboard text on the user's behalf.
+    static func hasNoBackupMarker(in types: [NSPasteboard.PasteboardType]) -> Bool {
+        types.contains { noBackupTypes.contains($0.rawValue) }
+    }
+
+    /// The clipboard text, or nil when it is absent, marked concealed or transient, or flagged
+    /// by the secret detector: text that must not be shown or copied along quietly.
+    public static func shareableText(
+        on pasteboard: NSPasteboard = .general, detector: SecretDetector = SecretDetector()
+    ) -> String? {
+        let items = pasteboard.pasteboardItems ?? []
+        guard !items.contains(where: { hasNoBackupMarker(in: $0.types) }),
+            let text = pasteboard.string(forType: .string),
+            !detector.containsSecret(in: text)
+        else { return nil }
+        return text
+    }
+
     /// Remembers every type of every item currently on the pasteboard. A pasteboard holding
     /// concealed or transient content (a password manager's copy, a ClipKnot secret) is not
     /// backed up at all: restoring it would expose the secret as a normal item and defeat its
@@ -54,8 +73,8 @@ public struct OwnCopyWriter: @unchecked Sendable {
     public func backup() -> ClipboardBackup {
         let current = pasteboard.pasteboardItems ?? []
         let carriesSecret = current.contains { item in
-            item.types.contains { type in
-                if Self.noBackupTypes.contains(type.rawValue) { return true }
+            if Self.hasNoBackupMarker(in: item.types) { return true }
+            return item.types.contains { type in
                 guard let data = item.data(forType: type),
                     let text = String(data: data, encoding: .utf8)
                 else { return false }
