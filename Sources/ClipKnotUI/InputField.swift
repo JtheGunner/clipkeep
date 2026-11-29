@@ -12,6 +12,16 @@ import SwiftUI
 /// | Label to field, form rows        | 8 pt (HIG, Layout)          | 8 pt, by the stacks   |
 /// | Multi-line text (`NSTextView`)   | rounded 6 pt inset border   | `areaCard`, inset 4   |
 ///
+/// The Apple values are taken from the Human Interface Guidelines and the AppKit standard fields;
+/// they were not measured on a device.
+///
+/// Every single-line field is a capsule, not only the search ones: the ticket asks explicitly for
+/// the look of the search bars.
+///
+/// Exception: the shortcut prompt in the `NSAlert` of `PaletteController` keeps a plain
+/// `NSTextField`. An alert accessory view is AppKit, and that field is the Apple system field
+/// these metrics are compared with.
+///
 /// Colors are out of scope here and stay as they were: a quaternary fill like the toolbar search.
 enum InputMetrics {
     static let fieldHeight: CGFloat = 22
@@ -32,7 +42,13 @@ struct InputField: View {
     var clearTitle = "Eingabe löschen"
     /// A fixed width; `nil` lets the field fill the space it is offered.
     var width: CGFloat?
+    /// Text font; `nil` keeps the system body font.
+    var font: Font?
     var focus: FocusState<Bool>.Binding?
+    /// Focus by name, for forms with several fields: the field is focused while the binding
+    /// holds `focusName`. The focus sits on the inner field, not on the capsule container.
+    var namedFocus: FocusState<String?>.Binding?
+    var focusName: String?
 
     var body: some View {
         HStack(spacing: InputMetrics.iconSpacing) {
@@ -64,9 +80,12 @@ struct InputField: View {
             }
         }
         .textFieldStyle(.plain)
+        .font(font)
         .accessibilityLabel(prompt)
         if let focus {
             field.focused(focus)
+        } else if let namedFocus, let focusName {
+            field.focused(namedFocus, equals: focusName)
         } else {
             field
         }

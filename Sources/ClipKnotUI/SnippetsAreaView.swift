@@ -242,7 +242,7 @@ struct SnippetsAreaView: View {
                 }
                 InputField(
                     text: $model.commentDraft, prompt: "Kommentar hinzufügen",
-                    focus: $commentFocused
+                    font: AreaFont.detail, focus: $commentFocused
                 )
                 .onSubmit { model.commitComment() }
                 if isEditing {

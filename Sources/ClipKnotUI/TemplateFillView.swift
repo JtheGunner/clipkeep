@@ -26,8 +26,9 @@ public struct TemplateFillView: View {
         switch field.kind {
         case .text, .clipboard:
             LabeledContent(field.name) {
-                InputField(text: entry.text, prompt: field.name)
-                    .focused($focusedField, equals: field.name)
+                InputField(
+                    text: entry.text, prompt: field.name,
+                    namedFocus: $focusedField, focusName: field.name)
             }
         case .choice(let options):
             Picker(field.name, selection: entry.text) {
