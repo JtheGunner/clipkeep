@@ -175,6 +175,46 @@ public final class SnippetsModel {
         notice = message
     }
 
+    /// Replaces the text of the shown variant. Returns why it was refused, or nil when it was
+    /// stored. The selection and the chosen variant stay.
+    public func saveEditedText(_ text: String) -> String? {
+        guard let snippet = selected else { return "Kein Snippet ausgewählt." }
+        commitComment()
+        let outcome: SnippetTextEditOutcome
+        do {
+            let variantID: Int64
+            if variants.indices.contains(variantIndex) {
+                variantID = variants[variantIndex].id
+            } else if let only = try store.variants(of: snippet.id).first {
+                variantID = only.id
+            } else {
+                return "Das Snippet existiert nicht mehr."
+            }
+            outcome = try creator.editText(ofVariant: variantID, to: text)
+        } catch {
+            Self.logger.error(
+                "Editing a snippet failed: \(String(describing: error), privacy: .public)")
+            return "Das Snippet konnte nicht gespeichert werden."
+        }
+        switch outcome {
+        case .saved: break
+        case .empty: return "Der Text ist leer."
+        case .tooLarge: return "Der Text ist zu gross für ein Snippet."
+        case .residualSecret:
+            return "Der Text enthält ein Geheimnis, das nicht entfernt werden konnte."
+        case .duplicate: return "Eine andere Variante dieses Snippets hat genau diesen Text."
+        case .differentShape:
+            return
+                "Die Änderung verändert den Aufbau des Snippets so stark, dass der Text nicht mehr zu seinen anderen Varianten passt. Lege dafür ein neues Snippet an."
+        case .shapeTaken:
+            return "Ein anderes Snippet hat schon diesen Aufbau. Lösche eines von beiden."
+        case .notFound: return "Das Snippet existiert nicht mehr."
+        }
+        load(selecting: snippet.id)
+        loadVariants(of: selected)
+        return nil
+    }
+
     /// Adds a snippet by hand. Returns why it was refused, or nil when it was stored or joined an
     /// existing one. The filters are cleared so the new snippet cannot be hidden by them.
     public func create(text: String, language: SnippetLanguage, comment: String) -> String? {

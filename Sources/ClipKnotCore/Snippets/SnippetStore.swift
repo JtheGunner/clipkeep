@@ -282,6 +282,57 @@ public struct SnippetStore: Sendable {
         }
     }
 
+    /// Replaces the text of one variant and keeps the snippet's aggregates and search text in
+    /// step. The text must be new among all variants. A snippet with several variants keeps its
+    /// structure (`SnippetShape`); one with a single variant may take a new structure as long
+    /// as no other snippet has it. Internal on purpose: the app edits through
+    /// `SnippetCreator.editText`, which anonymises the text first.
+    func replaceText(ofVariant id: Int64, with text: String) throws -> SnippetTextEditOutcome {
+        let hash = ContentHashing.exactHash(text)
+        return try database.write { connection in
+            let current = try connection.query(
+                "SELECT snippet_id, hash FROM snippet_variants WHERE id = ?", [.int(id)]
+            ) { ($0.int(0), $0.text(1)) }
+            guard let (snippetID, currentHash) = current.first else { return .notFound }
+            if currentHash == hash { return .saved }
+            let taken = try connection.query(
+                "SELECT 1 FROM snippet_variants WHERE hash = ?", [.text(hash)]
+            ) { $0.int(0) }
+            guard taken.isEmpty else { return .duplicate }
+
+            let owner = try connection.query(
+                "SELECT language, shape_hash FROM snippets WHERE id = ?", [.int(snippetID)]
+            ) { ($0.text(0), $0.text(1)) }
+            guard let (languageName, shapeHash) = owner.first,
+                let language = SnippetLanguage(rawValue: languageName)
+            else { return .notFound }
+            let newShape = SnippetShape.hash(of: text, language: language)
+            if newShape != shapeHash {
+                let siblings =
+                    try connection.query(
+                        "SELECT count(*) FROM snippet_variants WHERE snippet_id = ?",
+                        [.int(snippetID)]
+                    ) { $0.int(0) }.first ?? 0
+                guard siblings <= 1 else { return .differentShape }
+                let sameShape = try connection.query(
+                    "SELECT 1 FROM snippets WHERE language = ? AND shape_hash = ? AND id != ?",
+                    [.text(languageName), .text(newShape), .int(snippetID)]
+                ) { $0.int(0) }
+                guard sameShape.isEmpty else { return .shapeTaken }
+                try connection.execute(
+                    "UPDATE snippets SET shape_hash = ?, shape_version = ? WHERE id = ?",
+                    [.text(newShape), .int(Int64(SnippetShape.version)), .int(snippetID)])
+            }
+            // A text the user once deleted is wanted again when they type it in.
+            try connection.execute("DELETE FROM snippet_rejections WHERE hash = ?", [.text(hash)])
+            try connection.execute(
+                "UPDATE snippet_variants SET text = ?, hash = ? WHERE id = ?",
+                [.text(text), .text(hash), .int(id)])
+            try Self.refreshAggregates(connection, snippetID: snippetID)
+            return .saved
+        }
+    }
+
     public func count() throws -> Int {
         try database.read { connection in
             try connection.query("SELECT count(*) FROM snippets") { Int($0.int(0)) }.first ?? 0

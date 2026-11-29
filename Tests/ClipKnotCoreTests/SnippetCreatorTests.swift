@@ -256,6 +256,121 @@ import Testing
                 == .sql)
         #expect(fixture.creator.guessLanguage("hello there") == .shell)
     }
+
+    // MARK: - Editing the text
+
+    private func firstVariantID(_ fixture: Fixture) throws -> Int64 {
+        let snippet = try fixture.only()
+        return try #require(try fixture.snippets.variants(of: snippet.id).first).id
+    }
+
+    @Test func editingReplacesTheTextAndTheSearchIndex() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        _ = try fixture.creator.create(text: "ls -la /tmp/a", language: .shell, comment: nil)
+        let variantID = try firstVariantID(fixture)
+
+        let outcome = try fixture.creator.editText(ofVariant: variantID, to: "ls -la /tmp/b")
+
+        #expect(outcome == .saved)
+        let stored = try fixture.only()
+        #expect(stored.text == "ls -la /tmp/b")
+        #expect(try fixture.snippets.variants(of: stored.id).map(\.text) == ["ls -la /tmp/b"])
+        #expect(try fixture.snippets.search("tmp/b", limit: 10).count == 1)
+        #expect(try fixture.snippets.search("tmp/a", limit: 10).isEmpty)
+    }
+
+    @Test func editingAnonymisesAndRefusesAResidualSecret() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        _ = try fixture.creator.create(text: "ls -la /tmp/a", language: .shell, comment: nil)
+        let variantID = try firstVariantID(fixture)
+
+        let outcome = try fixture.creator.editText(
+            ofVariant: variantID, to: Self.secretShell)
+
+        if outcome == .saved {
+            #expect(!(try fixture.only().text.contains("hunter2hunter2")))
+        } else {
+            #expect(outcome == .residualSecret)
+            #expect(try fixture.only().text == "ls -la /tmp/a")
+        }
+    }
+
+    @Test(arguments: ["", "  \n "])
+    func editingToNothingIsRefused(text: String) throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        _ = try fixture.creator.create(text: "ls -la /tmp/a", language: .shell, comment: nil)
+        let variantID = try firstVariantID(fixture)
+        #expect(try fixture.creator.editText(ofVariant: variantID, to: text) == .empty)
+        #expect(try fixture.only().text == "ls -la /tmp/a")
+    }
+
+    @Test func editingToAnotherVariantsTextIsADuplicate() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        _ = try fixture.creator.create(text: "ls -la /tmp/a", language: .shell, comment: nil)
+        _ = try fixture.creator.create(text: "ls -la /tmp/b", language: .shell, comment: nil)
+        let snippet = try fixture.only()
+        let variants = try fixture.snippets.variants(of: snippet.id)
+        try #require(variants.count == 2)
+
+        let outcome = try fixture.creator.editText(
+            ofVariant: variants[0].id, to: variants[1].text)
+
+        #expect(outcome == .duplicate)
+        #expect(
+            Set(try fixture.snippets.variants(of: snippet.id).map(\.text))
+                == Set(variants.map(\.text)))
+    }
+
+    @Test func aSnippetWithSeveralVariantsKeepsItsShape() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        _ = try fixture.creator.create(text: "ls -la /tmp/a", language: .shell, comment: nil)
+        _ = try fixture.creator.create(text: "ls -la /tmp/b", language: .shell, comment: nil)
+        let snippet = try fixture.only()
+        let variantID = try #require(try fixture.snippets.variants(of: snippet.id).first).id
+
+        let outcome = try fixture.creator.editText(ofVariant: variantID, to: "rm -rf /tmp/a")
+
+        #expect(outcome == .differentShape)
+    }
+
+    @Test func aSingleVariantMayTakeANewShapeUnlessAnotherSnippetHasIt() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        _ = try fixture.creator.create(text: "ls -la /tmp/a", language: .shell, comment: nil)
+        _ = try fixture.creator.create(text: "ls -l /tmp/a", language: .shell, comment: nil)
+        let snippets = try fixture.snippets.list(limit: 10)
+        try #require(snippets.count == 2)
+        let short = try #require(snippets.first { $0.text.hasPrefix("ls -l ") })
+        let variantID = try #require(try fixture.snippets.variants(of: short.id).first).id
+
+        // Same structure as the other snippet: the two would merge, so it is refused.
+        #expect(
+            try fixture.creator.editText(ofVariant: variantID, to: "ls -la /tmp/zz") == .shapeTaken)
+        // A structure nobody has yet is fine for a snippet with a single text.
+        #expect(try fixture.creator.editText(ofVariant: variantID, to: "du -sh .") == .saved)
+        #expect(try fixture.creator.editText(ofVariant: 9_999, to: "x") == .notFound)
+    }
+
+    @Test func editingBringsBackATextTheUserDeletedBefore() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        _ = try fixture.creator.create(text: "ls -la /tmp/a", language: .shell, comment: nil)
+        let deleted = try fixture.only()
+        _ = try fixture.snippets.delete(id: deleted.id)
+        _ = try fixture.creator.create(text: "ls -la /tmp/b", language: .shell, comment: nil)
+        let variantID = try firstVariantID(fixture)
+
+        #expect(try fixture.creator.editText(ofVariant: variantID, to: "ls -la /tmp/a") == .saved)
+        #expect(try fixture.only().text == "ls -la /tmp/a")
+        let again = try fixture.snippets.add(
+            text: "ls -la /tmp/a", language: .shell, origin: .auto, appName: nil)
+        #expect(again != .rejected)
+    }
 }
 
 private enum CreatorTestError: Error {
