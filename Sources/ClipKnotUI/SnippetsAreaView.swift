@@ -39,12 +39,10 @@ struct SnippetsAreaView: View {
                         Text(SnippetsModel.languageName($0)).tag(SnippetLanguage?.some($0))
                     }
                 }
-                Picker("Thema", selection: $model.query.topic) {
-                    Text("Alle Themen").tag(String?.none)
-                    ForEach(model.topics, id: \.name) {
-                        Text("\($0.name) (\($0.count))").tag(String?.some($0.name))
-                    }
-                }
+                TopicPicker(
+                    options: model.topics.map { TopicOption(name: $0.name, count: $0.count) },
+                    selection: $model.query.topic
+                )
                 .help("Das Thema steht im Text: Programm, Tabelle oder Schlüssel")
                 Button("Snippet hinzufügen", systemImage: "plus") { showsCreateSheet = true }
                     .help("Ein Snippet von Hand hinzufügen")
