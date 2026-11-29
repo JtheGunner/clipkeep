@@ -15,8 +15,7 @@ struct NotesAreaView: View {
             detail
         }
         .toolbar {
-            ToolbarItemGroup {
-                HelpButton(text: HelpTexts.notes)
+            AreaToolbar(help: HelpTexts.notes) {
                 Button("Neue Notiz", systemImage: "plus") { model.createNote() }
             }
         }

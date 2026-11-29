@@ -22,7 +22,6 @@ struct SnippetsAreaView: View {
     @State private var editDraft = ""
     @State private var editError: String?
     @State private var editTarget: EditTarget?
-    @FocusState private var commentFocused: Bool
 
     var body: some View {
         AreaColumns(area: "snippets") {
@@ -31,27 +30,28 @@ struct SnippetsAreaView: View {
             detail
         }
         .toolbar {
-            ToolbarItemGroup {
-                HelpButton(text: HelpTexts.snippets)
-                Picker("Sprache", selection: $model.query.language) {
-                    Text("Alle Sprachen").tag(SnippetLanguage?.none)
-                    ForEach(SnippetLanguage.allCases, id: \.self) {
-                        Text(SnippetsModel.languageName($0)).tag(SnippetLanguage?.some($0))
+            AreaToolbar(
+                search: AreaToolbarSearch(text: $model.query.text, prompt: "Snippets durchsuchen"),
+                help: HelpTexts.snippets,
+                actions: {
+                    Button("Snippet hinzufügen", systemImage: "plus") { showsCreateSheet = true }
+                        .help("Ein Snippet von Hand hinzufügen")
+                },
+                filters: {
+                    Picker("Sprache", selection: $model.query.language) {
+                        Text("Alle Sprachen").tag(SnippetLanguage?.none)
+                        ForEach(SnippetLanguage.allCases, id: \.self) {
+                            Text(SnippetsModel.languageName($0)).tag(SnippetLanguage?.some($0))
+                        }
                     }
-                }
-                Picker("Thema", selection: $model.query.topic) {
-                    Text("Alle Themen").tag(String?.none)
-                    ForEach(model.topics, id: \.name) {
-                        Text("\($0.name) (\($0.count))").tag(String?.some($0.name))
-                    }
-                }
-                .help("Das Thema steht im Text: Programm, Tabelle oder Schlüssel")
-                Button("Snippet hinzufügen", systemImage: "plus") { showsCreateSheet = true }
-                    .help("Ein Snippet von Hand hinzufügen")
-            }
-            ToolbarItem {
-                ToolbarSearchField(text: $model.query.text, prompt: "Snippets durchsuchen")
-            }
+                    .areaToolbarPicker()
+                    TopicPicker(
+                        options: model.topics.map { TopicOption(name: $0.name, count: $0.count) },
+                        selection: $model.query.topic
+                    )
+                    .areaToolbarPicker()
+                    .help("Das Thema steht im Text: Programm, Tabelle oder Schlüssel")
+                })
         }
         .sheet(isPresented: $showsCreateSheet) { SnippetCreateSheet(model: model) }
         .confirmationDialog("Snippet löschen?", isPresented: $confirmsDeletion) {
@@ -86,7 +86,6 @@ struct SnippetsAreaView: View {
                 model.setSort(first.key, ascending: first.order == .forward)
             }
         }
-        .onChange(of: commentFocused) { if !commentFocused { model.commitComment() } }
         // Another snippet or variant is another text: an edit in progress is dropped. The edit
         // remembers what it started on, so a menu that selects a row and then starts editing it
         // is not dropped by the selection change it caused itself.
@@ -245,11 +244,12 @@ struct SnippetsAreaView: View {
                         .help("Die Variante, die angezeigt und mit „Kopieren“ kopiert wird")
                     }
                 }
-                InputField(
-                    text: $model.commentDraft, prompt: "Kommentar hinzufügen",
-                    font: AreaFont.detail, focus: $commentFocused
-                )
-                .onSubmit { model.commitComment() }
+                InputTextArea(
+                    text: $model.commentDraft, accessibilityTitle: "Kommentar",
+                    minHeight: InputMetrics.commentHeight, maxHeight: InputMetrics.commentHeight,
+                    prompt: "Kommentar hinzufügen (⌘↩ speichert)",
+                    onSubmit: { model.commitComment() },
+                    onFocusChange: { focused in if !focused { model.commitComment() } })
                 if isEditing {
                     InputTextArea(
                         text: $editDraft, accessibilityTitle: "Text des Snippets",

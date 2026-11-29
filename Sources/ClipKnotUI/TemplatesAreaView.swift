@@ -16,8 +16,7 @@ struct TemplatesAreaView: View {
             editor
         }
         .toolbar {
-            ToolbarItemGroup {
-                HelpButton(text: HelpTexts.templatesHelp)
+            AreaToolbar(help: HelpTexts.templatesHelp) {
                 Button("Neues Template", systemImage: "plus") { model.startNew() }
             }
         }

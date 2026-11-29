@@ -52,8 +52,7 @@ public struct FilterEditorView: View {
         }
         .searchable(text: $model.search, placement: .sidebar, prompt: "Filter suchen")
         .toolbar {
-            ToolbarItemGroup {
-                HelpButton(text: HelpTexts.filters)
+            AreaToolbar(help: HelpTexts.filters) {
                 Button("Neuer Filter", systemImage: "plus") { model.startNew() }
                 Button("Importieren …", systemImage: "square.and.arrow.down") { importFile() }
                 Button("Exportieren …", systemImage: "square.and.arrow.up") { exportFile() }

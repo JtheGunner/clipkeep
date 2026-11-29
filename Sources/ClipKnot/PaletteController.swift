@@ -11,6 +11,18 @@ enum PaletteMode {
     case queue
 }
 
+/// The rounded bar behind the palette's search field. Its fill is resolved in `updateLayer`, so it
+/// follows a switch between light and dark without any extra bookkeeping.
+private final class PaletteFieldBar: NSView {
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            layer?.backgroundColor = NSColor.quaternaryLabelColor.cgColor
+        }
+    }
+}
+
 /// A panel that can take keyboard input without making ClipKnot the active app.
 private final class PalettePanel: NSPanel {
     /// Offered each key equivalent first; returns whether it handled the key.
@@ -30,7 +42,7 @@ private final class PalettePanel: NSPanel {
 /// Tab to switch between clipboard history, snippets and the paste queue, Command+Return to queue an
 /// entry, Command+Delete to delete a snippet or remove a queued entry.
 @MainActor
-final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataSource,
+final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSource,
     NSTableViewDelegate, NSWindowDelegate
 {
     private nonisolated static let logger = Logger(
@@ -55,8 +67,10 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     /// The app that was in front when the palette opened; Return pastes into it.
     private var pasteTarget: PasteTarget?
     private let panel: PalettePanel
-    private let field = NSSearchField()
+    private let field = NSTextField()
+    private let fieldBar = PaletteFieldBar()
     private let switcher = NSSegmentedControl()
+    private static var fieldHeight: CGFloat { Theme.controlHeight(Metrics.PaletteField.height) }
     private let table = PaletteTableView()
     private let imagePreview = PalettePreviewPanel()
     private var appearanceObserver: NSObjectProtocol?
@@ -134,8 +148,27 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         field.placeholderString = Self.placeholder(for: mode)
         field.font = Typography.paletteInput
         field.focusRingType = .none
+        field.isBordered = false
+        field.isBezeled = false
+        field.drawsBackground = false
+        field.usesSingleLineMode = true
+        field.cell?.isScrollable = true
         field.delegate = self
         field.translatesAutoresizingMaskIntoConstraints = false
+
+        fieldBar.wantsLayer = true
+        fieldBar.layer?.cornerRadius = Metrics.PaletteField.cornerRadius
+        fieldBar.layer?.cornerCurve = .continuous
+        fieldBar.translatesAutoresizingMaskIntoConstraints = false
+        let icon = NSImageView()
+        icon.image = NSImage(
+            systemSymbolName: "magnifyingglass", accessibilityDescription: "Suche")?
+            .withSymbolConfiguration(
+                .init(pointSize: Metrics.PaletteField.iconSize, weight: .regular))
+        icon.contentTintColor = .secondaryLabelColor
+        icon.translatesAutoresizingMaskIntoConstraints = false
+        fieldBar.addSubview(icon)
+        fieldBar.addSubview(field)
 
         switcher.segmentStyle = .rounded
         switcher.trackingMode = .selectOne
@@ -167,31 +200,38 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         scroll.drawsBackground = false
         scroll.translatesAutoresizingMaskIntoConstraints = false
 
-        background.addSubview(field)
+        background.addSubview(fieldBar)
         background.addSubview(switcher)
         background.addSubview(scroll)
         NSLayoutConstraint.activate([
-            field.topAnchor.constraint(equalTo: background.topAnchor, constant: Metrics.Space.l),
-            field.leadingAnchor.constraint(
-                equalTo: background.leadingAnchor, constant: Metrics.Space.l),
-            field.trailingAnchor.constraint(
-                equalTo: background.trailingAnchor, constant: -Metrics.Space.l),
+            fieldBar.topAnchor.constraint(
+                equalTo: background.topAnchor, constant: Metrics.PaletteField.outerMargin),
+            fieldBar.leadingAnchor.constraint(
+                equalTo: background.leadingAnchor, constant: Metrics.PaletteField.outerMargin),
+            fieldBar.trailingAnchor.constraint(
+                equalTo: background.trailingAnchor, constant: -Metrics.PaletteField.outerMargin),
             // The panel height is computed from this height; without it the field takes the
-            // height of its large font, is taller than the room reserved for it and its text
-            // sits at the bottom edge.
-            field.heightAnchor.constraint(
-                equalToConstant: Theme.controlHeight(Metrics.Control.paletteField)),
-            switcher.topAnchor.constraint(equalTo: field.bottomAnchor, constant: Metrics.Space.s),
+            // height of its large font and is taller than the room reserved for it.
+            fieldBar.heightAnchor.constraint(equalToConstant: Self.fieldHeight),
+            icon.leadingAnchor.constraint(
+                equalTo: fieldBar.leadingAnchor, constant: Metrics.PaletteField.innerInset),
+            icon.centerYAnchor.constraint(equalTo: fieldBar.centerYAnchor),
+            field.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: Metrics.Space.s),
+            field.trailingAnchor.constraint(
+                equalTo: fieldBar.trailingAnchor, constant: -Metrics.PaletteField.innerInset),
+            field.centerYAnchor.constraint(equalTo: fieldBar.centerYAnchor),
+            switcher.topAnchor.constraint(
+                equalTo: fieldBar.bottomAnchor, constant: Metrics.PaletteField.outerMargin),
             switcher.centerXAnchor.constraint(equalTo: background.centerXAnchor),
-            switcher.heightAnchor.constraint(equalToConstant: Metrics.Control.paletteSwitcher),
+            switcher.heightAnchor.constraint(equalToConstant: Metrics.PaletteField.switcherHeight),
             scroll.topAnchor.constraint(
-                equalTo: switcher.bottomAnchor, constant: Metrics.Space.s),
+                equalTo: switcher.bottomAnchor, constant: Metrics.PaletteField.outerMargin),
             scroll.leadingAnchor.constraint(
                 equalTo: background.leadingAnchor, constant: Metrics.Space.xs),
             scroll.trailingAnchor.constraint(
                 equalTo: background.trailingAnchor, constant: -Metrics.Space.xs),
             scroll.bottomAnchor.constraint(
-                equalTo: background.bottomAnchor, constant: -Metrics.Space.s),
+                equalTo: background.bottomAnchor, constant: -Metrics.PaletteField.outerMargin),
         ])
         panel.contentView = background
     }
@@ -247,10 +287,10 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
 
     private func resizePanel() {
         let shown = min(CGFloat(max(rows.count, 1)), Self.visibleRows)
+        let margin = Metrics.PaletteField.outerMargin
         let height =
-            Metrics.Space.l + Theme.controlHeight(Metrics.Control.paletteField) + Metrics.Space.s
-            + Metrics.Control.paletteSwitcher + Metrics.Space.s
-            + shown * rowHeight + Metrics.Space.s
+            margin + Self.fieldHeight + margin + Metrics.PaletteField.switcherHeight + margin
+            + shown * rowHeight + margin
         var frame = panel.frame
         frame.origin.y += frame.height - height
         frame.size = NSSize(width: Self.width, height: height)
