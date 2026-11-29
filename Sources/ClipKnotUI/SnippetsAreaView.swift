@@ -31,6 +31,7 @@ struct SnippetsAreaView: View {
         }
         .toolbar {
             ToolbarItemGroup {
+                HelpButton(text: HelpTexts.snippets)
                 Picker("Sprache", selection: $model.query.language) {
                     Text("Alle Sprachen").tag(SnippetLanguage?.none)
                     ForEach(SnippetLanguage.allCases, id: \.self) {
