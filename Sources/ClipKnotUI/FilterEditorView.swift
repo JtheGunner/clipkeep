@@ -146,13 +146,16 @@ public struct FilterEditorView: View {
             VStack(alignment: .leading) {
                 Text("After").font(AreaFont.heading)
                 ScrollView {
-                    Text(result.error ?? result.text)
-                        .foregroundStyle(
-                            result.error == nil ? Color.primary : AreaTone.failure.color
-                        )
-                        .font(AreaFont.code)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if let error = result.error {
+                        ToneLabel(tone: .failure, text: error, font: AreaFont.code)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    } else {
+                        Text(result.text)
+                            .font(AreaFont.code)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
                 .frame(minHeight: 120)
                 .accessibilityLabel("Ergebnis nachher")

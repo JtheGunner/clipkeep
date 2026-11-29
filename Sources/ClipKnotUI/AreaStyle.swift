@@ -30,6 +30,18 @@ extension View {
 
 /// The semantic colours and icons of the areas. Colour is only an accent: every state also carries
 /// an icon and a text, so it stays readable without telling the colours apart.
+///
+/// Review of the modules for states and categories that need a marker:
+/// - Clipboard: entry type icons by color(for:); pinned, secret and stack trace markers in the
+///   list and the preview.
+/// - Snippets: the syntax verdict (valid, invalid) of the open snippet as SyntaxStatusView. The
+///   list rows are checked and have no state of their own: the verdict is only computed live for
+///   the open snippet, and snippets are neither pinned nor secret. The variants count is neutral.
+/// - Templates: checked, no states of their own in the list; the save error uses .failure.
+/// - Pasteboards: entry type icons by color(for:); the entries carry no pin or secret state.
+/// - Notes: checked, the note colour is the category and the window marker is neutral; no states.
+/// - Filters: the preview and save errors use .failure, the truncated preview .info.
+/// - Settings: status and result messages use the tones; the remaining texts are neutral.
 enum AreaTone {
     case success, failure, warning, info, pinned, secret
 
