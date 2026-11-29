@@ -26,4 +26,17 @@ public final class MainWindowCoordinator {
         state.selectedArea = area
         presentWindow?()
     }
+
+    /// Whether an earlier area is reachable. The history lives as long as the coordinator, so it
+    /// survives closing and reopening the window.
+    public var canGoBack: Bool { state.canGoBack(available: services.availableAreas) }
+
+    /// Whether a later area is reachable.
+    public var canGoForward: Bool { state.canGoForward(available: services.availableAreas) }
+
+    /// Returns to the previous available area; areas that are switched off are skipped.
+    public func goBack() { state.goBack(available: services.availableAreas) }
+
+    /// Moves on to the next available area; areas that are switched off are skipped.
+    public func goForward() { state.goForward(available: services.availableAreas) }
 }

@@ -55,4 +55,37 @@ import Testing
         _ = MainWindowState(defaults: defaults)
         #expect(defaults.object(forKey: MainWindowState.selectedAreaKey) == nil)
     }
+
+    @Test func leavingAnUnavailableAreaThenGoingBackDoesNotLandOnIt() {
+        let state = MainWindowState(defaults: Self.makeDefaults())
+        let available: [AppArea] = [.clipboard, .settings]
+        state.selectedArea = .settings
+        state.selectedArea = .notes
+        state.leaveUnavailableArea(in: available)
+        #expect(state.selectedArea == .clipboard)
+        state.goBack(available: available)
+        #expect(state.selectedArea == .settings)
+        state.goBack(available: available)
+        #expect(state.selectedArea == .clipboard)
+        #expect(!state.canGoBack(available: available))
+        #expect(state.canGoForward(available: available))
+    }
+
+    @Test func goingBackWithoutATargetChangesNothing() {
+        let defaults = Self.makeDefaults()
+        let state = MainWindowState(defaults: defaults)
+        state.goBack(available: AppArea.allCases)
+        state.goForward(available: AppArea.allCases)
+        #expect(state.selectedArea == .clipboard)
+    }
+
+    @Test func theHistoryStartsOnTheRestoredArea() {
+        let defaults = Self.makeDefaults()
+        MainWindowState(defaults: defaults).selectedArea = .templates
+        let state = MainWindowState(defaults: defaults)
+        #expect(!state.canGoBack(available: AppArea.allCases))
+        state.selectedArea = .notes
+        state.goBack(available: AppArea.allCases)
+        #expect(state.selectedArea == .templates)
+    }
 }

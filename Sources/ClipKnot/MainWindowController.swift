@@ -49,7 +49,7 @@ final class MainWindowController: NSObject, NSWindowDelegate {
 
     private func makeWindow() -> NSWindow {
         let hosting = NSHostingController(
-            rootView: MainWindowView(state: coordinator.state, services: coordinator.services))
+            rootView: MainWindowView(coordinator: coordinator))
         // The area's name becomes the window title and the toolbar items reach the window.
         hosting.sceneBridgingOptions = [.title, .toolbars]
         let window = NSWindow(contentViewController: hosting)

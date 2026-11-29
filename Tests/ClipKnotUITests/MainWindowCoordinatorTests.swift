@@ -50,4 +50,46 @@ import Testing
         coordinator.show(area)
         #expect(titleWhenPresented == title)
     }
+
+    @Test func freshCoordinatorCannotNavigate() {
+        let coordinator = Self.makeCoordinator()
+        #expect(!coordinator.canGoBack)
+        #expect(!coordinator.canGoForward)
+    }
+
+    @Test func backAndForwardSelectAndPersistWithoutRecording() {
+        let suiteName = "MainWindowCoordinatorTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defaults.removePersistentDomain(forName: suiteName)
+        let coordinator = MainWindowCoordinator(state: MainWindowState(defaults: defaults))
+        coordinator.show(.notes)
+        coordinator.show(.settings)
+        coordinator.goBack()
+        #expect(coordinator.state.selectedArea == .notes)
+        #expect(defaults.string(forKey: MainWindowState.selectedAreaKey) == AppArea.notes.rawValue)
+        #expect(coordinator.canGoBack)
+        #expect(coordinator.canGoForward)
+        coordinator.goForward()
+        #expect(coordinator.state.selectedArea == .settings)
+        #expect(
+            defaults.string(forKey: MainWindowState.selectedAreaKey) == AppArea.settings.rawValue)
+        coordinator.goBack()
+        coordinator.goBack()
+        #expect(coordinator.state.selectedArea == .clipboard)
+        #expect(!coordinator.canGoBack)
+    }
+
+    @Test func showRecordsAVisit() {
+        let coordinator = Self.makeCoordinator()
+        coordinator.show(.pasteboards)
+        #expect(coordinator.canGoBack)
+        coordinator.goBack()
+        #expect(coordinator.state.selectedArea == .clipboard)
+    }
+
+    @Test func showingTheCurrentAreaAgainRecordsNothing() {
+        let coordinator = Self.makeCoordinator()
+        coordinator.show(.clipboard)
+        #expect(!coordinator.canGoBack)
+    }
 }
