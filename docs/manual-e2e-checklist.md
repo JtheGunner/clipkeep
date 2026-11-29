@@ -34,6 +34,7 @@ Record the macOS version, the app version and the date next to each run.
 ## 1b. Main window
 
 - [ ] Clicking the Dock icon opens the main window with a sidebar (Zwischenablage, Snippets, Notizen, Pasteboards, Templates, Einstellungen) and a placeholder for the selected area. "Zwischenablage öffnen", "Snippets öffnen", "Alle Notizen anzeigen" and "Einstellungen" in the menu bar menu open the window on the matching area.
+- [ ] Zwischenablage, Snippets, Notizen, Pasteboards and Templates share one layout: the sidebar with the areas on the far left, the list on top over the full width of the rest, the detail below, and a horizontal divider between them. Drag the divider in each area: the list height stays between a minimum and a maximum, the detail keeps a minimum height, and each area remembers its own height after a restart. Making the window short never pushes the detail out of view.
 - [ ] Walk through all six areas: hints, counts and secondary lines use the same small size, notes the same medium size, block titles the same bold size, code the same monospaced font; editors and cards (snippet text, template text, import and clipboard detail cards) share one corner radius; the Settings form sits on the same background as the other areas.
 - [ ] Opening the window right after launch shows "Datenbank wird geöffnet …" until the database is open (for example while the Keychain prompt is up), then the area.
 - [ ] If the database cannot be opened, the window shows "Zwischenablage nicht verfügbar" with the same problem text the menu bar menu shows.
@@ -132,7 +133,7 @@ Settings → Privacy & Security → Paste from Other Apps → ClipKnot. Only mac
 
 - [ ] <kbd>⌃</kbd><kbd>⌥</kbd><kbd>V</kbd> opens the palette from any app.
 - [ ] Palette rows start with the same type icon as the clipboard history list; the selected row is a rounded highlight. Light and dark appearance both look right.
-- [ ] Rows of text, link, colour and image entries are equally tall in the clipboard list, the palette and a pasteboard; icons, swatches and thumbnails fill the same square and the text starts at the same x position. Icon and text block are vertically centred, also in the sidebar rows of topics and sessions.
+- [ ] Rows of text, link, colour and image entries are equally tall in the clipboard list, the palette and a pasteboard; icons, swatches and thumbnails fill the same square and the text starts at the same x position. Icon and text block are vertically centred.
 - [ ] Typing searches the clipboard history, arrow keys choose an entry, Escape closes the palette.
 - [ ] When another app owns the shortcut, the Kurzbefehle window marks it as taken and Einstellungen > Allgemein > "Suchpalette öffnen" still opens the palette.
 - [ ] <kbd>⌃</kbd><kbd>⌥</kbd><kbd>S</kbd> opens the palette from any app directly in snippet mode, with the placeholder "Snippets durchsuchen …". Pressing it again closes the palette; pressing <kbd>⌃</kbd><kbd>⌥</kbd><kbd>V</kbd> instead switches to the clipboard history.
@@ -214,25 +215,25 @@ Needs the Accessibility permission for the paste steps, like section 5b.
 
 ## 6. Clipboard area
 
-- [ ] "Zwischenablage öffnen …" opens the main window on Zwischenablage (⌘1 does too) and lists days, sessions and topics; the detail view shows the entry with its context. No separate clipboard history window exists any more.
-- [ ] The toolbar offers the "Tag"/"Themen" switch, the entity filter, the pasteboard filter and the search field. Switching the mode or the entity filter selects "Alle Einträge" again.
-- [ ] Both dividers on the right can be dragged: between the entry list and the detail, and between the copied text and the details of the copy. Neither pane collapses to nothing.
+- [ ] "Zwischenablage öffnen …" opens the main window on Zwischenablage (⌘1 does too). The entry list sits on top over the full width, grouped under day headings ("Heute", "Gestern", then dates), and the detail view with the entry and its context below it. There is no second column next to the list. No separate clipboard history window exists any more.
+- [ ] The toolbar offers the filters "Tag", "Entitäten", "Thema" and "Pasteboards" and the search field. "Tag" lists the days with a session (with their session count); choosing one shows only the entries copied that day and the header above the list names the day and its sessions. "Thema" shows only entries from sessions of that topic and the header names the topic and its terms. Day, topic and pasteboard filters combine, and the search looks inside them. The entity filter narrows the days and topics on offer; a chosen day or topic that is no longer offered is dropped.
+- [ ] A search shows its hits in one list without day headings, most relevant first; clearing the search brings the day headings back.
+- [ ] Both dividers can be dragged: the horizontal one between the entry list and the detail (the list height stays within limits, the detail keeps a minimum height and the height is still there after a restart), and the vertical one inside the detail between the copied text and the details of the copy (both parts keep a minimum width, the position is remembered). Neither pane collapses to nothing.
 - [ ] Every row of the entry list starts with an icon for its type (text, link, e-mail, path, command, JSON, stacktrace, code, number, color, phone number, secret). Hovering the icon shows the type name. Icons look right in light and dark appearance (they use the system accent colour).
-- [ ] Selecting a session fills the entry list with its entries and their text; selecting an entry shows its text and the importance breakdown. The list and the detail text keep a visible height when the window is resized.
-- [ ] The details below the entry text are headed sections "Kopierverlauf" (copy count, times, recognised entities), "Quelle" (app, window, URL of each copy) and "Wichtigkeit" (score), each with an icon and colour, and there is a visible gap between the text card and them. Widen the window: the sections sit side by side; narrow it: they stack. Every line of the former text block is still shown.
+- [ ] Selecting an entry shows its text and the importance breakdown. The list and the detail text keep a visible height when the window is resized.
+- [ ] The details below the entry text are headed sections "Kopierverlauf" (copy count, times, recognised entities), "Quelle" (app, window, URL of each copy) and "Wichtigkeit" (score), each with an icon and colour, and there is a visible gap between the text card and them. The details stand to the right of the text card; make the detail wide: the sections sit side by side inside it; narrow it: they stack. Every line of the former text block is still shown.
 - [ ] Copy, pin, star and delete work; the undo restores a deleted entry.
 - [ ] "Als Snippet speichern" on a SQL statement stores it as a SQL snippet and the header reads "Als Snippet gespeichert."; the snippet appears in the palette's snippet mode. On a short text like `ls` a dialog asks for Shell, SQL or YAML; "Abbrechen" stores nothing. A snippet removed in the palette can be saved again this way. The button is disabled for a parked secret, and the clipboard history entry stays unchanged.
-- [ ] Search inside the area finds entries by substring; it looks in the selected day, session or topic, or everywhere with "Alle Einträge". Leaving the area and coming back starts with an empty search.
-- [ ] Scroll the sidebar and the entry list to the end of a long clipboard history: further days, topics and entries load without the selection jumping.
+- [ ] Search inside the area finds entries by substring; it looks inside the filtered day, topic and pasteboard, or everywhere with "Alle Tage", "Alle Themen" and "Alle Pasteboards". Leaving the area and coming back starts with an empty search.
+- [ ] Scroll the entry list to the end of a long clipboard history: further entries load without the selection jumping.
 - [ ] A copy made while the area is open shows up within a few seconds without losing the selected entry or the scroll position. While a search text is typed the lists stay as they are.
-- [ ] The chevron of a day or topic opens and closes it without selecting it; the arrow keys move through the sidebar and the entry list.
-- [ ] Right-click a topic: "Thema umbenennen …" renames it (an empty name restores the automatic label) and "Mit anderem Thema zusammenführen …" moves all its sessions into the chosen topic.
-- [ ] Right-click a session: "In anderes Thema verschieben …" and "Eigenes Thema daraus machen" work; a manual change is not undone by the next rebuild of the topics.
-- [ ] While more days can still be loaded, the header of the last day reads "N+ Sessions"; after scrolling to the end it shows the exact number.
+- [ ] The arrow keys move through the entry list across the day headings.
+- [ ] The "Thema" menu (among the buttons above the detail and in the context menu of an entry) acts on the session and topic of that entry. "Thema umbenennen …" renames the topic (an empty name restores the automatic label) and "Mit anderem Thema zusammenführen …" moves all its sessions into the chosen topic; a topic filter on the merged topic is dropped.
+- [ ] The same menu: "Session in anderes Thema verschieben …" and "Eigenes Thema aus der Session machen" work; a manual change is not undone by the next rebuild of the topics. On an entry without a topic the menu says so in the header instead of doing nothing silently.
 - [ ] A parked secret shows "Aus Bitwarden abrufen": the value lands in the clipboard, is not recorded again, is skipped by a clipboard manager and is cleared after 60 seconds unless something else was copied.
 - [ ] With Bitwarden locked, without the CLI or offline, the header above the entries explains it instead of failing silently.
 - [ ] "Kein Secret" in the window asks for confirmation and restores the entry as a normal one.
-- [ ] "Exportieren …" asks for a folder (greyed out for "Alle Einträge"), writes a Markdown file for a session, a day and a topic and shows it in the Finder; the window stays responsive during a large export; parked secrets are not in the file.
+- [ ] "Exportieren …" asks for a folder (greyed out unless exactly one of the day and topic filters is set), writes a Markdown file for the filtered day or topic and shows it in the Finder; the window stays responsive during a large export; parked secrets are not in the file.
 
 ## 6a. Paging, snippet editing, previews and help
 
