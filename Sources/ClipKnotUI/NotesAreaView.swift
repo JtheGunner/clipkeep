@@ -53,7 +53,7 @@ struct NotesAreaView: View {
             AreaListRowContent(
                 leading: .dot(Color(nsColor: note.color.paperColor)),
                 title: NotesAreaModel.title(of: note),
-                subtitle: SnippetsModel.relativeDate(note.updatedAt))
+                subtitle: AreaDateFormat.relative(note.updatedAt))
         } rowActions: { note in
             // The button of an open note shows the same macwindow symbol the old status
             // accessory did, so that accessory is gone.

@@ -1,0 +1,119 @@
+import SwiftUI
+
+/// The column widths the areas share, so the same kind of attribute is as wide in every table.
+enum AreaColumnWidth {
+    /// A number with a symbol, such as the variants count.
+    case symbolCount
+    /// A short label such as a language.
+    case shortLabel
+    /// A name or topic.
+    case name
+    /// A date written relatively ("vor 9 Sek.").
+    case relativeDate
+    /// A date written out, day and time.
+    case absoluteDate
+    /// A count written with a times sign ("3×").
+    case total
+
+    var bounds: (min: CGFloat, ideal: CGFloat, max: CGFloat?) {
+        switch self {
+        case .symbolCount: (56, 64, 90)
+        case .shortLabel: (56, 70, 100)
+        case .name: (70, 110, nil)
+        case .relativeDate: (90, 120, nil)
+        case .absoluteDate: (90, 130, nil)
+        case .total: (64, 80, nil)
+        }
+    }
+}
+
+extension TableColumn {
+    /// Sets the width from the shared presets.
+    func width(_ preset: AreaColumnWidth) -> TableColumn<RowValue, Sort, Content, Label> {
+        let bounds = preset.bounds
+        return width(min: bounds.min, ideal: bounds.ideal, max: bounds.max)
+    }
+}
+
+/// How a date is shown in a column; see `AreaDateFormat` for what each one reads like.
+enum AreaDateStyle {
+    case relative, absolute, dayAndTime
+}
+
+/// A date in a table column, in the secondary style.
+struct AreaDateCell: View {
+    let date: Date
+    var style: AreaDateStyle = .relative
+
+    var body: some View {
+        switch style {
+        case .relative:
+            Text(AreaDateFormat.relative(date)).foregroundStyle(.secondary)
+        case .absolute:
+            Text(AreaDateFormat.absolute(date)).foregroundStyle(.secondary)
+        case .dayAndTime:
+            let parts = AreaDateFormat.dayAndTime(date)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(parts.day).foregroundStyle(.secondary).lineLimit(1)
+                Text(parts.time).font(AreaFont.detail).foregroundStyle(.tertiary).lineLimit(1)
+            }
+        }
+    }
+}
+
+/// A count in a table column: digits of equal width in the secondary style, either as "3×" or
+/// after a symbol.
+struct AreaCountCell: View {
+    enum Style {
+        case times
+        case symbol(String)
+    }
+
+    let count: Int
+    var style: Style = .times
+
+    var body: some View {
+        switch style {
+        case .times:
+            Text("\(count)×").foregroundStyle(.secondary).monospacedDigit()
+        case .symbol(let name):
+            Label("\(count)", systemImage: name).foregroundStyle(.secondary).monospacedDigit()
+        }
+    }
+}
+
+/// The text of a table column, in the primary, secondary or code style of the areas.
+struct AreaTextCell: View {
+    enum Style {
+        case primary, secondary, code
+    }
+
+    let text: String
+    var style: Style = .secondary
+
+    var body: some View {
+        switch style {
+        case .primary: Text(text).lineLimit(1)
+        case .secondary: Text(text).foregroundStyle(.secondary).lineLimit(1)
+        case .code: Text(text).font(AreaFont.code).lineLimit(1)
+        }
+    }
+}
+
+/// A status in a table column: the tone's icon and a text, so it reads without the colour.
+struct AreaStatusCell: View {
+    let tone: AreaTone
+    let text: String
+
+    var body: some View { ToneLabel(tone: tone, text: text) }
+}
+
+/// A symbol in a table column, such as the type of an entry.
+struct AreaSymbolCell: View {
+    let systemImage: String
+    var tone: AreaTone?
+
+    var body: some View {
+        Image(systemName: systemImage).foregroundStyle(tone?.color ?? Color.secondary)
+    }
+}

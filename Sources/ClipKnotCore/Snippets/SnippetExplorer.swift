@@ -1,6 +1,6 @@
 import Foundation
 
-public enum SnippetSortKey: String, Sendable, CaseIterable {
+public enum SnippetSortKey: String, Sendable, CaseIterable, Codable {
     case lastUsed
     case created
     case count
