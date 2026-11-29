@@ -15,14 +15,14 @@ public enum ScriptFraming {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .secondsSince1970
         var data = try encoder.encode(value)
-        guard data.count <= maximumMessageBytes else { throw FramingError.messageTooLarge }
         data.append(UInt8(ascii: "\n"))
+        guard data.count <= maximumMessageBytes else { throw FramingError.messageTooLarge }
         return data
     }
 
     public static func decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
-        // One extra byte is allowed for the terminating newline.
-        guard data.count <= maximumMessageBytes + 1 else { throw FramingError.messageTooLarge }
+        // The limit counts the whole message, including the terminating newline.
+        guard data.count <= maximumMessageBytes else { throw FramingError.messageTooLarge }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
         return try decoder.decode(type, from: data)

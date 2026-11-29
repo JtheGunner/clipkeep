@@ -45,10 +45,39 @@ import Testing
         #expect(data.dropLast().contains(UInt8(ascii: "\n")) == false)
     }
 
-    @Test func framingRejectsOversizedMessage() {
-        let data = Data(repeating: UInt8(ascii: "a"), count: ScriptLimits.maximumTextBytes + 4097)
-        #expect(throws: (any Error).self) {
+    /// An encoded `add` request whose total size (newline included) is exactly `total` bytes.
+    private func addMessage(totalBytes total: Int) throws -> Data {
+        let overhead = try ScriptFraming.encode(ScriptRequest.add(text: "")).count
+        let text = String(repeating: "a", count: total - overhead)
+        var data = try JSONEncoder().encode(ScriptRequest.add(text: text))
+        data.append(UInt8(ascii: "\n"))
+        return data
+    }
+
+    @Test func framingAcceptsMessageAtTheLimit() throws {
+        let data = try addMessage(totalBytes: ScriptFraming.maximumMessageBytes)
+        #expect(data.count == ScriptFraming.maximumMessageBytes)
+        let request = try ScriptFraming.decode(ScriptRequest.self, from: data)
+        guard case .add(let text) = request else {
+            Issue.record("expected an add request")
+            return
+        }
+        #expect(try ScriptFraming.encode(request).count == ScriptFraming.maximumMessageBytes)
+        #expect(!text.isEmpty)
+    }
+
+    @Test func framingRejectsOversizedMessage() throws {
+        let data = try addMessage(totalBytes: ScriptFraming.maximumMessageBytes + 1)
+        #expect(data.count == ScriptLimits.maximumTextBytes + 4097)
+        #expect(throws: ScriptFraming.FramingError.messageTooLarge) {
             try ScriptFraming.decode(ScriptRequest.self, from: data)
+        }
+    }
+
+    @Test func encodeRejectsOversizedMessage() {
+        let text = String(repeating: "a", count: ScriptFraming.maximumMessageBytes)
+        #expect(throws: ScriptFraming.FramingError.messageTooLarge) {
+            try ScriptFraming.encode(ScriptRequest.add(text: text))
         }
     }
 
