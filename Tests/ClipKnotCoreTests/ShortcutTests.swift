@@ -64,8 +64,34 @@ import Testing
         #expect(configuration.shortcut(for: .openPalette) == optionV)
     }
 
-    @Test func theMessageNamesControlOptionAndCommand() {
-        #expect(ShortcutProblem.needsModifier.message == "Der Kurzbefehl braucht ⌃, ⌥ oder ⌘.")
+    @Test(arguments: [49, 36, 51, 48, 53, 123, 124, 125, 126, 24, 27])
+    func optionAloneWithATypingKeyIsRejected(keyCode: Int) {
+        let shortcut = KeyShortcut(keyCode: keyCode, modifiers: .option)
+        #expect(
+            ShortcutConfiguration.standard.problem(assigning: shortcut, to: .openPalette)
+                == .needsModifier)
+    }
+
+    @Test func optionWithEveryLetterAndDigitIsAllowed() {
+        // ANSI key codes of a-z and 0-9.
+        let letterAndDigitCodes = [
+            0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 31, 32, 34, 35, 37, 38, 40,
+            45, 46, 18, 19, 20, 21, 22, 23, 25, 26, 28, 29,
+        ]
+        #expect(letterAndDigitCodes.count == 36)
+        for code in letterAndDigitCodes {
+            let shortcut = KeyShortcut(keyCode: code, modifiers: .option)
+            #expect(
+                ShortcutConfiguration.standard.problem(assigning: shortcut, to: .openPalette)
+                    != .needsModifier, "key code \(code)")
+        }
+    }
+
+    @Test func theMessageExplainsTheAllowedModifiers() {
+        #expect(
+            ShortcutProblem.needsModifier.message
+                == "Der Kurzbefehl braucht ⌃ oder ⌘ (oder ⌥ mit einem Buchstaben oder einer Ziffer)."
+        )
     }
 
     @Test func systemCombinationsAreRejected() {
