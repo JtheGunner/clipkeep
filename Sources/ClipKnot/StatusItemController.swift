@@ -385,6 +385,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         ignoreAppItem.title = front.map { "„\($0.name)“ ignorieren" } ?? "Frontmost-App ignorieren"
         ignoreAppItem.isEnabled = control != nil && front != nil
         captureItem.title = fatalProblem ?? ""
+        captureItem.isEnabled = fatalProblemDetail != nil
         captureItem.isHidden = fatalProblem == nil
         refreshPasteboardAccess()
         refreshIgnoredApps()
@@ -1099,6 +1100,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     /// Shown until the menu is opened again.
     private func showSaveProblem() {
         captureItem.title = "Einstellung konnte nicht gespeichert werden"
+        captureItem.isEnabled = false
         captureItem.isHidden = false
     }
 
