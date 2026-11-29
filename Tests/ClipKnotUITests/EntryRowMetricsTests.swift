@@ -9,6 +9,7 @@ struct EntryRowMetricsTests {
         #expect(EntryRowMetrics.rowHeight == EntryRowMetrics.iconSide)
     }
 
+    @MainActor
     @Test func theListRowsUseTheSharedIconColumn() {
         #expect(ClipboardEntryRowView.previewSide == EntryRowMetrics.iconSide)
     }
