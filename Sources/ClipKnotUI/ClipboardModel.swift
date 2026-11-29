@@ -14,7 +14,8 @@ public final class ClipboardModel {
     nonisolated static let logger = Logger(subsystem: "li.wuermli.clipknot", category: "clipboard")
     static let sessionPageSize = 50
     static let topicPageSize = 100
-    static let entryPageSize = 100
+    /// Entries loaded at once, and loaded again each time the list is scrolled to its end.
+    static let entryPageSize = 200
     static let searchLimit = 200
 
     let browser: ClipboardBrowser
@@ -50,6 +51,9 @@ public final class ClipboardModel {
     public internal(set) var selectedRowID: Int?
     var entryCursor: SessionEntry?
     var entriesExhausted = true
+    /// How many hits the current search or scope shows; it grows by a page each time the end of
+    /// the list is reached.
+    var searchRowLimit = ClipboardModel.searchLimit
 
     // MARK: - Detail
 
@@ -63,7 +67,6 @@ public final class ClipboardModel {
     var exportNote = ""
     var secretNote = ""
     var snippetNote = ""
-    var searchNote = ""
 
     /// Called with the exported file, so the app can show it in the Finder.
     @ObservationIgnored public var onExported: (URL) -> Void = { _ in }
@@ -107,7 +110,7 @@ public final class ClipboardModel {
 
     /// What the header above the entries says: the selection, then the notes of the last actions.
     public var header: String {
-        [baseHeader, exportNote, secretNote, snippetNote, searchNote].filter { !$0.isEmpty }
+        [baseHeader, exportNote, secretNote, snippetNote].filter { !$0.isEmpty }
             .joined(separator: "\n")
     }
 
@@ -422,7 +425,7 @@ public final class ClipboardModel {
         let format = ClipboardFormat()
         entryCursor = nil
         entriesExhausted = true
-        searchNote = ""
+        searchRowLimit = Self.searchLimit
         do {
             if isPagedSession, case .session(let id) = selectedItem {
                 let page = try browser.entries(inSession: id, limit: Self.entryPageSize)
@@ -430,13 +433,9 @@ public final class ClipboardModel {
                 entryCursor = page.last
                 entriesExhausted = page.count < Self.entryPageSize
             } else {
-                var filter = selectedItem.scope.filter(limit: Self.searchLimit)
-                filter.pasteboardID = pasteboardFilterID
-                let hits = try search.search(trimmedQuery, filter: filter)
+                let hits = try searchHits(limit: searchRowLimit)
                 setRows(hits.map { ClipboardRow(hit: $0, format: format) })
-                if hits.count == Self.searchLimit {
-                    searchNote = "Zeigt die ersten \(Self.searchLimit) Treffer – Suche eingrenzen."
-                }
+                entriesExhausted = hits.count < searchRowLimit
             }
         } catch {
             Self.logger.error("Entries failed: \(String(describing: error), privacy: .public)")
@@ -458,9 +457,20 @@ public final class ClipboardModel {
         rows = rows.map(transform)
     }
 
-    /// The next page of the session's entries; the list asks for it when its last row shows.
+    private func searchHits(limit: Int) throws -> [SearchHit] {
+        var filter = selectedItem.scope.filter(limit: limit)
+        filter.pasteboardID = pasteboardFilterID
+        return try search.search(trimmedQuery, filter: filter)
+    }
+
+    /// The next page of entries; the list asks for it when its last row shows. A session's
+    /// entries come page by page after the last one shown; other lists (a day, a topic, a
+    /// search, a pasteboard) ask the search again for one more page of hits, which keeps the
+    /// rows already shown and their selection.
     public func loadMoreEntries() {
-        guard !entriesExhausted, isPagedSession, case .session(let id) = selectedItem else {
+        guard !entriesExhausted else { return }
+        guard isPagedSession, case .session(let id) = selectedItem else {
+            loadMoreHits()
             return
         }
         do {
@@ -478,6 +488,24 @@ public final class ClipboardModel {
         } catch {
             entriesExhausted = true
             Self.logger.error("More entries failed: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    private func loadMoreHits() {
+        let limit = searchRowLimit + Self.searchLimit
+        do {
+            let hits = try searchHits(limit: limit)
+            searchRowLimit = limit
+            entriesExhausted = hits.count < limit
+            let format = ClipboardFormat()
+            guard hits.count > rows.count else { return }
+            let start = rows.count
+            rows += hits[start...].enumerated().map {
+                EntryRow(id: start + $0.offset, row: ClipboardRow(hit: $0.element, format: format))
+            }
+        } catch {
+            entriesExhausted = true
+            Self.logger.error("More hits failed: \(String(describing: error), privacy: .public)")
         }
     }
 

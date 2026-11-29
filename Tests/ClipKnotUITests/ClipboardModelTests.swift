@@ -453,4 +453,51 @@ import Testing
         fixture.model.reselect(contentID: -1)
         #expect(fixture.model.selectedRowID == target.id)
     }
+
+    // MARK: - Paging
+
+    @Test func theFirstPageHoldsTwoHundredEntriesAndTheNextOnesFollowOnScrolling() throws {
+        let fixture = try Fixture()
+        try fixture.copy((0..<450).map { "entry number \($0)" }, daysAgo: 1)
+        fixture.model.open()
+        #expect(fixture.model.rows.count == 200)
+        fixture.model.loadMoreEntries()
+        #expect(fixture.model.rows.count == 400)
+        fixture.model.loadMoreEntries()
+        #expect(fixture.model.rows.count == 450)
+        // Nothing is left: asking again changes nothing.
+        fixture.model.loadMoreEntries()
+        #expect(fixture.model.rows.count == 450)
+        #expect(Set(fixture.model.rows.map(\.row.contentID)).count == 450)
+    }
+
+    @Test func aSearchPagesLikeTheOverview() throws {
+        let fixture = try Fixture()
+        try fixture.copy((0..<250).map { "needle \($0)" } + ["other"], daysAgo: 1)
+        fixture.model.open()
+        fixture.model.setQuery("needle")
+        #expect(fixture.model.rows.count == 200)
+        fixture.model.loadMoreEntries()
+        #expect(fixture.model.rows.count == 250)
+        #expect(fixture.model.rows.allSatisfy { $0.row.title.hasPrefix("needle") })
+    }
+
+    @Test func loadingMoreKeepsTheSelectedRow() throws {
+        let fixture = try Fixture()
+        try fixture.copy((0..<300).map { "entry number \($0)" }, daysAgo: 1)
+        fixture.model.open()
+        let selected = try #require(fixture.model.rows.first)
+        fixture.model.selectRow(selected.id)
+        fixture.model.loadMoreEntries()
+        #expect(fixture.model.selectedRowID == selected.id)
+        #expect(fixture.model.detail?.contentID == selected.row.contentID)
+    }
+
+    @Test func aShortListIsNotAskedForMore() throws {
+        let fixture = try Fixture()
+        try fixture.copy(["one", "two"], daysAgo: 1)
+        fixture.model.open()
+        fixture.model.loadMoreEntries()
+        #expect(fixture.model.rows.count == 2)
+    }
 }
