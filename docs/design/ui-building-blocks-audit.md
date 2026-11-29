@@ -94,7 +94,7 @@ The visual rules themselves (fonts by role, cards, colour, spacing) are in
 
 | Element | Status | Where | Recommendation | Ticket |
 |---|---|---|---|---|
-| Context menu items | partly | 9 `.contextMenu` lines. Using `EntryMenuButton`: Snippets, Notes, Pasteboards, Templates, Filters. `ClipboardEntryActions.swift` builds its own `Button(...)` items (11 buttons) for the Clipboard rows, and `ClipboardSidebarView.swift` uses plain `Button` for the topic and session menus. | Build the Clipboard and sidebar items with `EntryMenuButton`. | 130, P8 |
+| Context menu items | partly | 9 `.contextMenu` lines. Using `EntryMenuButton`: Snippets, Notes, Pasteboards, Templates, Filters. `ClipboardEntryActions.swift` builds its own `Button(...)` items (11 buttons) for the Clipboard rows, including the topic and session menu. | Build the Clipboard items with `EntryMenuButton`. | 130, P8 |
 | Menus inside the floating note | scattered | `NoteView.swift` uses `Menu` with `.menuStyle(.borderlessButton)` twice (table, colour). | Keep local. | none |
 | Palette menu items (AppKit) | scattered | `PaletteController.swift` builds an `NSMenu` by hand ("Einfügen mit Filter ..."). | Add the new items there, no shared type possible. | 144, 145 |
 | Main menu and status item (AppKit) | central | `MainMenuController.swift`, `StatusItemController.swift`, one definition each. | None. | none |
@@ -110,7 +110,7 @@ The visual rules themselves (fonts by role, cards, colour, spacing) are in
 | Foreground styles | partly | 46 `foregroundStyle(` lines. The bulk use `.secondary` / `.tertiary`, which is the system's semantic style and acceptable. Non-semantic uses: `.black` and `NSColor.black` in `NoteView.swift` and `NoteTextEditing.swift` (text on note paper), `.white` in `AreaIconTile.swift`. | Acceptable where the background is fixed. | none |
 | Note paper colours | central | `NoteColor.paperColor` in `NoteEditorModel.swift`; used by `NoteView.swift` and `NotesAreaView.swift`. | None. | none |
 | Syntax highlight colours | central | `SnippetHighlightedText.swift` (one place, adapts to appearance). | None. | none |
-| Fonts | partly | `AreaFont` has 49 uses across 21 files. Raw `.font(` with a literal size: `ClipboardSidebarView.swift` (11 pt semibold), `AreaIconTile.swift` (12 pt medium). AppKit has `Theme.swift` fonts. | Add a role for the sidebar glyph size. | P7 |
+| Fonts | partly | `AreaFont` has 49 uses across 21 files. Raw `.font(` with a literal size: `AreaIconTile.swift` (12 pt medium). AppKit has `Theme.swift` fonts. | Add a role for the sidebar glyph size. | P7 |
 | Appearance settings (AppKit) | central | `Theme.swift` and `Metrics` in `Sources/ClipKnot/`, used by the palette and the note panel. | The SwiftUI side does not read `Theme`; accept the split. | none |
 
 ## Recommended implementation order
