@@ -6,7 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-29
+
 ### Added
+
+- The main window. Clicking the Dock icon opens one window with a sidebar for the areas Zwischenablage, Snippets, Notizen, Pasteboards, Templates and Einstellungen (<kbd>⌘</kbd><kbd>1</kbd> to <kbd>⌘</kbd><kbd>6</kbd>). Each area lists its entries on the left and shows the selected one on the right, with a list width you can drag, a search field in the toolbar and the same fonts and cards everywhere. The menu bar menu is shortened to a few entries that open the window on the matching area.
+- Settings in the main window: pausing, launch at login, pasting, capture, retention, privacy rules, Bitwarden, appearance, the filter editor and the shortcuts window. The import of text files is a section of the settings.
+- Modules. Snippets, Notizen, Pasteboards and Templates can each be switched off in the settings (all on by default). A switched-off module leaves the sidebar, the menus, the palette (including the Pasteboard filter and `@Name`) and the shortcut list, snippet collection stops, and its data stays and returns when the module is switched on again.
+- Export of all data from the settings: a re-importable backup (`.clipknot-backup`, with images and formatted notes), readable JSON, or CSV (one file per module, safe against spreadsheet formulas). Parked secrets and anything the secret detector flags are never exported (texts you declared "not a secret" are). "Sicherung importieren" merges a backup into the existing data without duplicates; importing the same backup twice changes nothing.
+- Secret exceptions can be added in the settings: a text you declare "not a secret" is stored as a keyed fingerprint only.
+- The clipboard lists load 200 entries and the next 200 when you scroll to the end, for all lists, searches and the pasteboard filter.
+- Snippets can be edited in the Snippets area (the text of the shown variant, anonymised again on saving), and the table has a "Varianten" column with the variant count.
+- Pasteboards show image thumbnails and colour swatches like the clipboard list.
+- A note can be turned back into a floating note from the Notes area ("Als schwebende Notiz lösen").
+- In the palette, hovering an image row shows a larger preview to the left of the palette.
+- Templates and the filter editor explain what they are for in the window itself.
+- Option shortcuts, Swiss phone numbers and hyphenated commands are recognised.
+- A sandbox mode (`./scripts/sandbox.sh`) starts a copy of the app with demo data in a separate directory and takes screenshots, without touching the real data.
 
 - Filter shortcuts work in the palette. In the filter menu (<kbd>⌥</kbd><kbd>Return</kbd>) "Kürzel eingeben …" asks for the shortcut of a custom filter (case does not matter) and applies that filter to the selected entry; an unknown shortcut applies nothing and shows "Kein Filter mit dem Kürzel …". A custom filter you applied is remembered as the last filter, so <kbd>⌃</kbd><kbd>⌥</kbd><kbd>F</kbd> pastes the newest entry through it, also after a restart. It is kept by id, so renaming the filter does not lose it; after it was deleted, <kbd>⌃</kbd><kbd>⌥</kbd><kbd>F</kbd> says the filter no longer exists. The size limits of custom filters (input over 4 MB, output over the cap) apply there as well and abort with a notice. A last filter saved by an earlier version is read as before.
 - Custom filters. "Filter verwalten …" in the menu bar menu opens a filter window: a list of the built-in filters and your own, in groups, with a search (by name or shortcut), the steps of the selected filter and a live "Before" / "After" preview on a sample text you can edit. A custom filter is a chain of steps: any built-in filter, "Präfix", "Suffix" or "Ersetzen" (literal text, case-sensitive), reordered with the arrow buttons; there is no scripting. A shortcut per filter (one word of letters, digits, - or _, not case sensitive) is checked while you type: one that another filter or a built-in filter name already uses is reported with its holder and refused on save. "Exportieren …" writes your filters to a JSON file; "Importieren …" reads one and adds its filters under new ids, and a file that is not a ClipKnot filter file, has an unknown version or step, an invalid filter, a taken shortcut or a name twice, or is over 1 MB is rejected as a whole with the reason. The filters appear in the palette's filter menu (<kbd>⌥</kbd><kbd>Return</kbd>) below the built-in ones. A custom filter is not run on a text over 4 MB, and a filter whose steps would blow the text up beyond ten times its size (at least 1 MB, at most 8 MB) is aborted; the editor preview works on the first 20 000 characters of the sample: the editor preview says "Ergebnis zu gross" and the palette pastes nothing and shows a notice. They are stored in the settings of the encrypted database; no schema migration is needed.
@@ -22,6 +38,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- "Verlauf" is now called "Zwischenablage" everywhere in the app and the code.
+- The Import area is gone from the sidebar; the import lives in the settings.
 - The two migration key errors ("Schlüssel passt nicht", "Schlüssel fehlt") no longer fill the menu with a 200-character line. The menu shows a short title ending in "Details …"; clicking it opens a dialog with the full explanation and the recovery steps.
 - Upgrading from Clipkeep: before macOS asks for the Keychain password for the old database key, ClipKnot shows a short dialog that explains why. It appears once, and only when the old database key is waiting to be copied. If the prompt is declined or cancelled, the menu says "Zugriff erlauben und ClipKnot neu starten" instead of the generic "Datenbank oder Einstellungen nicht lesbar".
 
