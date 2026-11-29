@@ -30,6 +30,34 @@ struct AreaColumnsTests {
         #expect(Columns.widestList(available: 400) == Columns.widthRange.lowerBound)
     }
 
+    @Test func everyAreaRemembersItsOwnWidth() {
+        #expect(Columns.defaultsKey(area: "snippets") == "areaColumns.snippets.listWidth")
+        #expect(Columns.defaultsKey(area: "snippets") != Columns.defaultsKey(area: "notes"))
+    }
+
+    @Test func aNarrowWindowNeverOverflows() {
+        #expect(Columns.minimumTotalWidth == 520)
+        // Below the sum of both minimums the list keeps 200 and the detail gets the rest.
+        #expect(Columns.detailWidth(available: 480, listWidth: 400) == 280)
+        #expect(Columns.detailWidth(available: 150, listWidth: 400) == 0)
+        // Wide enough: the detail keeps at least its minimum.
+        #expect(Columns.detailWidth(available: 700, listWidth: 520) >= Columns.minimumDetailWidth)
+    }
+
+    @Test func aStoredWidthIsRestored() throws {
+        let suite = "AreaColumnsTests.restore"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        #expect(Columns.restoredWidth(area: "snippets", defaults: defaults) == Columns.defaultWidth)
+        defaults.set(340.0, forKey: Columns.defaultsKey(area: "snippets"))
+        #expect(Columns.restoredWidth(area: "snippets", defaults: defaults) == 340)
+        defaults.set(9000.0, forKey: Columns.defaultsKey(area: "snippets"))
+        #expect(
+            Columns.restoredWidth(area: "snippets", defaults: defaults)
+                == Columns.widthRange.upperBound)
+    }
+
     @Test func aDamagedWidthFallsBackToTheDefault() {
         #expect(Columns.clamped(.nan) == Columns.defaultWidth)
         #expect(Columns.clamped(.infinity) == Columns.defaultWidth)
