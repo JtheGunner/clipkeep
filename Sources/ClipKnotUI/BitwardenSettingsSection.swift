@@ -17,7 +17,7 @@ struct BitwardenSettingsSection: View {
                 }
             }
             if let message = model.message {
-                Text(message).font(.callout).foregroundStyle(.secondary)
+                Text(message).font(AreaFont.note).foregroundStyle(.secondary)
             }
             HStack {
                 if model.canInstall {
@@ -46,9 +46,9 @@ struct BitwardenSettingsSection: View {
 
     private var passwordSheet: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Bitwarden entsperren").font(.headline)
+            Text("Bitwarden entsperren").font(AreaFont.heading)
             Text("Das Masterpasswort wird nur an Bitwarden übergeben und nicht gespeichert.")
-                .font(.callout).foregroundStyle(.secondary)
+                .font(AreaFont.note).foregroundStyle(.secondary)
             SecureField("Masterpasswort", text: $masterPassword)
                 .onSubmit(unlock)
             HStack {

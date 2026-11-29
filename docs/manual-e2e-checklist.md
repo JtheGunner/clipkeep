@@ -34,6 +34,7 @@ Record the macOS version, the app version and the date next to each run.
 ## 1b. Main window
 
 - [ ] Clicking the Dock icon opens the main window with a sidebar (Zwischenablage, Snippets, Notizen, Pasteboards, Templates, Einstellungen) and a placeholder for the selected area. "Zwischenablage öffnen", "Snippets öffnen", "Alle Notizen anzeigen" and "Einstellungen" in the menu bar menu open the window on the matching area.
+- [ ] Walk through all six areas: hints, counts and secondary lines use the same small size, notes the same medium size, block titles the same bold size, code the same monospaced font; editors and cards (snippet text, template text, import and clipboard detail cards) share one corner radius; the Settings form sits on the same background as the other areas.
 - [ ] Opening the window right after launch shows "Datenbank wird geöffnet …" until the database is open (for example while the Keychain prompt is up), then the area.
 - [ ] If the database cannot be opened, the window shows "Zwischenablage nicht verfügbar" with the same problem text the menu bar menu shows.
 - [ ] The sidebar reaches the top of the window and contains the close, minimise and zoom buttons; its corners follow the window's, like in System Settings.

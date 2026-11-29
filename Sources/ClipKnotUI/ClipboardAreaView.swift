@@ -76,7 +76,7 @@ struct ClipboardAreaView: View {
         VStack(alignment: .leading, spacing: 4) {
             if !model.header.isEmpty {
                 Text(model.header)
-                    .font(.callout)
+                    .font(AreaFont.note)
                     .foregroundStyle(.secondary)
                     .lineLimit(5)
                     .padding(.horizontal, 12)

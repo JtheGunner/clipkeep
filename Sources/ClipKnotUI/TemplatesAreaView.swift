@@ -54,25 +54,25 @@ struct TemplatesAreaView: View {
     private var editor: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(HelpTexts.templates)
-                .font(.caption)
+                .font(AreaFont.detail)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             TextField("Name", text: $model.name)
                 .textFieldStyle(.roundedBorder)
                 .accessibilityLabel("Name")
             TextEditor(text: $model.body)
-                .font(.system(.body, design: .monospaced))
+                .font(AreaFont.code)
                 .scrollContentBackground(.hidden)
                 .padding(4)
-                .background(.background.secondary, in: RoundedRectangle(cornerRadius: 6))
+                .areaCard()
                 .accessibilityLabel("Text")
             Text(HelpTexts.templateFields)
-                .font(.caption)
+                .font(AreaFont.detail)
                 .foregroundStyle(.secondary)
             HStack {
                 if let message = model.message {
                     Text(message)
-                        .font(.caption)
+                        .font(AreaFont.detail)
                         .foregroundStyle(.red)
                 }
                 Spacer()

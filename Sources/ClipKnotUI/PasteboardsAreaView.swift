@@ -85,7 +85,7 @@ struct PasteboardsAreaView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(board.name).lineLimit(1)
                         Text(PasteboardsModel.countLabel(board.entryCount))
-                            .font(.caption)
+                            .font(AreaFont.detail)
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -112,7 +112,7 @@ struct PasteboardsAreaView: View {
                     Spacer()
                     if let shortcut = entry.shortcut {
                         Text(shortcut)
-                            .font(.caption.monospaced())
+                            .font(AreaFont.codeLabel)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
                             .background(.quaternary, in: Capsule())

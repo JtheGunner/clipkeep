@@ -47,7 +47,7 @@ struct DataTransferSections: View {
                 }
                 if !model.note.isEmpty {
                     Text(model.note)
-                        .font(.callout)
+                        .font(AreaFont.note)
                         .foregroundStyle(model.noteIsError ? .red : .secondary)
                         .textSelection(.enabled)
                 }

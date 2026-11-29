@@ -15,17 +15,17 @@ struct SnippetCreateSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Snippet hinzufügen").font(.headline)
-            Text("Text").font(.caption).foregroundStyle(.secondary)
+            Text("Snippet hinzufügen").font(AreaFont.heading)
+            Text("Text").font(AreaFont.detail).foregroundStyle(.secondary)
             TextEditor(text: $text)
-                .font(.system(.body, design: .monospaced))
+                .font(AreaFont.code)
                 .scrollContentBackground(.hidden)
                 .padding(4)
-                .background(.background.secondary, in: RoundedRectangle(cornerRadius: 6))
+                .areaCard()
                 .frame(minHeight: 180)
                 .accessibilityLabel("Text")
             if let status = SnippetValidator.check(text, language: language).statusText {
-                Text(status).font(.caption).foregroundStyle(.secondary)
+                Text(status).font(AreaFont.detail).foregroundStyle(.secondary)
             }
             Picker(
                 "Sprache",
@@ -42,12 +42,12 @@ struct SnippetCreateSheet: View {
             }
             .pickerStyle(.menu)
             .fixedSize()
-            Text("Kommentar").font(.caption).foregroundStyle(.secondary)
+            Text("Kommentar").font(AreaFont.detail).foregroundStyle(.secondary)
             TextField("Kommentar hinzufügen", text: $comment)
                 .textFieldStyle(.roundedBorder)
                 .accessibilityLabel("Kommentar")
             if let problem {
-                Text(problem).font(.caption).foregroundStyle(.red)
+                Text(problem).font(AreaFont.detail).foregroundStyle(.red)
             }
             HStack {
                 Spacer()

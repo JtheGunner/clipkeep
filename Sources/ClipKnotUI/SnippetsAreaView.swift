@@ -116,7 +116,7 @@ struct SnippetsAreaView: View {
         ) {
             TableColumn("Snippet", sortUsing: ColumnOrder(key: .title, order: .forward)) {
                 Text(PaletteRow(snippet: $0).title)
-                    .font(.system(.body, design: .monospaced))
+                    .font(AreaFont.code)
                     .lineLimit(1)
             }
             TableColumn("Varianten") { snippet in
@@ -183,7 +183,7 @@ struct SnippetsAreaView: View {
             if let snippet = model.selected {
                 HStack {
                     Text(model.infoLine)
-                        .font(.caption)
+                        .font(AreaFont.detail)
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
                     Spacer()
@@ -200,16 +200,16 @@ struct SnippetsAreaView: View {
                 }
                 TextField("Kommentar hinzufügen", text: $model.commentDraft)
                     .textFieldStyle(.roundedBorder)
-                    .font(.caption)
+                    .font(AreaFont.detail)
                     .focused($commentFocused)
                     .onSubmit { model.commitComment() }
                     .accessibilityLabel("Kommentar")
                 if isEditing {
                     TextEditor(text: $editDraft)
-                        .font(.system(.body, design: .monospaced))
+                        .font(AreaFont.code)
                         .scrollContentBackground(.hidden)
                         .padding(4)
-                        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 6))
+                        .areaCard()
                         .frame(height: 140)
                         .accessibilityLabel("Text des Snippets")
                 } else {
@@ -218,20 +218,20 @@ struct SnippetsAreaView: View {
                             SnippetHighlightedText.attributedString(
                                 for: model.displayedText, language: snippet.language)
                         )
-                        .font(.system(.body, design: .monospaced))
+                        .font(AreaFont.code)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(8)
                     }
-                    .background(.background.secondary, in: RoundedRectangle(cornerRadius: 6))
+                    .areaCard()
                     .frame(height: 140)
                 }
             }
             if let notice = editError ?? model.notice {
-                Text(notice).font(.caption).foregroundStyle(.red)
+                Text(notice).font(AreaFont.detail).foregroundStyle(.red)
             }
             HStack {
-                Text(model.countText).font(.caption).foregroundStyle(.secondary)
+                Text(model.countText).font(AreaFont.detail).foregroundStyle(.secondary)
                 Spacer()
                 if isEditing {
                     Button("Abbrechen") { stopEditing() }

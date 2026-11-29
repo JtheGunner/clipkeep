@@ -23,6 +23,7 @@ struct SettingsAreaView: View {
             appearanceSection
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
         .task {
             model.refreshPermissions()
             model.bitwarden.refresh()
@@ -52,7 +53,7 @@ struct SettingsAreaView: View {
                     isOn: Binding(
                         get: { model.launchesAtLogin }, set: { _ in model.toggleLaunchAtLogin() }))
                 if let launchMessage = model.launchMessage {
-                    Text(launchMessage).font(.callout).foregroundStyle(.secondary)
+                    Text(launchMessage).font(AreaFont.note).foregroundStyle(.secondary)
                 }
             }
             Button("Suchpalette öffnen") { model.showPalette() }

@@ -27,9 +27,9 @@ struct TextInputSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(title).font(.headline)
+            Text(title).font(AreaFont.heading)
             Text(detail)
-                .font(.callout)
+                .font(AreaFont.note)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             TextField("", text: $text)
@@ -38,7 +38,7 @@ struct TextInputSheet: View {
                 .onSubmit(submit)
             if let problem {
                 Text(problem)
-                    .font(.caption)
+                    .font(AreaFont.detail)
                     .foregroundStyle(.red)
                     .fixedSize(horizontal: false, vertical: true)
             }

@@ -48,7 +48,7 @@ struct ImportSections: View {
                     model.phase == .idle
                         ? "Eine Textdatei mit gesammelten Einträgen wählen." : model.fileName
                 )
-                .font(model.phase == .idle ? .body : .headline)
+                .font(model.phase == .idle ? .body : AreaFont.heading)
                 .foregroundStyle(model.phase == .idle ? .secondary : .primary)
                 Spacer()
                 Button(model.phase == .idle ? "Datei wählen …" : "Andere Datei …") {
@@ -69,13 +69,13 @@ struct ImportSections: View {
             }
             .disabled(model.phase != .ready)
             Text(model.summary)
-                .font(.callout)
+                .font(AreaFont.note)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
             if !model.sample.isEmpty {
                 ReadOnlyTextView(text: model.sample, monospaced: true)
                     .frame(minHeight: 180)
-                    .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+                    .areaCard(.quaternary.opacity(0.5))
             }
             if model.phase == .importing || model.progress > 0 {
                 ProgressView(value: model.progress)
@@ -108,7 +108,7 @@ struct ImportSections: View {
                         Text(
                             "\(ImportModel.entryCountText(item.entryCount)), \(item.lastEntryAt.formatted(date: .abbreviated, time: .omitted))"
                         )
-                        .font(.caption)
+                        .font(AreaFont.detail)
                         .foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -119,7 +119,7 @@ struct ImportSections: View {
             }
             if !model.importsNote.isEmpty {
                 HStack {
-                    Text(model.importsNote).font(.callout)
+                    Text(model.importsNote).font(AreaFont.note)
                     Spacer()
                     if !model.lastRemoved.isEmpty {
                         Button("Rückgängig") { model.undoRemoval() }

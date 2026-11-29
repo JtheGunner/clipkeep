@@ -121,7 +121,7 @@ struct ClipboardDetailView: View {
 
     private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         content()
-            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+            .areaCard(.quaternary.opacity(0.5))
             .padding(.horizontal, 12)
     }
 }
