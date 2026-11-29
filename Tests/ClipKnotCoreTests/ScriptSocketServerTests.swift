@@ -316,7 +316,7 @@ private final class TestSocketClient: @unchecked Sendable {
         var noSignal: Int32 = 1
         setsockopt(
             descriptor, SOL_SOCKET, SO_NOSIGPIPE, &noSignal, socklen_t(MemoryLayout<Int32>.size))
-        let status = ScriptSocketServer.withSocketAddress(for: url) { address, length in
+        let status = ScriptSocketAddress.withAddress(for: url) { address, length in
             Darwin.connect(descriptor, address, length)
         }
         guard status == 0 else {
@@ -329,7 +329,7 @@ private final class TestSocketClient: @unchecked Sendable {
     static func bindWithoutListening(at url: URL) throws -> Int32 {
         let descriptor = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
         guard descriptor >= 0 else { throw Failure() }
-        let status = ScriptSocketServer.withSocketAddress(for: url) { address, length in
+        let status = ScriptSocketAddress.withAddress(for: url) { address, length in
             Darwin.bind(descriptor, address, length)
         }
         guard status == 0 else {
