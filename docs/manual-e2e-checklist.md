@@ -81,7 +81,7 @@ Settings → Privacy & Security → Paste from Other Apps → ClipKnot. Only mac
 
 - [ ] The first secret copy asks for notification permission.
 - [ ] Copying a token or private key shows "Secret gesichert" and the history shows only a placeholder.
-- [ ] The "Kein Secret" action works from the notification without a prompt, as long as the Mac is unlocked, and the text is then stored normally. Reopen the history window afterwards to see it (the window does not refresh by itself yet).
+- [ ] The "Kein Secret" action works from the notification without a prompt, as long as the Mac is unlocked, and the text is then stored normally. The history area shows it within a few seconds.
 - [ ] After the undo window has passed, "Rückgängig nicht mehr möglich" appears.
 - [ ] "Secret-Ausnahmen" lists the exception; removing it parks the next copy again.
 - [ ] With notifications denied, secrets are still parked and nothing breaks.
@@ -113,7 +113,7 @@ Needs the Accessibility permission for the ClipKnot build under test (menu entry
 - [ ] Checked, and the previous clipboard content is an API key copied from a plain text editor (no password manager): after the paste and the restore the clipboard is empty.
 - [ ] Checked, and something else is copied within half a second after the paste: that copy stays on the clipboard and is not overwritten.
 - [ ] Without the permission (remove ClipKnot under Privacy & Security → Accessibility): <kbd>Return</kbd> only copies, the palette closes and a short note "Nur kopiert – zum Einfügen Bedienungshilfen im Menü erlauben." appears at the bottom of the screen; <kbd>⌘</kbd><kbd>V</kbd> then pastes the entry by hand.
-- [ ] With only a ClipKnot window in front (for example the history window) when the palette opens, <kbd>Return</kbd> only copies and the note "Nur kopiert – keine andere App im Vordergrund." appears.
+- [ ] With only a ClipKnot window in front (for example the main window) when the palette opens, <kbd>Return</kbd> only copies and the note "Nur kopiert – keine andere App im Vordergrund." appears.
 - [ ] "Nächste Einfügung vorschlagen" is checked by default. Paste entry A and then entry B into one app from the palette on three separate occasions, paste A once more and reopen the palette within half an hour: B stands at the top with the subtitle "Vorschlag: Folge · …", and A itself is not suggested.
 - [ ] Open the palette over an app you often paste the same entry into: that entry shows "Vorschlag: Ziel-App". Typing a query replaces the suggestions with the normal results, and an entry is never listed twice.
 - [ ] Unchecking "Nächste Einfügung vorschlagen" removes every "Vorschlag" row, and pasting from the palette no longer logs anything. The choice survives a restart.
@@ -154,23 +154,26 @@ Needs the Accessibility permission, like section 5b. Uses a web form or a text e
 - [ ] "Löschen …" asks first; after confirming the snippet is gone, copying the same text again does not bring it back.
 - [ ] A snippet captured while the window is open appears after clicking out of and back into the window. With no snippets the window says so instead of showing an empty table.
 
-## 6. History window
+## 6. History area
 
-- [ ] "Verlauf öffnen …" lists days, sessions and topics; the detail view shows the entry with its context.
-- [ ] The window has a toolbar with the sidebar toggle, the "Tag"/"Themen" switch, the entity filter and the search field. The sidebar collapses and expands from the toolbar, keeps its width after reopening the window, and reaches under the toolbar. Light and dark appearance both look right.
-- [ ] Both dividers on the right can be dragged: between the entry list and the detail, and between the copied text and the details of the copy. Neither pane collapses to nothing, and the list header never touches the toolbar.
-- [ ] Every row of the entry list starts with an icon for its type (text, link, e-mail, path, command, JSON, stacktrace, code, number, color, phone number, secret). Hovering the icon shows the type name. Icons look right in light and dark appearance.
+- [ ] "Verlauf öffnen …" opens the main window on Verlauf (⌘1 does too) and lists days, sessions and topics; the detail view shows the entry with its context. No separate history window exists any more.
+- [ ] The toolbar offers the "Tag"/"Themen" switch, the entity filter, the pasteboard filter and the search field. Switching the mode or the entity filter selects "Alle Einträge" again.
+- [ ] Both dividers on the right can be dragged: between the entry list and the detail, and between the copied text and the details of the copy. Neither pane collapses to nothing.
+- [ ] Every row of the entry list starts with an icon for its type (text, link, e-mail, path, command, JSON, stacktrace, code, number, color, phone number, secret). Hovering the icon shows the type name. Icons look right in light and dark appearance (they use the system accent colour).
 - [ ] Selecting a session fills the entry list with its entries and their text; selecting an entry shows its text and the importance breakdown. The list and the detail text keep a visible height when the window is resized.
 - [ ] Copy, pin, star and delete work; the undo restores a deleted entry.
 - [ ] "Als Snippet speichern" on a SQL statement stores it as a SQL snippet and the header reads "Als Snippet gespeichert."; the snippet appears in the palette's snippet mode. On a short text like `ls` a dialog asks for Shell, SQL or YAML; "Abbrechen" stores nothing. A snippet removed in the palette can be saved again this way. The button is disabled for a parked secret, and the history entry stays unchanged.
-- [ ] Search inside the window finds entries by substring.
+- [ ] Search inside the area finds entries by substring; it looks in the selected day, session or topic, or everywhere with "Alle Einträge". Leaving the area and coming back starts with an empty search.
+- [ ] Scroll the sidebar and the entry list to the end of a long history: further days, topics and entries load without the selection jumping.
+- [ ] A copy made while the area is open shows up within a few seconds without losing the selected entry or the scroll position. While a search text is typed the lists stay as they are.
+- [ ] The chevron of a day or topic opens and closes it without selecting it; the arrow keys move through the sidebar and the entry list.
 - [ ] Right-click a topic: "Thema umbenennen …" renames it (an empty name restores the automatic label) and "Mit anderem Thema zusammenführen …" moves all its sessions into the chosen topic.
 - [ ] Right-click a session: "In anderes Thema verschieben …" and "Eigenes Thema daraus machen" work; a manual change is not undone by the next rebuild of the topics.
 - [ ] While more days can still be loaded, the header of the last day reads "N+ Sessions"; after scrolling to the end it shows the exact number.
 - [ ] A parked secret shows "Aus Bitwarden abrufen": the value lands in the clipboard, is not recorded again, is skipped by a clipboard manager and is cleared after 60 seconds unless something else was copied.
-- [ ] With Bitwarden locked, without the CLI or offline, the window header explains it instead of failing silently.
+- [ ] With Bitwarden locked, without the CLI or offline, the header above the entries explains it instead of failing silently.
 - [ ] "Kein Secret" in the window asks for confirmation and restores the entry as a normal one.
-- [ ] "Exportieren …" writes a Markdown file for a session, a day and a topic; the window stays responsive during a large export; parked secrets are not in the file.
+- [ ] "Exportieren …" asks for a folder (greyed out for "Alle Einträge"), writes a Markdown file for a session, a day and a topic and shows it in the Finder; the window stays responsive during a large export; parked secrets are not in the file.
 
 ## 7. Import
 
@@ -212,12 +215,12 @@ Needs the `bw` CLI and a test vault; never use your main vault.
 - [ ] The plus button in the area adds an empty note (it does not open a panel); the trash button deletes it without asking while it is empty.
 - [ ] The trash button asks before deleting a note with text and deletes an empty one without asking; the note does not return after a relaunch.
 - [ ] Copying text out of a note creates a normal history entry; creating, editing and closing a note never creates one.
-- [ ] Notes do not show up in the palette, the history window, the export or after the maintenance pass; the database file stays unreadable as plain text.
+- [ ] Notes do not show up in the palette, the history area, the export or after the maintenance pass; the database file stays unreadable as plain text.
 
 ## 9. Upkeep and quit
 
 - [ ] "Aufbewahrung" offers "Für immer" (checked by default), "30 Tage", "90 Tage" and "365 Tage". Choosing a period when entries older than that exist (not pinned or starred) shows an alert with their number; "Abbrechen" keeps "Für immer", "Bereinigen" checks the period. Choosing the same period again later asks nothing; choosing a period when nothing would be deleted asks nothing. The choice survives a restart.
-- [ ] After the next maintenance pass (about a minute after launch) the old entries are gone from the palette and history window; pinned and starred entries, snippets and entries in the bin remain. "Für immer" deletes nothing.
+- [ ] After the next maintenance pass (about a minute after launch) the old entries are gone from the palette and history area; pinned and starred entries, snippets and entries in the bin remain. "Für immer" deletes nothing.
 - [ ] After a few minutes of use, sessions and topics are rebuilt without visible lag.
 - [ ] Quitting and relaunching keeps the history; the database file is not readable as plain text.
 - [ ] "ClipKnot beenden" quits cleanly; no stray `bw` process remains.
@@ -225,12 +228,12 @@ Needs the `bw` CLI and a test vault; never use your main vault.
 ## 10. Pasteboards
 
 - [ ] "Pasteboards verwalten …" in the menu bar menu opens the main window on Pasteboards (⌘4 does too). The plus button asks for a name and creates the pasteboard; an empty name or an existing name (any case) is refused with a message in the sheet.
-- [ ] In the history window, "Pasteboard" on an entry adds it (checkmark) and a second click removes it; "Neues Pasteboard …" there creates one and adds the entry.
+- [ ] In the history area, "Pasteboard" on an entry adds it (checkmark) and a second click removes it; "Neues Pasteboard …" there creates one and adds the entry.
 - [ ] The pencil button renames the selected pasteboard, the trash button asks "Pasteboard … löschen?" and deletes it only after "Löschen"; after deleting, its entries are still in the history. The list shows each pasteboard with its entry count, the entries show their first line and their shortcut.
 - [ ] An entry's context menu (right click) "Kürzel festlegen …" sets a shortcut; the same shortcut on another entry is refused and names the pasteboard; "Kürzel entfernen" frees it; "Aus Pasteboard entfernen" takes the entry out of the pasteboard.
 - [ ] Typing the shortcut in the palette shows that entry first; Return pastes it. "@Name" and "@Name text" limit the palette to that pasteboard.
 - [ ] Pinned entries are at the top of the palette and say "angeheftet".
-- [ ] The toolbar filter in the history window shows only the entries of the chosen pasteboard, also while searching.
+- [ ] The toolbar filter in the history area shows only the entries of the chosen pasteboard, also while searching.
 
 ## 10b. Pasting images
 
@@ -238,13 +241,13 @@ Needs the `bw` CLI and a test vault; never use your main vault.
 - [ ] The paste adds no new history entry and does not raise the copy count of the image.
 - [ ] With "Vorherige Zwischenablage wiederherstellen" on: copy some text, paste an image from the palette, and the text is back on the clipboard. Then copy an image, paste a text entry from the palette, and the image is back.
 - [ ] <kbd>⌥</kbd><kbd>Return</kbd> on an image says "Filter gelten nicht für Bilder.", <kbd>⌘</kbd><kbd>Return</kbd> says "Bilder lassen sich nicht in die Warteschlange legen."; nothing is pasted or queued.
-- [ ] In the history window, select an image entry and click the copy button, then paste into an image-capable app: the image appears, not its label.
+- [ ] In the history area, select an image entry and click the copy button, then paste into an image-capable app: the image appears, not its label.
 - [ ] A TIFF source (for example an image copied from Preview) pastes as an image as well.
 
 ## 10c. Text in images
 
 - [ ] Take a screenshot of a page with a distinctive word and search for that word in the palette within a few seconds: the "Bild" entry is found and its subtitle says "Text aus Bild".
-- [ ] In the history window the detail of that entry shows "Text aus Bild:" and the recognised text below the label.
+- [ ] In the history area the detail of that entry shows "Text aus Bild:" and the recognised text below the label.
 - [ ] Screenshot a page that shows an API key or password: the entry stays, but a search for words on it finds nothing, and the detail says the text was not stored.
 - [ ] «Text in Bildern erkennen» off: the earlier hits for words inside images are gone, the entries are still found by their label. On again: after a short while they are found by their text again.
 - [ ] After upgrading with images already in the history, they become searchable by text within a few minutes, and the app stays responsive meanwhile.
