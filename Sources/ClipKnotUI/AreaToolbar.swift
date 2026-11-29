@@ -54,11 +54,15 @@ struct AreaToolbar<Actions: View, Filters: View>: ToolbarContent {
             }
         }
         if let filters {
-            Self.gap
+            #if compiler(>=6.2)
+                Self.gap
+            #endif
             ToolbarItemGroup { filters.padding(.leading, Self.fallbackPadding) }
         }
         if let search {
-            Self.gap
+            #if compiler(>=6.2)
+                Self.gap
+            #endif
             ToolbarItem {
                 ToolbarSearchField(text: search.text, prompt: search.prompt)
                     .padding(.leading, Self.fallbackPadding)
@@ -76,13 +80,15 @@ struct AreaToolbar<Actions: View, Filters: View>: ToolbarContent {
 
     private static var fallbackPadding: CGFloat { usesSystemSpacer ? 0 : groupGap }
 
-    @ToolbarContentBuilder private static var gap: some ToolbarContent {
-        #if compiler(>=6.2)
+    // Only declared for Swift 6.2 and newer: with an older toolchain the builder body would be
+    // empty, which `ToolbarContentBuilder` rejects. The call sites use the same guard.
+    #if compiler(>=6.2)
+        @ToolbarContentBuilder private static var gap: some ToolbarContent {
             if #available(macOS 26.0, *) {
                 ToolbarSpacer(.fixed)
             }
-        #endif
-    }
+        }
+    #endif
 }
 
 extension AreaToolbar where Filters == EmptyView {
