@@ -110,6 +110,13 @@ import Testing
 
     // MARK: Migration
 
+    /// Puts a fully migrated database back to the schema of version 21: the columns added by
+    /// later migrations go, so running the migrator again does not add them twice.
+    private func rewindToVersion21(_ connection: Connection) throws {
+        try connection.execute("ALTER TABLE snippets DROP COLUMN topic_override")
+        try connection.execute("PRAGMA user_version = 21")
+    }
+
     private func insertLegacyContent(
         _ connection: Connection, text: String, firstSeen: Double, pinned: Int = 0,
         starred: Int = 0, feedback: Int = 0, deletedAt: Double? = nil
@@ -157,7 +164,7 @@ import Testing
                     (content_id, action, created_at, kind, importance, copy_count)
                 VALUES (?, 'pin', 21, 'text', 0, 2)
                 """, [.int(newer)])
-            try connection.execute("PRAGMA user_version = 21")
+            try rewindToVersion21(connection)
             return (oldest, newer, unrelated)
         }
 
@@ -205,7 +212,7 @@ import Testing
             _ = try insertLegacyContent(
                 connection, text: Self.composed, firstSeen: 10, deletedAt: 15)
             _ = try insertLegacyContent(connection, text: Self.decomposed, firstSeen: 20)
-            try connection.execute("PRAGMA user_version = 21")
+            try rewindToVersion21(connection)
         }
 
         try Schema.migrator.migrate(database)
@@ -223,14 +230,14 @@ import Testing
         try database.write { connection in
             _ = try insertLegacyContent(connection, text: Self.composed, firstSeen: 10)
             _ = try insertLegacyContent(connection, text: Self.decomposed, firstSeen: 20)
-            try connection.execute("PRAGMA user_version = 21")
+            try rewindToVersion21(connection)
         }
         try Schema.migrator.migrate(database)
         let once = try database.read {
             try $0.query("SELECT id, hash FROM contents") { ($0.int(0), $0.text(1)) }
         }
 
-        try database.write { try $0.execute("PRAGMA user_version = 21") }
+        try database.write { try rewindToVersion21($0) }
         try Schema.migrator.migrate(database)
 
         let twice = try database.read {
@@ -259,7 +266,7 @@ import Testing
                 VALUES (?, ?, ?, 'auto', 99, 99, 2)
                 """,
                 [.int(snippetID), .text(decomposed), .text(ContentHashing.exactHash(decomposed))])
-            try connection.execute("PRAGMA user_version = 21")
+            try rewindToVersion21(connection)
         }
 
         try Schema.migrator.migrate(database)
