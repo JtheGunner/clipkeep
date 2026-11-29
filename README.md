@@ -91,7 +91,7 @@ ln -s /Applications/ClipKnot.app/Contents/Helpers/clipknot /usr/local/bin/clipkn
 
 `search` prints one line per entry: `id`, kind, date (ISO 8601, UTC) and preview, separated by tabs.
 
-Add `--json` to any command to get the reply as one line of JSON on standard output, with sorted keys and dates in ISO 8601 UTC. A failure also prints a JSON object, in addition to its message on standard error.
+Add `--json` to any command to get the reply as one line of JSON on standard output, with sorted keys and dates in ISO 8601 UTC. When the app answers with an error, standard output is a JSON error object and the message is also printed to standard error. A failure without an answer from the app (ClipKnot not running or the socket missing, a timeout, an unreadable reply, too large input, a usage error) prints nothing on standard output, only a fixed message on standard error.
 
 | Command | JSON on standard output |
 |---|---|
@@ -100,7 +100,7 @@ Add `--json` to any command to get the reply as one line of JSON on standard out
 | `add` | `{"duplicate":false,"id":7}` or `{"reason":"secret","stored":false}` |
 | `copy` | `{"copied":true}` |
 | `filters` | `{"filters":["lowercase","trim"]}` |
-| any failure | `{"error":"secret","message":"…"}` (`error` is one of `interfaceOff`, `notFound`, `secret`, `invalidArgument`, `tooLarge`) |
+| error answered by the app | `{"error":"secret","message":"…"}` (`error` is one of `interfaceOff`, `notFound`, `secret`, `invalidArgument`, `tooLarge`; `interfaceOff` appears only when the app itself answers it, otherwise exit code 3 comes with no JSON) |
 
 ```sh
 clipknot search "kubectl rollout" --limit 5

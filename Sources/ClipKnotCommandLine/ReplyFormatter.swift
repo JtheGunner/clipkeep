@@ -33,8 +33,10 @@ public struct ToolOutput: Error, Equatable, Sendable {
 /// and only on a terminal is it escaped the same way, keeping newlines and tabs.
 ///
 /// With `json`, standard output is the reply in the tool's own JSON format (see `jsonText`)
-/// followed by a newline, for every reply including failures. A failure reply always also prints its fixed message to standard error and
-/// exits 1, or 3 when the interface is off.
+/// followed by a newline, for every reply the app sent, including failure replies. A failure
+/// reply also prints its fixed message to standard error and exits 1, or 3 when the app answered
+/// that the interface is off. Failures without a reply (app not running, timeout, unreadable
+/// reply, oversized input, usage errors) print nothing to standard output.
 public func format(
     _ reply: ScriptReply, json: Bool, standardOutputIsTerminal: Bool = false
 ) -> ToolOutput {
