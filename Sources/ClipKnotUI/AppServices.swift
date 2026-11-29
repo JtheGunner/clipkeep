@@ -5,10 +5,12 @@ import ClipKnotCore
 public final class AppServices: Sendable {
     public let database: Database
     let templates: TemplatesModel
+    let pasteboards: PasteboardsModel
 
     @MainActor
     public init(database: Database) {
         self.database = database
         templates = TemplatesModel(store: TemplateStore(database: database))
+        pasteboards = PasteboardsModel(store: PasteboardStore(database: database))
     }
 }
