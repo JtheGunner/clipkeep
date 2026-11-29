@@ -205,7 +205,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     })
                 // The very pipeline of the capture, secret sink included: `add` parks secrets.
                 let scriptInterface = Self.makeScriptInterface(
-                    database: database, pipeline: pipeline)
+                    database: database, pipeline: pipeline,
+                    isException: { parker.isException($0) })
                 let watcher = ClipboardWatcher(poller: poller)
                 watcher.start()
                 // The images stored before text recognition existed are read in the background.
@@ -274,7 +275,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Builds the scriptable interface: handler, socket server and the runner that follows the
     /// Settings switch. A switch that cannot be read stays off. Starts the server when it is on.
     private nonisolated static func makeScriptInterface(
-        database: Database, pipeline: CapturePipeline
+        database: Database, pipeline: CapturePipeline,
+        isException: @escaping @Sendable (String) -> Bool
     ) -> ScriptInterfaceRunner {
         let settings = SettingsStore(database: database)
         let interfaceSwitch: ScriptInterfaceSwitch
@@ -289,7 +291,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let handler = ScriptCommandHandler(
             database: database, search: SearchService(database: database),
             filters: { try CustomFilterStore(settings: settings).load().filters },
-            pipeline: pipeline, clipboard: SystemScriptClipboard())
+            pipeline: pipeline, clipboard: SystemScriptClipboard(), isException: isException)
         let server = ScriptSocketServer(socketURL: scriptSocketURL(), handler: handler)
         let runner = ScriptInterfaceRunner(
             interfaceSwitch: interfaceSwitch, server: server, logger: logger)

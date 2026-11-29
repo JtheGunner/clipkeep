@@ -22,12 +22,25 @@ final class RecordingScriptClipboard: ScriptClipboard, @unchecked Sendable {
     }
 }
 
+/// Records the secrets the pipeline hands over instead of parking them.
+final class RecordingSecretSink: SecretSink, @unchecked Sendable {
+    private let lock = NSLock()
+    private var received: [String] = []
+
+    var texts: [String] { lock.withLock { received } }
+
+    func handle(secret text: String, context: CopyContext, copiedAt: Date) {
+        lock.withLock { received.append(text) }
+    }
+}
+
 @Suite struct ScriptCommandHandlerWriteTests {
     private struct Fixture {
         let temp: TemporaryDatabase
         let database: Database
         let store: ContentStore
         let clipboard: RecordingScriptClipboard
+        let sink = RecordingSecretSink()
         let handler: ScriptCommandHandler
 
         init(
@@ -41,7 +54,8 @@ final class RecordingScriptClipboard: ScriptClipboard, @unchecked Sendable {
             handler = ScriptCommandHandler(
                 database: database, search: SearchService(database: database),
                 filters: { filters },
-                pipeline: CapturePipeline(store: store, control: CaptureControl(paused: paused)),
+                pipeline: CapturePipeline(
+                    store: store, secretSink: sink, control: CaptureControl(paused: paused)),
                 clipboard: clipboard)
         }
     }
@@ -90,6 +104,11 @@ final class RecordingScriptClipboard: ScriptClipboard, @unchecked Sendable {
 
         #expect(reply == .notStored(reason: "secret"))
         #expect(!(try encoded(reply)).contains(secret))
+        #expect(fixture.sink.texts == [secret])
+        let rows = try fixture.database.read { connection in
+            try connection.query("SELECT text FROM contents") { $0.text(0) }
+        }
+        #expect(!rows.contains { $0.contains(secret) })
     }
 
     @Test func addRespectsPause() throws {

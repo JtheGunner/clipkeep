@@ -10,15 +10,19 @@ import Testing
         let database: Database
         let store: ContentStore
         let handler: ScriptCommandHandler
+        let clipboard = RecordingScriptClipboard()
 
-        init(filters: [CustomFilter] = []) throws {
+        init(
+            filters: [CustomFilter] = [],
+            isException: @escaping @Sendable (String) -> Bool = { _ in false }
+        ) throws {
             temp = try TemporaryDatabase()
             database = try temp.open()
             store = ContentStore(database: database)
             handler = ScriptCommandHandler(
                 database: database, search: SearchService(database: database),
                 filters: { filters }, pipeline: CapturePipeline(store: store),
-                clipboard: RecordingScriptClipboard())
+                clipboard: clipboard, detector: SecretDetector(), isException: isException)
         }
     }
 
@@ -26,6 +30,8 @@ import Testing
         var description: String { "secret-detail" }
     }
 
+    private static let hidden = ScriptCommandHandler.hiddenPreview
+    private static let fakeSecret = "sk-ant-api03-" + String(repeating: "aB3dE6gH9k", count: 8)
     private static let placeholder = "Secret parked in the Keychain"
     private let base = Date(timeIntervalSince1970: 1_700_000_000)
 
@@ -236,5 +242,95 @@ import Testing
             clipboard: RecordingScriptClipboard())
 
         #expect(handler.handle(.filters) == .failure(.invalidArgument))
+    }
+
+    // MARK: - Detector and unknown kinds
+
+    private func encoded(_ reply: ScriptReply) throws -> String {
+        String(decoding: try ScriptFraming.encode(reply), as: UTF8.self)
+    }
+
+    @Test func getRefusesDetectorFlaggedTextOfKindText() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let id = try fixture.store.record(text: Self.fakeSecret, kind: .text).contentID
+
+        let reply = fixture.handler.handle(.get(id: id, filter: nil))
+
+        #expect(reply == .failure(.secret))
+        #expect(!(try encoded(reply)).contains(Self.fakeSecret))
+    }
+
+    @Test func copyRefusesDetectorFlaggedTextOfKindText() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let id = try fixture.store.record(text: Self.fakeSecret, kind: .text).contentID
+
+        let reply = fixture.handler.handle(.copy(id: id, filter: nil))
+
+        #expect(reply == .failure(.secret))
+        #expect(fixture.clipboard.writes.isEmpty)
+        #expect(!(try encoded(reply)).contains(Self.fakeSecret))
+    }
+
+    @Test func searchHidesPreviewOfDetectorFlaggedText() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        _ = try fixture.store.record(text: Self.fakeSecret, kind: .text)
+
+        let reply = fixture.handler.handle(.search(query: "", kind: nil, limit: 20))
+
+        #expect(entries(reply).map(\.preview) == [Self.hidden])
+        #expect(!(try encoded(reply)).contains(Self.fakeSecret))
+        #expect(!(try encoded(reply)).contains("sk-ant"))
+    }
+
+    @Test func exceptionMakesFlaggedTextReadableAgain() throws {
+        let fixture = try Fixture(isException: { $0 == Self.fakeSecret })
+        defer { fixture.temp.remove() }
+        let id = try fixture.store.record(text: Self.fakeSecret, kind: .text).contentID
+
+        #expect(fixture.handler.handle(.get(id: id, filter: nil)) == .text(Self.fakeSecret))
+        #expect(fixture.handler.handle(.copy(id: id, filter: nil)) == .copied)
+        let previews = entries(fixture.handler.handle(.search(query: "", kind: nil, limit: 20)))
+        #expect(previews.map(\.preview) == [Self.fakeSecret])
+    }
+
+    @Test func filterOutputThatTurnsIntoASecretIsRefused() throws {
+        let half = "sk-ant-api03-"
+        let rest = String(repeating: "aB3dE6gH9k", count: 8)
+        let filter = CustomFilter(name: "join", steps: [.prefix(half)])
+        let fixture = try Fixture(filters: [filter])
+        defer { fixture.temp.remove() }
+        let id = try fixture.store.record(text: rest, kind: .text).contentID
+
+        let get = fixture.handler.handle(.get(id: id, filter: "join"))
+        let copy = fixture.handler.handle(.copy(id: id, filter: "join"))
+
+        #expect(get == .failure(.secret))
+        #expect(copy == .failure(.secret))
+        #expect(fixture.clipboard.writes.isEmpty)
+        // Without the filter the clean text is still readable.
+        #expect(fixture.handler.handle(.get(id: id, filter: nil)) == .text(rest))
+    }
+
+    @Test func unknownStoredKindFailsClosed() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let id = try fixture.store.record(text: "mystery text").contentID
+        try fixture.database.write { connection in
+            try connection.execute(
+                "UPDATE contents SET kind = 'hologram' WHERE id = ?", [.int(id)])
+        }
+
+        let get = fixture.handler.handle(.get(id: id, filter: nil))
+        let copy = fixture.handler.handle(.copy(id: id, filter: nil))
+        let search = fixture.handler.handle(.search(query: "", kind: nil, limit: 20))
+
+        #expect(get == .failure(.invalidArgument))
+        #expect(copy == .failure(.invalidArgument))
+        #expect(fixture.clipboard.writes.isEmpty)
+        #expect(entries(search).map(\.preview) == [Self.hidden])
+        #expect(!(try encoded(search)).contains("mystery"))
     }
 }

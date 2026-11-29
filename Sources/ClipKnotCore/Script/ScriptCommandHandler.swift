@@ -12,12 +12,25 @@ public struct ScriptCommandHandler: Sendable {
     private let reader: ScriptEntryReader
     private let pipeline: CapturePipeline
     private let clipboard: any ScriptClipboard
+    private let detector: SecretDetector
+    private let isException: @Sendable (String) -> Bool
 
+    /// Shown instead of the text of an entry the interface must not reveal.
+    public static let hiddenPreview = "Hidden: possible secret"
+
+    /// - Parameters:
+    ///   - detector: re-checks stored text, because older rows or newer detector rules may catch
+    ///     what the capture did not. The exporters do the same.
+    ///   - isException: whether the user declared a text "not a secret"; the detector's verdict
+    ///     is then ignored for that text.
     public init(
         database: Database, search: SearchService,
         filters: @escaping @Sendable () throws -> [CustomFilter], pipeline: CapturePipeline,
-        clipboard: any ScriptClipboard
+        clipboard: any ScriptClipboard, detector: SecretDetector = SecretDetector(),
+        isException: @escaping @Sendable (String) -> Bool = { _ in false }
     ) {
+        self.detector = detector
+        self.isException = isException
         self.search = search
         self.filters = filters
         self.reader = ScriptEntryReader(database: database)
@@ -81,11 +94,25 @@ public struct ScriptCommandHandler: Sendable {
                 hits.map {
                     ScriptEntry(
                         id: $0.contentID, kind: $0.kind, copiedAt: $0.lastCopiedAt,
-                        preview: String($0.text.prefix(Self.previewCharacterLimit)))
+                        preview: preview(kind: $0.kind, text: $0.text))
                 })
         } catch {
             return .failure(.invalidArgument)
         }
+    }
+
+    /// The preview of a hit. Text the detector flags, and text of a kind this version does not
+    /// know, is replaced by a fixed placeholder; the placeholder of a parked secret passes as is.
+    private func preview(kind: String, text: String) -> String {
+        guard ContentKind(rawValue: kind) != nil, !isFlagged(text) else {
+            return Self.hiddenPreview
+        }
+        return String(text.prefix(Self.previewCharacterLimit))
+    }
+
+    /// Whether the detector flags the text and the user has not declared it "not a secret".
+    private func isFlagged(_ text: String) -> Bool {
+        detector.containsSecret(in: text) && !isException(text)
     }
 
     private enum Readable {
@@ -94,7 +121,8 @@ public struct ScriptCommandHandler: Sendable {
     }
 
     /// The text of a stored entry after the optional named filter, or the code of the refusal.
-    /// Secret and image entries are never readable.
+    /// Secret and image entries are never readable, nor is text the detector flags, before or
+    /// after the filter. An entry of an unknown kind is refused as well.
     private func readableText(forID id: Int64, filterName: String?) -> Readable {
         guard id > 0 else { return .failure(.invalidArgument) }
 
@@ -105,7 +133,7 @@ public struct ScriptCommandHandler: Sendable {
             return .failure(.invalidArgument)
         }
 
-        let entry: (kind: ContentKind, text: String)?
+        let entry: (kind: ContentKind?, text: String)?
         do {
             entry = try reader.text(forID: id)
         } catch {
@@ -114,9 +142,10 @@ public struct ScriptCommandHandler: Sendable {
         guard let entry else { return .failure(.notFound) }
         switch entry.kind {
         case .secret: return .failure(.secret)
-        case .image: return .failure(.invalidArgument)
+        case .image, nil: return .failure(.invalidArgument)
         default: break
         }
+        guard !isFlagged(entry.text) else { return .failure(.secret) }
 
         var result = entry.text
         if let filter {
@@ -131,6 +160,7 @@ public struct ScriptCommandHandler: Sendable {
         guard result.utf8.count <= ScriptLimits.maximumTextBytes else {
             return .failure(.tooLarge)
         }
+        guard !isFlagged(result) else { return .failure(.secret) }
         return .success(result)
     }
 
