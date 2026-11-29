@@ -12,7 +12,7 @@ private struct ColumnOrder: SortComparator, Hashable {
 }
 
 /// The snippets area: filters, the table of snippets and the selected snippet below it. The
-/// divider between them is draggable and its position is remembered (see `AreaColumns`).
+/// divider between them is draggable and its position is remembered (see `AreaListDetail`).
 struct SnippetsAreaView: View {
     @Bindable var model: SnippetsModel
     @State private var sortOrder = [ColumnOrder(key: .lastUsed, order: .reverse)]
@@ -25,7 +25,7 @@ struct SnippetsAreaView: View {
     @State private var topicSheetSnippet: Snippet?
 
     var body: some View {
-        AreaColumns(area: "snippets", axis: .vertical) {
+        AreaListDetail(area: "snippets") {
             table
         } detail: {
             detail

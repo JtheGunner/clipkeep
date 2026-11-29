@@ -29,7 +29,7 @@ struct ClipboardAreaView: View {
     }
 
     var body: some View {
-        AreaColumns(area: "clipboard", isEmpty: false) {
+        AreaListDetail(area: "clipboard", isEmpty: false) {
             EmptyView()
         } list: {
             ClipboardSidebarView(
