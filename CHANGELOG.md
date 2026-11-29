@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- A declined Keychain prompt for the previous version's parked secrets is no longer repeated. ClipKnot asks once per start; after a refusal the vault stays unusable until the next start, so macOS does not prompt again for every detected secret. As before, nothing is cached as empty and the new Keychain item is not created. A detected secret that cannot be parked is not stored, and a notification now says so ("Secret nicht gesichert").
+
 ## [0.3.0] - 2026-11-29
 
 ### Added

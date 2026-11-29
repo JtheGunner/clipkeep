@@ -51,6 +51,7 @@ private final class ErrorBox: @unchecked Sendable {
         let database: Database
         let vault = MemoryVault()
         let errors = ErrorBox()
+        let failures = ErrorBox()
         let store: ContentStore
         let parker: SecretParker
         let pipeline: CapturePipeline
@@ -60,8 +61,10 @@ private final class ErrorBox: @unchecked Sendable {
             database = try temp.open()
             store = ContentStore(database: database)
             let errors = errors
+            let failures = failures
             parker = SecretParker(
-                database: database, store: store, vault: vault, onError: { _ in errors.add() })
+                database: database, store: store, vault: vault, onError: { _ in errors.add() },
+                onParkFailed: { failures.add() })
             pipeline = CapturePipeline(store: store, secretSink: parker)
         }
 
@@ -195,6 +198,19 @@ private final class ErrorBox: @unchecked Sendable {
         #expect(try fixture.count("contents") == 0)
         #expect(try fixture.count("parked_secrets") == 0)
         #expect(try allStoredText(fixture.database).allSatisfy { !$0.contains(secret) })
+    }
+
+    @Test func aSecretThatCouldNotBeParkedIsReportedOncePerCopy() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        fixture.vault.failAll = true
+        #expect(!fixture.parker.park(secret: secret, context: browser, copiedAt: base))
+        #expect(fixture.failures.errors == 1)
+        #expect(try fixture.count("contents") == 0)
+
+        fixture.vault.failAll = false
+        #expect(fixture.parker.park(secret: secret, context: browser, copiedAt: base))
+        #expect(fixture.failures.errors == 1)
     }
 
     @Test func parkingReportsWhetherTheSecretIsSafe() throws {

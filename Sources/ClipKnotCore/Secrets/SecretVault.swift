@@ -29,7 +29,9 @@ public protocol SecretVault: Sendable {
 /// has no consolidated item yet, the previous one is copied over on first use. The previous
 /// item is never changed or deleted. If it exists but cannot be read (access declined, keychain
 /// locked), the vault throws and stays unusable until a later read succeeds: it never treats
-/// the previous secrets as absent, so nothing creates the new item without them.
+/// the previous secrets as absent, so nothing creates the new item without them. A failed read
+/// is remembered for the rest of the process and rethrown without asking the Keychain again, so
+/// a declined prompt is not repeated for every later use; the next start asks once more.
 public final class KeychainSecretVault: SecretVault, @unchecked Sendable {
     public static let defaultService = AppInfo.bundleIdentifier + ".parked-secrets"
     private static let account = "all-secrets"
@@ -41,6 +43,7 @@ public final class KeychainSecretVault: SecretVault, @unchecked Sendable {
     private let lock = NSLock()
     private var cache: [String: String]?
     private var itemExists = false
+    private var previousItemFailure: (any Error)?
 
     /// Returns the data of a service's consolidated item, nil when there is none, and throws for
     /// any other Keychain failure.
@@ -139,10 +142,19 @@ public final class KeychainSecretVault: SecretVault, @unchecked Sendable {
     /// The consolidated item of the previous service, or nil when there is none. Any other
     /// Keychain failure (access declined, keychain locked, no user interaction allowed) throws,
     /// so `loaded()` caches nothing, no state is derived from a missing item, and the next use
-    /// tries again.
+    /// tries again. The failure is remembered, so that "again" means the next start: asking the
+    /// Keychain on every use would show the prompt again for every secret.
     private func loadPreviousConsolidated() throws -> [String: String]? {
         guard let previousConsolidatedService else { return nil }
-        guard let data = try readPreviousItem(previousConsolidatedService) else { return nil }
+        if let previousItemFailure { throw previousItemFailure }
+        let data: Data?
+        do {
+            data = try readPreviousItem(previousConsolidatedService)
+        } catch {
+            previousItemFailure = error
+            throw error
+        }
+        guard let data else { return nil }
         // An item that does not decode can never be carried over; it is ignored and left alone,
         // so it does not block the vault forever.
         return try? JSONDecoder().decode([String: String].self, from: data)

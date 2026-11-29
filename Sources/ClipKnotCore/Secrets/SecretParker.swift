@@ -54,16 +54,21 @@ public struct SecretParker: SecretSink {
     private let detector: SecretDetector
     private let onError: @Sendable (Error) -> Void
     private let onParked: @Sendable (ParkedSecret) -> Void
+    private let onParkFailed: @Sendable () -> Void
 
     /// - Parameter onParked: called for every newly parked secret, for example to offer the
     ///   "not a secret" undo.
+    /// - Parameter onParkFailed: called when a detected secret could not be parked and was
+    ///   therefore not stored at all, so the user can be told.
     public init(
         database: Database, store: ContentStore, vault: any SecretVault,
         detector: SecretDetector = SecretDetector(),
         onError: @escaping @Sendable (Error) -> Void = { _ in },
-        onParked: @escaping @Sendable (ParkedSecret) -> Void = { _ in }
+        onParked: @escaping @Sendable (ParkedSecret) -> Void = { _ in },
+        onParkFailed: @escaping @Sendable () -> Void = {}
     ) {
         self.onParked = onParked
+        self.onParkFailed = onParkFailed
         self.database = database
         self.store = store
         self.vault = vault
@@ -86,6 +91,7 @@ public struct SecretParker: SecretSink {
         } catch {
             // The secret stays out of the history even when parking fails.
             onError(error)
+            onParkFailed()
             return false
         }
     }
