@@ -24,10 +24,13 @@ struct PasteboardsAreaView: View {
     }
 
     var body: some View {
-        HStack(spacing: 0) {
+        AreaColumns(area: "pasteboards", isEmpty: model.boards.isEmpty) {
+            ContentUnavailableView(
+                "Keine Pasteboards", systemImage: "rectangle.stack",
+                description: Text("Lege oben ein Pasteboard an."))
+        } list: {
             boards
-                .frame(width: 220)
-            Divider()
+        } detail: {
             entries
         }
         .toolbar {
@@ -75,21 +78,19 @@ struct PasteboardsAreaView: View {
     private var boards: some View {
         List(selection: Binding(get: { model.selectedID }, set: { model.select($0) })) {
             ForEach(model.boards, id: \.id) { board in
-                HStack {
-                    Text(board.name).lineLimit(1)
-                    Spacer()
-                    Text("\(board.entryCount)")
+                HStack(spacing: 10) {
+                    Image(systemName: "rectangle.stack")
                         .foregroundStyle(.secondary)
-                        .monospacedDigit()
+                        .frame(width: 20)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(board.name).lineLimit(1)
+                        Text(PasteboardsModel.countLabel(board.entryCount))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
+                .padding(.vertical, 2)
                 .tag(board.id)
-            }
-        }
-        .overlay {
-            if model.boards.isEmpty {
-                ContentUnavailableView(
-                    "Keine Pasteboards", systemImage: "rectangle.stack",
-                    description: Text("Lege oben ein Pasteboard an."))
             }
         }
     }

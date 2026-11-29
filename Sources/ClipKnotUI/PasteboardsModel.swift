@@ -83,6 +83,15 @@ public final class PasteboardsModel {
         change { try store.remove(contentID: contentID, from: selectedID) }
     }
 
+    /// How many entries a pasteboard holds, for its list row.
+    public static func countLabel(_ count: Int) -> String {
+        switch count {
+        case 0: "Keine Einträge"
+        case 1: "1 Eintrag"
+        default: "\(count) Einträge"
+        }
+    }
+
     /// The first line of an entry, shortened for a list row.
     public static func title(of text: String) -> String {
         let line =

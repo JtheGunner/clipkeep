@@ -5,17 +5,27 @@ import SwiftUI
 /// panel and the notes area. The text is always dark, whatever the system appearance.
 public struct NoteView: View {
     let model: NoteEditorModel
+    /// Room kept free at the leading edge for the window buttons of a floating panel, whose
+    /// content reaches under its transparent title bar.
+    let leadingInset: CGFloat
     @State private var confirmsDeletion = false
 
-    public init(model: NoteEditorModel) {
+    /// - Parameter reservesWindowButtons: set for the floating panel: the toolbar then starts
+    ///   after the close button instead of under it.
+    public init(model: NoteEditorModel, reservesWindowButtons: Bool = false) {
         self.model = model
+        leadingInset = reservesWindowButtons ? Self.windowButtonsWidth : 0
     }
+
+    /// Width of the close button of a utility panel plus its margin.
+    static let windowButtonsWidth: CGFloat = 30
 
     public var body: some View {
         VStack(spacing: 2) {
             toolbar
                 .padding(.top, 4)
-                .padding(.horizontal, 6)
+                .padding(.leading, 6 + leadingInset)
+                .padding(.trailing, 6)
                 .frame(height: 28)
             NoteEditorView(model: model)
         }

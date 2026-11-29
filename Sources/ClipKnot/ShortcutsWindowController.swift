@@ -74,6 +74,9 @@ final class ShortcutsWindowController: NSObject, NSWindowDelegate {
             right: Metrics.Space.l)
         window.contentView = stack
         refresh()
+        // The window is as large as its content plus the insets; a fixed size cut the labels and
+        // buttons off at the edges.
+        window.setContentSize(stack.fittingSize)
     }
 
     private func refresh() {

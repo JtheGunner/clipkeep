@@ -29,7 +29,8 @@ final class NotePanelController: NSObject, NSWindowDelegate {
             backing: .buffered, defer: false)
         super.init()
         configurePanel()
-        panel.contentView = NSHostingView(rootView: NoteView(model: editor).ignoresSafeArea())
+        panel.contentView = NSHostingView(
+            rootView: NoteView(model: editor, reservesWindowButtons: true).ignoresSafeArea())
         applyColor()
         editor.onColorChanged = { [weak self] in self?.applyColor() }
         editor.onDeleted = { [weak self] in self?.closeAfterDeletion() }

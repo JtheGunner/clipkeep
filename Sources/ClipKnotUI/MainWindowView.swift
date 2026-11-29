@@ -20,8 +20,20 @@ public struct MainWindowView: View {
         } detail: {
             detail
                 .navigationTitle(state.selectedArea.title)
+                // Every area gets the same tall title bar: without any toolbar item the system
+                // draws a short bar with a small title, and the sidebar no longer reaches the top.
+                .toolbar { Self.placeholderToolbarItem }
         }
         .frame(minWidth: 760, minHeight: 480)
+    }
+
+    @ToolbarContentBuilder private static var placeholderToolbarItem: some ToolbarContent {
+        if #available(macOS 26.0, *) {
+            ToolbarItem(placement: .automatic) { Color.clear.frame(width: 1, height: 1) }
+                .sharedBackgroundVisibility(.hidden)
+        } else {
+            ToolbarItem(placement: .automatic) { Color.clear.frame(width: 1, height: 1) }
+        }
     }
 
     @ViewBuilder private var detail: some View {

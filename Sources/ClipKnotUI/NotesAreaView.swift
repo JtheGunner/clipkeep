@@ -6,10 +6,17 @@ struct NotesAreaView: View {
     @Bindable var model: NotesAreaModel
 
     var body: some View {
-        HStack(spacing: 0) {
+        AreaColumns(area: "notes", isEmpty: model.notes.isEmpty) {
+            ContentUnavailableView(
+                model.loadFailed ? "Notizen nicht lesbar" : "Keine Notizen",
+                systemImage: "note.text",
+                description: Text(
+                    model.loadFailed
+                        ? "Die Notizen konnten nicht geladen werden."
+                        : "Lege oben eine Notiz an oder drücke ⌃⌥K."))
+        } list: {
             list
-                .frame(width: 240)
-            Divider()
+        } detail: {
             detail
         }
         .toolbar {
@@ -52,17 +59,6 @@ struct NotesAreaView: View {
                     }
                 }
                 .tag(note.id)
-            }
-        }
-        .overlay {
-            if model.notes.isEmpty {
-                ContentUnavailableView(
-                    model.loadFailed ? "Notizen nicht lesbar" : "Keine Notizen",
-                    systemImage: "note.text",
-                    description: Text(
-                        model.loadFailed
-                            ? "Die Notizen konnten nicht geladen werden."
-                            : "Lege oben eine Notiz an oder drücke ⌃⌥K."))
             }
         }
     }
