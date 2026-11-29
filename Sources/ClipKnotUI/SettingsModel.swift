@@ -46,6 +46,7 @@ public final class SettingsModel {
     public private(set) var suggestsNextPaste = true
     public private(set) var recognisesImageText = false
     public private(set) var capturesSnippets = false
+    public private(set) var enabledModules = Set(AppModule.allCases)
     public private(set) var trimsWhitespace = true
     public private(set) var minimumLength = 2
     public private(set) var maximumLength = 1_000_000
@@ -90,7 +91,8 @@ public final class SettingsModel {
         restoresClipboard = services.paste.restoresClipboard
         suggestsNextPaste = services.paste.suggestsNextPaste
         recognisesImageText = services.imageText.isEnabled()
-        capturesSnippets = services.snippetCapture.isEnabled
+        capturesSnippets = services.snippetCapture.isChosen
+        enabledModules = Set(AppModule.allCases.filter { services.modules.isEnabled($0) })
         trimsWhitespace = services.limits.trimsWhitespace
         minimumLength = services.limits.minimumLength
         maximumLength = services.limits.maximumLength
@@ -168,6 +170,11 @@ public final class SettingsModel {
             try services.imageText.setEnabled(value)
             if value { services.onImageTextEnabled() }
         }
+    }
+
+    /// Switches a module on or off. Its data stays; the module only disappears from the app.
+    public func setModule(_ module: AppModule, enabled: Bool) {
+        perform { try services.modules.setEnabled(enabled, for: module) }
     }
 
     public func setCapturesSnippets(_ value: Bool) {

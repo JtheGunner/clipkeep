@@ -60,6 +60,8 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     private var appearanceObserver: NSObjectProtocol?
     private var rows: [PaletteRow] = []
     private(set) var mode: PaletteMode = .clipboard
+    /// Whether a mode may be shown; the snippet and template modes follow their modules.
+    var isModeAvailable: (PaletteMode) -> Bool = { _ in true }
     /// The user's custom filters, read each time the filter menu opens.
     var customFilters: () -> [CustomFilter] = { [] }
 
@@ -186,7 +188,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
 
     func show(mode: PaletteMode = .clipboard) {
         if !isVisible { pasteTarget = Self.frontmostForeignTarget() }
-        setMode(mode)
+        setMode(isModeAvailable(mode) ? mode : .clipboard)
         field.stringValue = ""
         reload(query: "")
         position()
@@ -238,12 +240,12 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     /// Cycles clipboard history, snippets, templates and queue. The query stays, so the same words search the
     /// next source (the queue ignores it).
     private func switchMode() {
-        switch mode {
-        case .clipboard: setMode(.snippets)
-        case .snippets: setMode(.templates)
-        case .templates: setMode(.queue)
-        case .queue: setMode(.clipboard)
-        }
+        let order: [PaletteMode] = [.clipboard, .snippets, .templates, .queue]
+        let start = order.firstIndex(of: mode) ?? 0
+        let next = (1...order.count)
+            .map { order[(start + $0) % order.count] }
+            .first(where: isModeAvailable)
+        setMode(next ?? .clipboard)
         reload(query: field.stringValue)
     }
 

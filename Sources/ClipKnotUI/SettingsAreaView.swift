@@ -5,6 +5,7 @@ import SwiftUI
 /// The settings area: general behaviour, pasting, capture, retention, privacy and the look.
 struct SettingsAreaView: View {
     @Bindable var model: SettingsModel
+    @Bindable var importer: ImportModel
 
     var body: some View {
         Form {
@@ -15,6 +16,8 @@ struct SettingsAreaView: View {
             pasteSection
             SettingsCaptureSections(model: model)
             SettingsPrivacySections(model: model)
+            modulesSection
+            ImportSections(model: importer)
             appearanceSection
         }
         .formStyle(.grouped)
@@ -54,6 +57,27 @@ struct SettingsAreaView: View {
                 .help("Für den Fall, dass eine andere App den Kurzbefehl der Palette belegt.")
             Button("Kurzbefehle …") { model.showShortcuts() }
             Button("Filter verwalten …") { model.showFilterEditor() }
+        }
+    }
+
+    private var modulesSection: some View {
+        Section {
+            ForEach(AppModule.allCases, id: \.self) { module in
+                Toggle(
+                    isOn: Binding(
+                        get: { model.enabledModules.contains(module) },
+                        set: { model.setModule(module, enabled: $0) })
+                ) {
+                    Text(module.title)
+                    Text(module.detail)
+                }
+            }
+        } header: {
+            Text("Module")
+        } footer: {
+            Text(
+                "Ein ausgeschaltetes Modul verschwindet aus dem Fenster, den Menüs, der Palette und den Kurzbefehlen. Seine Daten bleiben erhalten."
+            )
         }
     }
 

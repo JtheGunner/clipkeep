@@ -10,6 +10,8 @@ final class ShortcutsWindowController: NSObject, NSWindowDelegate {
     private let registry: HotKeyRegistry
     private let window: NSWindow
     private var buttons: [ShortcutAction: NSButton] = [:]
+    private var grid: NSGridView?
+    private var stack: NSStackView?
     private let messageLabel = NSTextField(wrappingLabelWithString: "")
     private var recordingAction: ShortcutAction?
     private var keyMonitor: Any?
@@ -26,6 +28,11 @@ final class ShortcutsWindowController: NSObject, NSWindowDelegate {
     func show() {
         stopRecording()
         messageLabel.stringValue = ""
+        // The shortcuts of a switched-off module are not listed.
+        for (index, action) in ShortcutAction.allCases.enumerated() {
+            grid?.row(at: index).isHidden = !registry.isAvailable(action)
+        }
+        if let stack { window.setContentSize(stack.fittingSize) }
         refresh()
         if !window.isVisible { window.center() }
         NSApp.activate(ignoringOtherApps: true)
@@ -51,6 +58,7 @@ final class ShortcutsWindowController: NSObject, NSWindowDelegate {
             rows.append([NSTextField(labelWithString: action.title + ":"), button])
         }
         let grid = NSGridView(views: rows)
+        self.grid = grid
         grid.rowSpacing = Metrics.Space.m
         grid.columnSpacing = Metrics.Space.s
         grid.column(at: 0).xPlacement = .trailing
@@ -66,6 +74,7 @@ final class ShortcutsWindowController: NSObject, NSWindowDelegate {
             title: "Zurücksetzen", target: self, action: #selector(resetToStandard))
 
         let stack = NSStackView(views: [grid, hint, messageLabel, reset])
+        self.stack = stack
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = Metrics.Space.l

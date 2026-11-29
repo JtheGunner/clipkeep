@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let hotKeys = HotKeyRegistry()
     private var quickPaste: QuickPasteController?
     private var notes: NotesController?
+    private var modules: ModuleSwitches?
     private var queueController: PasteQueueController?
     /// Lives as long as the app: copies are appended to it while sequence mode is on.
     private let pasteQueue = PasteQueue()
@@ -132,6 +133,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                             "Snippet capture disabled: \(String(describing: error), privacy: .public)"
                         )
                     })
+                let modules = ModuleSwitches.loadOrAllOn(
+                    settings: SettingsStore(database: database),
+                    onError: { error in
+                        Self.logger.error(
+                            "Module switches not read, all stay on: \(String(describing: error), privacy: .public)"
+                        )
+                    })
+                snippetControl.modules = modules
                 let pasteControl = PasteControl.loadOrDefault(
                     settings: SettingsStore(database: database),
                     onError: { error in
@@ -219,7 +228,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                             )
                         }))
                 await self?.captureStarted(
-                    watcher, control: control, snippetControl: snippetControl,
+                    watcher, control: control, snippetControl: snippetControl, modules: modules,
                     pasteControl: pasteControl, captureLimits: captureLimits,
                     imageText: imageTextIndexer, imageTextWorker: imageTextWorker,
                     clipboardRetention: clipboardRetention,
@@ -266,7 +275,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func captureStarted(
         _ watcher: ClipboardWatcher, control: CaptureControl,
-        snippetControl: SnippetCaptureControl, pasteControl: PasteControl,
+        snippetControl: SnippetCaptureControl, modules: ModuleSwitches, pasteControl: PasteControl,
         captureLimits: CaptureLimits, imageText: ImageTextIndexer, imageTextWorker: ImageTextWorker,
         clipboardRetention: ClipboardRetention, bitwarden: BitwardenSync,
         secrets: SecretParker, search: PaletteSearch,
@@ -280,6 +289,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     ) {
         Theme.configure(store: appearance)
         self.watcher = watcher
+        self.modules = modules
+        hotKeys.availability = { action in action.module.map(modules.isEnabled) ?? true }
+        statusItemController?.attach(modules: modules)
+        modules.observe { [weak self] in
+            Task { @MainActor in self?.modulesChanged() }
+        }
         self.bitwarden = bitwarden
         statusItemController?.attach(control: control)
         let palette = PaletteController(
@@ -307,7 +322,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let shortcutsWindow = ShortcutsWindowController(registry: hotKeys)
         settingsServices = SettingsServices(
             capture: control, limits: captureLimits, retention: clipboardRetention,
-            paste: pasteControl, snippetCapture: snippetControl, queue: pasteQueue,
+            paste: pasteControl, snippetCapture: snippetControl, modules: modules,
+            queue: pasteQueue,
             imageText: SettingsServices.ImageTextAccess(
                 isEnabled: { imageText.control.isEnabled },
                 setEnabled: { try imageText.setEnabled($0) }),
@@ -324,10 +340,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             onImageTextEnabled: { imageTextWorker.startBackfill(after: .zero) })
     }
 
+    /// Whether the palette may show `mode`: its module is on.
+    private func isAvailable(_ mode: PaletteMode) -> Bool {
+        switch mode {
+        case .snippets: modules?.isEnabled(.snippets) ?? true
+        case .templates: modules?.isEnabled(.templates) ?? true
+        case .clipboard, .queue: true
+        }
+    }
+
+    /// A module was switched on or off: the shortcuts and the sticky notes follow it.
+    private func modulesChanged() {
+        hotKeys.refreshAvailability()
+        notes?.setActive(modules?.isEnabled(.notes) ?? true)
+        if palette?.isVisible == true, let palette, !isAvailable(palette.mode) { palette.hide() }
+    }
+
     /// Opens the stored sticky notes and enables the menu items and the shortcut for new ones.
     private func notesAvailable(_ store: NoteStore) {
         let notes = NotesController(store: store)
         self.notes = notes
+        notes.setActive(modules?.isEnabled(.notes) ?? true)
         notes.restore()
         hotKeys.bind(.newNote) { [weak notes] in notes?.newNote() }
         statusItemController?.attach(notes: notes)
@@ -344,6 +377,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         notes?.attach(area: services.notes)
         let filters = CustomFilterStore(settings: SettingsStore(database: database))
         let load: () -> [CustomFilter] = { (try? filters.load().filters) ?? [] }
+        palette?.isModeAvailable = { [weak self] mode in self?.isAvailable(mode) ?? true }
         palette?.customFilters = load
         customFilters = load
         let filterEditor = FilterEditorWindowController(store: filters)

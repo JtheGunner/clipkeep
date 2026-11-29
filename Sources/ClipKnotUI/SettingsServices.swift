@@ -38,6 +38,7 @@ public struct SettingsServices {
     let retention: ClipboardRetention
     let paste: PasteControl
     let snippetCapture: SnippetCaptureControl
+    let modules: ModuleSwitches
     let queue: PasteQueue
     let imageText: ImageTextAccess
     let appearance: AppearanceAccess
@@ -63,6 +64,7 @@ public struct SettingsServices {
         retention: ClipboardRetention = ClipboardRetention(),
         paste: PasteControl = PasteControl(),
         snippetCapture: SnippetCaptureControl = SnippetCaptureControl(),
+        modules: ModuleSwitches = ModuleSwitches(),
         queue: PasteQueue = PasteQueue(),
         imageText: ImageTextAccess = ImageTextAccess(),
         appearance: AppearanceAccess = AppearanceAccess(),
@@ -87,6 +89,7 @@ public struct SettingsServices {
         self.retention = retention
         self.paste = paste
         self.snippetCapture = snippetCapture
+        self.modules = modules
         self.queue = queue
         self.imageText = imageText
         self.appearance = appearance

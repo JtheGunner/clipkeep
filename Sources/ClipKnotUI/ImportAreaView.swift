@@ -2,20 +2,19 @@ import ClipKnotCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The import area: choose a text file, check the preview and import; below it, the imported
-/// files with a way to remove one.
-struct ImportAreaView: View {
+/// The import sections of the settings: choose a text file, check the preview and import; below
+/// it, the imported files with a way to remove one.
+struct ImportSections: View {
     @Bindable var model: ImportModel
     @State private var choosesFile = false
     @State private var removal: ImportedSource?
 
     var body: some View {
-        Form {
+        Group {
             fileSection
             if model.phase != .idle { previewSection }
             importsSection
         }
-        .formStyle(.grouped)
         .fileImporter(
             isPresented: $choosesFile, allowedContentTypes: [.plainText, .text, .utf8PlainText]
         ) {

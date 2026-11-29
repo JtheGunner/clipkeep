@@ -1,3 +1,4 @@
+import ClipKnotCore
 import Testing
 
 @testable import ClipKnotUI
@@ -6,7 +7,7 @@ import Testing
     @Test func allCasesAreInSidebarOrder() {
         #expect(
             AppArea.allCases == [
-                .clipboard, .snippets, .notes, .pasteboards, .templates, .importer, .settings,
+                .clipboard, .snippets, .notes, .pasteboards, .templates, .settings,
             ])
         #expect(AppArea.allCases.last == .settings)
     }
@@ -33,8 +34,22 @@ import Testing
         #expect(AppArea(rawValue: "future") == nil)
     }
 
-    @Test func importerUsesTheImportRawValue() {
-        #expect(AppArea.importer.rawValue == "import")
+    @Test func theRemovedImportAreaOpensTheDefault() {
+        #expect(AppArea(rawValue: "import") == nil)
+    }
+
+    @Test func allAreasAreOfferedWhileAllModulesAreOn() {
+        #expect(AppArea.available(modules: Set(AppModule.allCases)) == AppArea.allCases)
+    }
+
+    @Test func aSwitchedOffModuleRemovesItsAreaOnly() {
+        let areas = AppArea.available(modules: [.snippets, .templates])
+        #expect(areas == [.clipboard, .snippets, .templates, .settings])
+    }
+
+    @Test func clipboardAndSettingsAreNeverRemoved() {
+        let areas = AppArea.available(modules: [])
+        #expect(areas == [.clipboard, .settings])
     }
 
     @Test func defaultIsClipboard() {

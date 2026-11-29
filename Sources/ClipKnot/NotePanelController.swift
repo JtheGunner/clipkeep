@@ -42,6 +42,11 @@ final class NotePanelController: NSObject, NSWindowDelegate {
         panel.orderFrontRegardless()
     }
 
+    /// Hides or shows the panel without closing it, so the note stays marked as open.
+    func setVisible(_ visible: Bool) {
+        if visible { panel.orderFront(nil) } else { panel.orderOut(nil) }
+    }
+
     func focus() {
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)

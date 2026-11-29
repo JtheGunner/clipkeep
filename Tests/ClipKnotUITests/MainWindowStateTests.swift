@@ -24,6 +24,26 @@ import Testing
         #expect(MainWindowState(defaults: defaults).selectedArea == .templates)
     }
 
+    @Test func theStoredImportAreaOfAnOlderVersionOpensTheDefault() {
+        let defaults = Self.makeDefaults()
+        defaults.set("import", forKey: MainWindowState.selectedAreaKey)
+        #expect(MainWindowState(defaults: defaults).selectedArea == .clipboard)
+    }
+
+    @Test func anUnavailableAreaIsLeftForTheDefault() {
+        let state = MainWindowState(defaults: Self.makeDefaults())
+        state.selectedArea = .notes
+        state.leaveUnavailableArea(in: [.clipboard, .settings])
+        #expect(state.selectedArea == .clipboard)
+    }
+
+    @Test func anAvailableAreaStaysSelected() {
+        let state = MainWindowState(defaults: Self.makeDefaults())
+        state.selectedArea = .notes
+        state.leaveUnavailableArea(in: AppArea.allCases)
+        #expect(state.selectedArea == .notes)
+    }
+
     @Test func unknownStoredValueFallsBack() {
         let defaults = Self.makeDefaults()
         defaults.set("future", forKey: MainWindowState.selectedAreaKey)
