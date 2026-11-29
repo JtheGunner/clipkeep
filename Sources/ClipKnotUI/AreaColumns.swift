@@ -29,7 +29,9 @@ struct AreaColumns<Empty: View, ListColumn: View, Detail: View>: View {
         self.detail = detail()
     }
 
-    private var defaultsKey: String { "areaColumns.\(area).listWidth" }
+    static func defaultsKey(area: String) -> String { "areaColumns.\(area).listWidth" }
+
+    private var defaultsKey: String { Self.defaultsKey(area: area) }
 
     private var listWidth: CGFloat {
         let stored = storedWidth ?? CGFloat(UserDefaults.standard.double(forKey: defaultsKey))

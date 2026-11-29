@@ -11,7 +11,8 @@ private struct ColumnOrder: SortComparator, Hashable {
     func compare(_ lhs: Snippet, _ rhs: Snippet) -> ComparisonResult { .orderedSame }
 }
 
-/// The snippets area: filters, the table of snippets and the selected snippet below it.
+/// The snippets area: filters, the table of snippets and the selected snippet beside it. The
+/// divider between them is draggable and its position is remembered (see `AreaColumns`).
 struct SnippetsAreaView: View {
     @Bindable var model: SnippetsModel
     @State private var sortOrder = [ColumnOrder(key: .lastUsed, order: .reverse)]
@@ -24,9 +25,11 @@ struct SnippetsAreaView: View {
     @FocusState private var commentFocused: Bool
 
     var body: some View {
-        VStack(spacing: 0) {
+        AreaColumns(area: "snippets", isEmpty: false) {
+            EmptyView()
+        } list: {
             table
-            Divider()
+        } detail: {
             detail
         }
         .toolbar {
@@ -274,5 +277,6 @@ struct SnippetsAreaView: View {
             Text(model.countText).font(AreaFont.detail).foregroundStyle(.secondary)
         }
         .padding(12)
+        .frame(maxHeight: .infinity, alignment: .top)
     }
 }

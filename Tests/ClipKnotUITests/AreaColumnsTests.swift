@@ -30,6 +30,11 @@ struct AreaColumnsTests {
         #expect(Columns.widestList(available: 400) == Columns.widthRange.lowerBound)
     }
 
+    @Test func everyAreaRemembersItsOwnWidth() {
+        #expect(Columns.defaultsKey(area: "snippets") == "areaColumns.snippets.listWidth")
+        #expect(Columns.defaultsKey(area: "snippets") != Columns.defaultsKey(area: "notes"))
+    }
+
     @Test func aDamagedWidthFallsBackToTheDefault() {
         #expect(Columns.clamped(.nan) == Columns.defaultWidth)
         #expect(Columns.clamped(.infinity) == Columns.defaultWidth)
