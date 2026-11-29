@@ -30,6 +30,8 @@ enum Metrics {
     enum Control {
         /// Height of the palette's search field.
         static let paletteField: CGFloat = 32
+        /// Height of the palette's mode switcher below the search field.
+        static let paletteSwitcher: CGFloat = 24
     }
 
     enum Pane {
