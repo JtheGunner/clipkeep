@@ -240,20 +240,15 @@ struct SnippetsAreaView: View {
                         .help("Die Variante, die angezeigt und mit „Kopieren“ kopiert wird")
                     }
                 }
-                TextField("Kommentar hinzufügen", text: $model.commentDraft)
-                    .textFieldStyle(.roundedBorder)
-                    .font(AreaFont.detail)
-                    .focused($commentFocused)
-                    .onSubmit { model.commitComment() }
-                    .accessibilityLabel("Kommentar")
+                InputField(
+                    text: $model.commentDraft, prompt: "Kommentar hinzufügen",
+                    font: AreaFont.detail, focus: $commentFocused
+                )
+                .onSubmit { model.commitComment() }
                 if isEditing {
-                    TextEditor(text: $editDraft)
-                        .font(AreaFont.code)
-                        .scrollContentBackground(.hidden)
-                        .padding(4)
-                        .areaCard()
-                        .frame(height: 140)
-                        .accessibilityLabel("Text des Snippets")
+                    InputTextArea(
+                        text: $editDraft, accessibilityTitle: "Text des Snippets",
+                        minHeight: 140, maxHeight: 140)
                 } else {
                     ScrollView {
                         Text(

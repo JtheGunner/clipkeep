@@ -25,8 +25,11 @@ public struct TemplateFillView: View {
         let field = entry.wrappedValue.field
         switch field.kind {
         case .text, .clipboard:
-            TextField(field.name, text: entry.text)
-                .focused($focusedField, equals: field.name)
+            LabeledContent(field.name) {
+                InputField(
+                    text: entry.text, prompt: field.name,
+                    namedFocus: $focusedField, focusName: field.name)
+            }
         case .choice(let options):
             Picker(field.name, selection: entry.text) {
                 ForEach(options, id: \.self) { Text($0).tag($0) }
