@@ -189,13 +189,15 @@ Needs the Accessibility permission for the paste steps, like section 5b.
 
 ## 7. Import
 
-- [ ] "Textdatei importieren …" opens the file picker; a binary file and a file over 200 MB are refused with a message.
-- [ ] The preview shows counts, samples and the split mode; changing the mode updates it. The samples sit on a rounded card without a frame.
+- [ ] "Textdatei importieren …" and "Import löschen …" in the menu open the main window on Import (⌘7 does too). "Datei wählen …" opens the file picker; a binary file and a file over 200 MB are refused with a message.
+- [ ] The preview shows counts, samples and the split mode; changing the mode updates it. The samples sit on a rounded card.
 - [ ] A file in which a long block holds one secret shows the warning about the share of text that is dropped.
 - [ ] Importing creates entries labelled "Import" before the live history; running it again adds nothing.
 - [ ] The preview names the time distribution: with date headings in the file the entries sit on those days, without them every block is a session of its own.
 - [ ] Cancelling mid-import keeps the entries imported so far.
 - [ ] Imported secrets are parked, and the result reports any that could not be parked.
+- [ ] Leaving the Import area (another sidebar item) forgets the chosen file; coming back shows the start again. "Schliessen" does the same. A running import is not stopped by switching areas; its result stays on screen until "Schliessen".
+- [ ] Under "Importe" each imported file is listed with its entry count and date. The trash button asks first, then deletes only the entries that came from that import; "Rückgängig" next to the result restores them. An empty list says there are no imported entries.
 
 ## 8. Bitwarden (real vault)
 
@@ -285,7 +287,7 @@ Needs the `bw` CLI and a test vault; never use your main vault.
 Needs a Mac that still has Clipkeep 0.2.0 installed, or can install it. Never launch a ClipKnot build that does not contain the migration (any build before the migration commit on the rename branch) against real data: it would create an empty `ClipKnot/` folder and a new key, and the migration would then treat the upgrade as already done. The old data is never changed, so a run can be repeated after removing `~/Library/Application Support/ClipKnot/` and the ClipKnot Keychain items.
 
 - [ ] Install Clipkeep 0.2.0 and create history entries, a snippet, a parked secret (copy a token) and an import of a small text file. Turn off "Safari-Kontext lesen (private Fenster nicht erkennbar)" and "Beim Anmelden starten". Quit Clipkeep.
-- [ ] Start ClipKnot. History, snippets and the parked secret are all there; the old `Clipkeep/` folder is unchanged. Safari reading is still off, and "Import löschen …" lists the file imported in Clipkeep.
+- [ ] Start ClipKnot. History, snippets and the parked secret are all there; the old `Clipkeep/` folder is unchanged. Safari reading is still off, and the Import area lists the file imported in Clipkeep.
 - [ ] Write down which system prompts appeared (Keychain password, Accessibility, Automation, notifications, launch at login), how many Keychain password prompts appeared, and that none appears on the second launch.
 - [ ] Before the first Keychain password prompt a dialog explains why macOS asks. It appears once: after a restart, or on a Mac without Clipkeep data (fresh install), it does not appear.
 - [ ] Declined database key prompt: remove `~/Library/Application Support/ClipKnot/` and the ClipKnot Keychain items, start ClipKnot and decline (or cancel) the prompt for the database key. The menu says "Aufzeichnung inaktiv: Zugriff erlauben und ClipKnot neu starten". After a restart and allowing the prompt, the history opens.
