@@ -69,6 +69,10 @@ public struct FlavourVetting: Sendable {
         }
         let everyVariant = markupVariants + textVariants
         if everyVariant.contains(where: matchesIgnoreRule) { return false }
+        // The words PRIVATE KEY anywhere are reason enough, and checking for it first keeps the
+        // detector away from input made of thousands of headers: its rule for private keys looks
+        // up to 16 KB ahead of every header, which adds up to seconds on a megabyte of them.
+        if everyVariant.contains(where: { $0.contains("PRIVATE KEY") }) { return false }
         if markupVariants.contains(where: {
             detector.containsSecret(in: $0, includingEntropyTokens: false)
         }) {

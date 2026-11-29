@@ -96,6 +96,10 @@ private func rtf(_ body: String) -> [String: Data] {
         String(repeating: "<!--", count: 249_000),
         String(repeating: "&#", count: 499_000),
         String(repeating: "<a ", count: 333_000),
+        String(repeating: "-----BEGIN PRIVATE KEY-----", count: 37_000),
+        String(repeating: "-----BEGIN RSA PRIVATE KEY----- ", count: 31_000),
+        String(repeating: "<p>-----BEGIN PRIVATE KEY-----</p>", count: 29_000),
+        String(repeating: "-----BEGIN PRIVATE KEY BLOCK-----", count: 30_000),
     ])
     func hostileHTMLOfTheSizeLimitIsVettedQuickly(body: String) {
         let clock = ContinuousClock()
@@ -116,6 +120,26 @@ private func rtf(_ body: String) -> [String: Data] {
         let elapsed = clock.measure { _ = vetting.accepted(["public.rtf": Data(body.utf8)]) }
 
         #expect(elapsed < .seconds(5))
+    }
+
+    @Test func theBraceDepthCountsRealBracesOnly() {
+        #expect(MarkupText.braceDepth(ofRTF: "{{{}}}") == 3)
+        #expect(MarkupText.braceDepth(ofRTF: "\\{\\{\\{") == 0)
+        #expect(MarkupText.braceDepth(ofRTF: "\\\\{") == 1)
+        #expect(MarkupText.braceDepth(ofRTF: "}}{") == 1)
+    }
+
+    @Test func nestingAtTheLimitIsKeptAndOneBeyondIsDropped() {
+        func nested(_ depth: Int) -> [String: Data] {
+            [
+                "public.rtf": Data(
+                    (String(repeating: "{", count: depth) + "hi"
+                        + String(repeating: "}", count: depth)).utf8)
+            ]
+        }
+
+        #expect(!vetting.accepted(nested(RichFlavour.maximumRTFDepth)).isEmpty)
+        #expect(vetting.accepted(nested(RichFlavour.maximumRTFDepth + 1)).isEmpty)
     }
 
     @Test func deeplyNestedRTFIsDropped() {
