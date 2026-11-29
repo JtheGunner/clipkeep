@@ -63,6 +63,16 @@ Record the macOS version, the app version and the date next to each run.
 - [ ] Darstellung: mode, accent colour, text size and row density change the palette at once; "Zurücksetzen" restores the defaults and is greyed out on the defaults. The main window itself keeps the system look.
 - [ ] The Einstellungen area follows changes made elsewhere (for example the sequence mode count from copying) within a couple of seconds, without losing a text being typed in "Inhaltsregel".
 
+## 1e. Filter editor
+
+- [ ] "Filter verwalten …" in the menu bar menu opens the filter window; the list shows the group "Eingebaut" with the built-in filters and, once saved, your own groups; the search field narrows the list by name or shortcut.
+- [ ] Selecting a built-in filter shows its step read-only; "Als eigenen Filter kopieren" starts a new filter from it.
+- [ ] Adding steps (built-in, Präfix, Suffix, Ersetzen) and reordering them with the arrows changes "After" at once; the "Before" text can be edited.
+- [ ] "Speichern" (<kbd>⌘</kbd><kbd>S</kbd>) stores the filter; an empty name, no steps or an empty "Suchen" text shows the problem in red and keeps the input; the delete button asks "Filter löschen?".
+- [ ] A shortcut that another filter or a built-in filter (for example "lowercase") uses turns red while typing and is refused on save, naming the holder.
+- [ ] "Exportieren …" saves a JSON file; "Importieren …" of that file on a clean database adds the filters again. A text file, a JSON file of another kind, a file with a taken shortcut or a broken filter is rejected with a red message and adds nothing.
+- [ ] After a restart the filters are still there, and <kbd>⌥</kbd><kbd>Return</kbd> in the palette lists them below the built-in filters and pastes the entry through the chosen one.
+
 ## 2. Clipboard access (macOS 15.4 and later)
 
 Settings → Privacy & Security → Paste from Other Apps → ClipKnot. Only macOS versions that offer this setting can run this section; if it is missing, note the macOS version and skip the section.

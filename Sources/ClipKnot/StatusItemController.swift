@@ -29,6 +29,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private var notes: NotesController?
     private let templateManagerItem = NSMenuItem()
     private let templatePaletteItem = NSMenuItem()
+    private let filterEditorItem = NSMenuItem()
+    private var filterEditor: FilterEditorWindowController?
     private let historyItem = NSMenuItem()
     private let pasteboardsItem = NSMenuItem()
     private let importItem = NSMenuItem()
@@ -111,6 +113,12 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         templateManagerItem.target = self
         templateManagerItem.action = #selector(openTemplateManager)
         menu.addItem(templateManagerItem)
+
+        filterEditorItem.title = "Filter verwalten …"
+        filterEditorItem.target = self
+        filterEditorItem.action = #selector(openFilterEditor)
+        filterEditorItem.isEnabled = false
+        menu.addItem(filterEditorItem)
         menu.addItem(.separator())
 
         newNoteItem.title = "Neue Notiz"
@@ -147,6 +155,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         pasteboardsItem.image = Symbols.image("rectangle.stack", nil)
         snippetExplorerItem.image = Symbols.image("curlybraces", nil)
         templateManagerItem.image = Symbols.image("doc.text", nil)
+        filterEditorItem.image = Symbols.image("wand.and.stars", nil)
         importItem.image = Symbols.image("square.and.arrow.down", nil)
         removeImportItem.image = Symbols.image("trash", nil)
         pastePreviousItem.image = Symbols.image("arrow.uturn.backward", nil)
@@ -263,6 +272,15 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     @objc private func openTemplateManager() {
         DispatchQueue.main.async { [mainWindow] in mainWindow.show(.templates) }
+    }
+
+    func attach(filterEditor: FilterEditorWindowController) {
+        self.filterEditor = filterEditor
+        filterEditorItem.isEnabled = true
+    }
+
+    @objc private func openFilterEditor() {
+        DispatchQueue.main.async { [filterEditor] in filterEditor?.show() }
     }
 
     @objc private func openTemplatePalette() {

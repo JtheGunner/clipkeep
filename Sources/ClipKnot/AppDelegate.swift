@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItemController: StatusItemController?
     private let mainWindowCoordinator = MainWindowCoordinator(state: MainWindowState())
     private var mainWindowController: MainWindowController?
+    private var filterEditor: FilterEditorWindowController?
     private var mainMenuController: MainMenuController?
     private var watcher: ClipboardWatcher?
     private var bitwarden: BitwardenSync?
@@ -331,6 +332,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         mainWindowCoordinator.services.markReady(services)
         statusItemController?.enableDatabaseAreas()
         notes?.attach(area: services.notes)
+        let filters = CustomFilterStore(settings: SettingsStore(database: database))
+        palette?.customFilters = { (try? filters.load().filters) ?? [] }
+        let filterEditor = FilterEditorWindowController(store: filters)
+        self.filterEditor = filterEditor
+        statusItemController?.attach(filterEditor: filterEditor)
     }
 
     private func captureFailed(_ error: Error) {
