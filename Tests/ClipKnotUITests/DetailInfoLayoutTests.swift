@@ -1,4 +1,6 @@
+import AppKit
 import Foundation
+import SwiftUI
 import Testing
 
 @testable import ClipKnotCore
@@ -24,6 +26,57 @@ import Testing
     @Test func anUnmeasuredOrEmptyPaneGivesOneColumn() {
         #expect(DetailInfoLayout.columnCount(forWidth: 0, sectionCount: 3) == 1)
         #expect(DetailInfoLayout.columnCount(forWidth: 800, sectionCount: 0) == 1)
+    }
+
+    /// A scroll view measures its content with an unbounded width. The layout must not trap on it.
+    @Test func anUnboundedOrInvalidWidthGivesOneColumn() {
+        for width in [CGFloat.infinity, -.infinity, .nan] {
+            #expect(DetailInfoLayout.columnCount(forWidth: width, sectionCount: 3) == 1)
+        }
+    }
+
+    @Test func aProposedWidthIsUsedOnlyWhenItIsUsable() {
+        #expect(DetailInfoLayout.usableWidth(proposed: 640) == 640)
+        // Zero is a real proposal: the parent asks for the narrowest size.
+        #expect(DetailInfoLayout.usableWidth(proposed: 0) == 0)
+        for proposed in [nil, CGFloat.infinity, -.infinity, .nan, -10] {
+            let narrowest = DetailInfoLayout.minimumColumnWidth
+            #expect(DetailInfoLayout.usableWidth(proposed: proposed) == narrowest)
+        }
+    }
+}
+
+/// The crash came from the real layout pass, so this measures the sections the way the detail
+/// pane's scroll view does: with an unbounded width.
+@MainActor
+@Suite struct SectionColumnsMeasuringTests {
+    private func measuredSize(of root: some View) -> CGSize {
+        NSHostingView(rootView: root).fittingSize
+    }
+
+    @Test func sectionsInAScrollViewAreMeasuredWithoutTrapping() {
+        let root = ScrollView {
+            SectionColumns {
+                Text("Vorkommen")
+                Text("Sitzung")
+                Text("Entitäten")
+            }
+        }
+        let size = measuredSize(of: root)
+        #expect(size.width.isFinite)
+        #expect(size.height.isFinite)
+    }
+
+    @Test func sectionsMeasuredWithAnInfiniteProposalGiveAFiniteSize() {
+        let hosting = NSHostingController(
+            rootView: SectionColumns {
+                Text("Vorkommen")
+                Text("Sitzung")
+            })
+        let unbounded = CGSize(width: CGFloat.infinity, height: CGFloat.infinity)
+        let size = hosting.sizeThatFits(in: unbounded)
+        #expect(size.width.isFinite)
+        #expect(size.height.isFinite)
     }
 }
 
