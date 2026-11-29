@@ -17,9 +17,11 @@ let package = Package(
         .target(
             name: "ClipKnotCore",
             dependencies: [.product(name: "SQLCipher", package: "SQLCipher.swift")]),
-        .executableTarget(name: "ClipKnot", dependencies: ["ClipKnotCore"]),
+        .target(name: "ClipKnotUI", dependencies: ["ClipKnotCore"]),
+        .executableTarget(name: "ClipKnot", dependencies: ["ClipKnotCore", "ClipKnotUI"]),
         .executableTarget(name: "ClipKnotEval", dependencies: ["ClipKnotCore"]),
         .executableTarget(name: "PasteboardProbe"),
         .testTarget(name: "ClipKnotCoreTests", dependencies: ["ClipKnotCore"]),
+        .testTarget(name: "ClipKnotUITests", dependencies: ["ClipKnotUI"]),
     ]
 )
