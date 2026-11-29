@@ -77,11 +77,18 @@ private func rtf(_ body: String) -> [String: Data] {
     }
 
     @Test(arguments: ["9223372036854775807", "99999999999999999999", "-5"])
-    func aHugeOrNegativeRTFFallbackLengthNeitherCrashesNorHidesText(length: String) {
+    func aHugeOrNegativeRTFFallbackLengthNeitherCrashesNorHidesTheSecret(length: String) {
         let body = "\\uc\(length) \\u65?ghp_abcdefghijklmnopqrstuvwxyz0123456789"
 
-        // Reaching the assertion at all is the point: an overflow would trap the process.
-        #expect(vetting.accepted(rtf(body)).count <= 1)
+        // Reaching the assertion at all matters: an overflow would trap the process.
+        #expect(vetting.accepted(rtf(body)).isEmpty)
+    }
+
+    @Test(arguments: ["-70000", "-2147483648", "-65537", "1114112", "55296", "2147483647"])
+    func anOutOfRangeRTFUnicodeValueNeitherCrashesNorHidesTheSecret(value: String) {
+        let body = "\\u\(value)?ghp_abcdefghijklmnopqrstuvwxyz0123456789"
+
+        #expect(vetting.accepted(rtf(body)).isEmpty)
     }
 
     @Test func aBase64DataURIDropsTheFlavour() {

@@ -131,7 +131,10 @@ enum MarkupText {
                     case "u":
                         if let value = Int32(number) {
                             let code = value < 0 ? Int(value) + 65_536 : Int(value)
-                            result.append(Unicode.Scalar(UInt32(code)) ?? "\u{FFFD}")
+                            // RTF stores values above 32767 as negative 16-bit numbers; anything
+                            // outside that range is no character.
+                            result.append(
+                                UInt32(exactly: code).flatMap(Unicode.Scalar.init) ?? "\u{FFFD}")
                         }
                         // The fallback characters after `\uN` (usually "?") are not text.
                         index = min(index + fallbackLength, characters.count)
