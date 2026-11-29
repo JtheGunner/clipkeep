@@ -5,6 +5,9 @@
 # Environment:
 #   VERSION            marketing version (default 0.1.0)
 #   BUILD_NUMBER       bundle version (default 1)
+#   BUNDLE_ID          bundle identifier (default li.wuermli.clipknot). The sandbox build uses its
+#                      own, so its preferences stay apart from the installed app.
+#   APP_PATH           output bundle (default build/ClipKnot.app)
 #   CODESIGN_IDENTITY  signing identity, e.g. "Developer ID Application: Name (TEAMID)".
 #                      Default: the identity "Clipkeep Local Signing" if
 #                      ./scripts/create-signing-identity.sh has created it, else "-" (ad hoc).
@@ -15,7 +18,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 swift build -c release
 bin_dir="$(swift build -c release --show-bin-path)"
-app="build/ClipKnot.app"
+app="${APP_PATH:-build/ClipKnot.app}"
+bundle_id="${BUNDLE_ID:-li.wuermli.clipknot}"
 version="${VERSION:-0.1.0}"
 build_number="${BUILD_NUMBER:-1}"
 local_identity="Clipkeep Local Signing"
@@ -55,7 +59,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleIdentifier</key><string>li.wuermli.clipknot</string>
+  <key>CFBundleIdentifier</key><string>$bundle_id</string>
   <key>CFBundleName</key><string>ClipKnot</string>
   <key>CFBundleExecutable</key><string>ClipKnot</string>
   <key>CFBundleIconFile</key><string>ClipKnot</string>

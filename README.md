@@ -87,8 +87,23 @@ To build a distributable zip and its SHA-256 checksum, run `VERSION=1.0.0 ./scri
 |---|---|---|
 | 🔏 | `./scripts/create-signing-identity.sh` | Create the local code-signing certificate, once |
 | 🧪 | `./scripts/test.sh` | Run the test suite (`-c release -Xswiftc -enable-testing` for release mode) |
+| 🧫 | `./scripts/sandbox.sh start` | Run a throwaway copy with demo data, see [Sandbox](#-sandbox) |
 | 🎨 | `./scripts/lint.sh` | Check formatting with swift-format (`--fix` rewrites files) |
 | 📏 | `./scripts/eval.sh` | Search-quality and next-paste suggestion evaluation, see [`eval/README.md`](eval/README.md) |
+
+---
+
+## 🧫 Sandbox
+
+To look at the app without touching your real data, run it as a sandbox: its own data directory, demo data (clipboard entries of every kind, snippets with variants, notes, pasteboards, templates), no Keychain and therefore no password prompts, and preferences apart from the installed app.
+
+```bash
+./scripts/sandbox.sh start --fresh   # build, reset the data, start
+./scripts/sandbox.sh shot overview   # save a screenshot of the window to build/sandbox/shots/
+./scripts/sandbox.sh stop
+```
+
+The sandbox is switched on by the environment variable `CLIPKNOT_SANDBOX_DIR` (an absolute path), which only the script sets. Taking screenshots needs the Screen Recording permission for your terminal.
 
 ---
 

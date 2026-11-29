@@ -85,8 +85,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let store = ContentStore(database: database)
                 // One instance for every parker: it caches the Keychain item, so a second
                 // instance would overwrite what the first one stored.
-                let vault = KeychainSecretVault(
-                    previousService: LegacyNames.bundleIdentifier + ".parked-secrets")
+                let vault: any SecretVault =
+                    Sandbox(environment: ProcessInfo.processInfo.environment) == nil
+                    ? KeychainSecretVault(
+                        previousService: LegacyNames.bundleIdentifier + ".parked-secrets")
+                    : InMemorySecretVault()
                 let parker = SecretParker(
                     database: database, store: store, vault: vault,
                     onError: { error in
