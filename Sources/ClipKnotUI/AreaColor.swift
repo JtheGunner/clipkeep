@@ -19,8 +19,24 @@ import SwiftUI
 /// | `separator` | `separatorColor` | The standard hairline of borders and outlines. |
 /// | `focusRing` | `keyboardFocusIndicatorColor` | The system's own focus ring colour. |
 /// | `highlight` | `unemphasizedSelectedContentBackgroundColor` | A selected row in a popover; keeps text colours readable, unlike the accent selection. |
+///
+/// Areas without a role of their own, checked and found free of own neutral colours:
+/// - Sidebar: the system List look, no own colour.
+/// - Buttons: the system button styles, no own colour.
+/// - Text: the semantic `.primary`, `.secondary` and `.tertiary` styles.
+///
+/// The one accent exception is `tintedCard(_:)`: a card surface washed with an accent colour. The
+/// accent itself is out of scope for the neutral roles, but its strength lives only there.
 enum AreaColor: CaseIterable {
     case card, field, chip, textInput, placeholder, separator, focusRing, highlight
+
+    /// How strongly an accent colour washes a tinted card. The only opacity mix of a surface.
+    private static let tintedCardStrength = 0.08
+
+    /// A card surface in the colour of an accent, for blocks that carry their own category colour.
+    static func tintedCard(_ tint: Color) -> Color {
+        tint.opacity(tintedCardStrength)
+    }
 
     var nsColor: NSColor {
         switch self {

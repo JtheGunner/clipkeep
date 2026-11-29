@@ -17,6 +17,28 @@ import Testing
         }
     }
 
+    /// The roles of the doc table, each with the system colour it documents.
+    @Test func theRoleTableIsComplete() {
+        let documented: [AreaColor: NSColor] = [
+            .card: .controlBackgroundColor,
+            .field: .quaternarySystemFill,
+            .chip: .tertiarySystemFill,
+            .textInput: .textBackgroundColor,
+            .placeholder: .quaternarySystemFill,
+            .separator: .separatorColor,
+            .focusRing: .keyboardFocusIndicatorColor,
+            .highlight: .unemphasizedSelectedContentBackgroundColor,
+        ]
+        #expect(Set(AreaColor.allCases) == Set(documented.keys))
+        for (role, systemColour) in documented {
+            #expect(role.nsColor == systemColour)
+        }
+    }
+
+    @Test func aTintedCardIsNotThePlainCard() {
+        #expect(AreaColor.tintedCard(.blue) != AreaColor.card.color)
+    }
+
     @Test func surfacesAreToldApartFromTheirContent() {
         #expect(AreaColor.card.nsColor != AreaColor.textInput.nsColor)
         #expect(AreaColor.field.nsColor != AreaColor.chip.nsColor)

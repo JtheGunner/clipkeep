@@ -358,7 +358,7 @@ Needs the `bw` CLI and a test vault; never use your main vault.
 
 ## 10e. System colours
 
-- [ ] Open the main window next to System Settings, first in light and then in dark appearance (also with "Increase contrast" on): the search field, the cards (clipboard detail, import, snippet editor), the pasteboard shortcut chips, the text editors and their borders look like the matching controls in System Settings, with no grey that is visibly lighter, darker or more transparent.
+- [ ] Open the main window next to System Settings, first in light and then in dark appearance, each also with "Increase contrast" on: the search field, the cards (clipboard detail, import, snippet editor), the pasteboard shortcut chips, the text editors and their borders look like the matching controls in System Settings, with no grey that is visibly lighter, darker or more transparent.
 - [ ] Click into a text editor: the focus ring is the system focus ring. Open the topic picker and move the highlight: the selected row is a neutral grey and its text stays readable.
 
 ## 11. Upgrade from Clipkeep

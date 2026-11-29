@@ -47,7 +47,7 @@ struct EntryInfoView: View {
         }
         .padding(AreaSpacing.inset)
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .areaCard(look.tint.opacity(0.08))
+        .areaCard(AreaColor.tintedCard(look.tint))
     }
 
     @ViewBuilder
