@@ -1,4 +1,5 @@
 import Foundation
+import Security
 
 public enum LegacyMigrationError: Error, Equatable, LocalizedError {
     case legacyAppRunning
@@ -6,6 +7,8 @@ public enum LegacyMigrationError: Error, Equatable, LocalizedError {
     case legacyKeyMissing
     /// The current key cannot open the old database, so the copy would be unreadable.
     case databaseKeyMismatch
+    /// The user declined or cancelled the Keychain prompt for the old key.
+    case keychainAccessDenied
 
     public var errorDescription: String? {
         switch self {
@@ -19,6 +22,8 @@ public enum LegacyMigrationError: Error, Equatable, LocalizedError {
                 + "Schlüssel nicht öffnen. Bitte in der Schlüsselbundverwaltung den Eintrag "
                 + "„\(AppInfo.bundleIdentifier)“ (Account „database-key“) löschen und "
                 + "\(AppInfo.name) neu starten."
+        case .keychainAccessDenied:
+            "Zugriff erlauben und \(AppInfo.name) neu starten"
         }
     }
 }
@@ -32,25 +37,45 @@ public struct LegacyMigration {
     private let legacyKeyStore: KeychainDatabaseKeyStore
     private let currentKeyStore: KeychainDatabaseKeyStore
     private let isLegacyAppRunning: @Sendable () -> Bool
+    private let willReadLegacyKeychain: @Sendable () -> Void
 
+    /// `willReadLegacyKeychain` runs right before the old Keychain key is read, and only when
+    /// that item exists and still has to be copied (and the old app is not running). macOS may
+    /// ask for the password at that read, so the app can explain why first. Whether it does ask
+    /// depends on the item's access list and cannot be known beforehand.
     public init(
         supportRoot: URL, legacyKeyStore: KeychainDatabaseKeyStore,
         currentKeyStore: KeychainDatabaseKeyStore,
-        isLegacyAppRunning: @escaping @Sendable () -> Bool
+        isLegacyAppRunning: @escaping @Sendable () -> Bool,
+        willReadLegacyKeychain: @escaping @Sendable () -> Void = {}
     ) {
+        self.willReadLegacyKeychain = willReadLegacyKeychain
         self.supportRoot = supportRoot
         self.legacyKeyStore = legacyKeyStore
         self.currentKeyStore = currentKeyStore
         self.isLegacyAppRunning = isLegacyAppRunning
     }
 
+    /// Maps a declined or cancelled Keychain prompt to `keychainAccessDenied`; other errors pass
+    /// through unchanged.
+    static func translated(_ error: Error) -> Error {
+        guard case KeyStoreError.keychain(let status) = error,
+            status == errSecUserCanceled || status == errSecAuthFailed
+        else { return error }
+        return LegacyMigrationError.keychainAccessDenied
+    }
+
     public func run() throws {
         let databaseIsPending = isDatabaseCopyPending()
-        guard try databaseIsPending || isKeyCopyPending() else { return }
+        let keyIsPending = try isKeyCopyPending()
+        guard databaseIsPending || keyIsPending else { return }
         // Copying while the old app writes could capture an inconsistent WAL.
         if isLegacyAppRunning() { throw LegacyMigrationError.legacyAppRunning }
 
-        _ = try DatabaseKeyMigration(legacy: legacyKeyStore, current: currentKeyStore).run()
+        if keyIsPending { willReadLegacyKeychain() }
+        _ = try DatabaseKeyMigration(
+            legacy: legacyKeyStore, current: currentKeyStore, translateLegacyError: Self.translated
+        ).run()
         guard databaseIsPending else { return }
         let key = try keyForCopiedDatabase()
         _ = try DataDirectoryMigration(supportRoot: supportRoot).run(
@@ -72,12 +97,15 @@ public struct LegacyMigration {
         }
     }
 
-    private func isDatabaseCopyPending() -> Bool {
-        let fileManager = FileManager.default
-        let legacyDatabase =
-            supportRoot
+    private var legacyDatabaseURL: URL {
+        supportRoot
             .appendingPathComponent(LegacyNames.supportDirectory, isDirectory: true)
             .appendingPathComponent(LegacyNames.databaseFile)
+    }
+
+    private func isDatabaseCopyPending() -> Bool {
+        let fileManager = FileManager.default
+        let legacyDatabase = legacyDatabaseURL
         let newDatabase =
             supportRoot
             .appendingPathComponent(AppInfo.supportDirectoryName, isDirectory: true)
@@ -86,11 +114,11 @@ public struct LegacyMigration {
             && !fileManager.fileExists(atPath: newDatabase.path)
     }
 
-    /// Reads the legacy item only while the current key is missing, so a finished migration
-    /// never touches it again.
+    /// Checks the legacy item only while the current key is missing, so a finished migration
+    /// never touches it again. Only its existence is checked, which never prompts.
     private func isKeyCopyPending() throws -> Bool {
         guard try !hasKey(currentKeyStore) else { return false }
-        return try hasKey(legacyKeyStore)
+        return try legacyKeyStore.keyItemExists()
     }
 
     private func hasKey(_ store: KeychainDatabaseKeyStore) throws -> Bool {

@@ -27,6 +27,12 @@ public enum PasteOutcome: Equatable, Sendable {
     case copyFailed
 }
 
+/// What a paste puts on the pasteboard.
+public enum PasteContent: Equatable, Sendable {
+    case text(String)
+    case image(PasteboardImage)
+}
+
 /// The parts of a paste that touch the system, replaceable in tests.
 @MainActor
 public protocol PasteSystem {
@@ -63,8 +69,20 @@ public final class PasteCoordinator {
     public func paste(
         _ text: String, into target: PasteTarget?, restorePrevious: Bool
     ) async -> PasteOutcome {
+        await paste(.text(text), into: target, restorePrevious: restorePrevious)
+    }
+
+    @discardableResult
+    public func paste(
+        _ content: PasteContent, into target: PasteTarget?, restorePrevious: Bool
+    ) async -> PasteOutcome {
         let backup = restorePrevious ? writer.backup() : nil
-        guard writer.copy(text) else { return .copyFailed }
+        let copied =
+            switch content {
+            case .text(let text): writer.copy(text)
+            case .image(let image): writer.copyImage(image)
+            }
+        guard copied else { return .copyFailed }
         let ownChangeCount = writer.changeCount
         guard system.isAccessibilityGranted else { return .copiedOnly(.accessibilityMissing) }
         guard let target else { return .copiedOnly(.noTargetApp) }

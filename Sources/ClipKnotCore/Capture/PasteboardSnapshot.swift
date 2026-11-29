@@ -14,6 +14,21 @@ public struct PasteboardImage: Sendable, Equatable {
         self.data = data
         self.format = format
     }
+
+    /// The image for bytes that start with a PNG or TIFF signature, or nil for anything else.
+    /// Stored images carry no format of their own, so it is read back from the bytes.
+    public init?(detecting data: Data) {
+        let bytes = [UInt8](data.prefix(8))
+        if bytes == [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A] {
+            self.init(data: data, format: .png)
+        } else if bytes.starts(with: [0x49, 0x49, 0x2A, 0x00])
+            || bytes.starts(with: [0x4D, 0x4D, 0x00, 0x2A])
+        {
+            self.init(data: data, format: .tiff)
+        } else {
+            return nil
+        }
+    }
 }
 
 /// What was on the pasteboard at one `changeCount`, reduced to what the capture pipeline needs.

@@ -286,8 +286,22 @@ import Testing
         #expect(description.contains("Clipkeep"))
         #expect(description.contains("Schlüsselbund"))
         #expect(
-            CaptureProblem.menuText(for: LegacyMigrationError.legacyKeyMissing)
-                == "Aufzeichnung inaktiv: " + description)
+            CaptureProblem.detailText(for: LegacyMigrationError.legacyKeyMissing) == description)
+    }
+
+    @Test func longMigrationMessagesGetAShortMenuTitleAndTheFullDialogText() {
+        for error in [LegacyMigrationError.legacyKeyMissing, .databaseKeyMismatch] {
+            let title = CaptureProblem.menuText(for: error)
+            #expect(title.hasPrefix("Aufzeichnung inaktiv: "))
+            #expect(title.hasSuffix("Details …"))
+            #expect(title.count <= 60)
+            #expect(CaptureProblem.detailText(for: error) == error.errorDescription)
+        }
+    }
+
+    @Test func shortAndGenericProblemsHaveNoDialogText() {
+        #expect(CaptureProblem.detailText(for: LegacyMigrationError.legacyAppRunning) == nil)
+        #expect(CaptureProblem.detailText(for: KeyStoreError.missingKey) == nil)
     }
 
     @Test func legacyAppRunningErrorTellsTheUserWhatToDo() throws {
@@ -301,6 +315,136 @@ import Testing
         let text = CaptureProblem.menuText(for: LegacyMigrationError.legacyAppRunning)
         #expect(text.hasPrefix("Aufzeichnung inaktiv: "))
         #expect(text.contains(LegacyMigrationError.legacyAppRunning.errorDescription ?? "-"))
+    }
+
+    private final class CallCounter: @unchecked Sendable {
+        private let lock = NSLock()
+        private var calls = 0
+        var count: Int { lock.withLock { calls } }
+        func increment() { lock.withLock { calls += 1 } }
+    }
+
+    private func migrationCountingExplanations(
+        _ fixture: Fixture, into counter: CallCounter
+    ) -> LegacyMigration {
+        LegacyMigration(
+            supportRoot: fixture.root, legacyKeyStore: fixture.legacy,
+            currentKeyStore: fixture.current, isLegacyAppRunning: { false },
+            willReadLegacyKeychain: { counter.increment() })
+    }
+
+    @Test func explainsBeforeReadingTheLegacyKeyWhenAMigrationIsPending() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let legacyKey = try fixture.legacy.loadOrCreateKey()
+        try fixture.writeDatabase(at: fixture.legacyDatabase, key: legacyKey, value: "old")
+        let counter = CallCounter()
+        let migration = migrationCountingExplanations(fixture, into: counter)
+
+        try migration.run()
+        #expect(counter.count == 1)
+
+        try migration.run()
+        #expect(counter.count == 1)
+    }
+
+    @Test func explainsWhenOnlyTheKeyIsPending() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let legacyKey = try fixture.legacy.loadOrCreateKey()
+        try fixture.writeDatabase(at: fixture.legacyDatabase, key: legacyKey, value: "old")
+        try fixture.writeDatabase(
+            at: fixture.newDatabase, key: Data(repeating: 3, count: 32), value: "new")
+        let counter = CallCounter()
+
+        try migrationCountingExplanations(fixture, into: counter).run()
+
+        #expect(counter.count == 1)
+        #expect(try fixture.current.loadExistingKey() == legacyKey)
+    }
+
+    @Test func staysSilentWhileTheLegacyAppRuns() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        _ = try fixture.legacy.loadOrCreateKey()
+        let counter = CallCounter()
+        let migration = LegacyMigration(
+            supportRoot: fixture.root, legacyKeyStore: fixture.legacy,
+            currentKeyStore: fixture.current, isLegacyAppRunning: { true },
+            willReadLegacyKeychain: { counter.increment() })
+
+        #expect(throws: LegacyMigrationError.legacyAppRunning) { try migration.run() }
+
+        #expect(counter.count == 0)
+    }
+
+    @Test func staysSilentWhenTheLegacyKeyIsMissing() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        try fixture.writeDatabase(
+            at: fixture.legacyDatabase, key: Data(repeating: 4, count: 32), value: "old")
+        let counter = CallCounter()
+
+        #expect(throws: LegacyMigrationError.legacyKeyMissing) {
+            try migrationCountingExplanations(fixture, into: counter).run()
+        }
+
+        #expect(counter.count == 0)
+    }
+
+    private struct TranslatedMarker: Error, Equatable {}
+
+    @Test func translatesOnlyErrorsFromTheLegacyItem() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        try fixture.corruptLegacyItem()
+
+        // The corrupt item is read as the legacy key: translated.
+        #expect(throws: TranslatedMarker()) {
+            try DatabaseKeyMigration(
+                legacy: fixture.legacy, current: fixture.current,
+                translateLegacyError: { _ in TranslatedMarker() }
+            ).run()
+        }
+        // The same item as the current key: the error passes through untranslated.
+        #expect(throws: KeyStoreError.corruptKey) {
+            try DatabaseKeyMigration(
+                legacy: fixture.current, current: fixture.legacy,
+                translateLegacyError: { _ in TranslatedMarker() }
+            ).run()
+        }
+    }
+
+    @Test func staysSilentOnAFreshInstall() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let counter = CallCounter()
+
+        try migrationCountingExplanations(fixture, into: counter).run()
+
+        #expect(counter.count == 0)
+    }
+
+    @Test func translatesDeclinedAndCancelledKeychainPrompts() {
+        for status in [errSecUserCanceled, errSecAuthFailed] {
+            let error = LegacyMigration.translated(KeyStoreError.keychain(status))
+            #expect(error as? LegacyMigrationError == .keychainAccessDenied)
+        }
+    }
+
+    @Test func leavesOtherKeychainErrorsUntouched() {
+        #expect(
+            LegacyMigration.translated(KeyStoreError.keychain(errSecInteractionNotAllowed))
+                as? KeyStoreError == .keychain(errSecInteractionNotAllowed))
+        #expect(
+            LegacyMigration.translated(KeyStoreError.corruptKey) as? KeyStoreError
+                == .corruptKey)
+    }
+
+    @Test func deniedKeychainAccessShowsTheRestartHintInTheMenu() {
+        #expect(
+            CaptureProblem.menuText(for: LegacyMigrationError.keychainAccessDenied)
+                == "Aufzeichnung inaktiv: Zugriff erlauben und ClipKnot neu starten")
     }
 
     @Test func captureProblemKeepsTheGenericTextForOtherErrors() {

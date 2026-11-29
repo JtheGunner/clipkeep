@@ -18,6 +18,10 @@ public struct PaletteRow: Sendable, Equatable {
 
     public static let maximumTitleLength = 120
 
+    /// Whether the entry is a captured image: its `text` is only a label, the bytes live in the
+    /// content store.
+    public var isImage: Bool { typeName == Self.typeName(ContentKind.image.rawValue) }
+
     /// The entry a pasteboard shortcut names: the subtitle shows the shortcut and the pasteboard.
     public init(entry: PasteboardEntry, pasteboardName: String) {
         contentID = entry.contentID

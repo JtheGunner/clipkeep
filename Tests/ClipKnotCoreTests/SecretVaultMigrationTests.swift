@@ -180,7 +180,26 @@ private final class DeniedThenAllowedReader: @unchecked Sendable {
         #expect(!Self.consolidatedItemExists(service: current))
     }
 
-    @Test func aFailedReadIsNotCachedAndTheNextUseCarriesTheSecretsOver() throws {
+    @Test func aDeclinedReadIsNotRepeatedAndCreatesNothing() throws {
+        let previous = Self.uniqueService()
+        let current = Self.uniqueService()
+        defer { Self.cleanUp(previous, current) }
+        let reader = DeniedThenAllowedReader(data: try JSONEncoder().encode(["a": "one"]))
+        let vault = KeychainSecretVault(
+            service: current, previousService: previous, readPreviousItem: reader.read)
+
+        #expect(throws: SecretVaultError.keychain(errSecAuthFailed)) { try vault.keys() }
+        reader.allow()
+        #expect(throws: SecretVaultError.keychain(errSecAuthFailed)) { try vault.keys() }
+        #expect(throws: SecretVaultError.keychain(errSecAuthFailed)) {
+            try vault.store("new", key: "b")
+        }
+
+        #expect(reader.calls == 1)
+        #expect(!Self.consolidatedItemExists(service: current))
+    }
+
+    @Test func aDeclinedReadIsAskedAgainOnTheNextStartAndCarriesTheSecretsOver() throws {
         let previous = Self.uniqueService()
         let current = Self.uniqueService()
         defer { Self.cleanUp(previous, current) }
@@ -190,12 +209,13 @@ private final class DeniedThenAllowedReader: @unchecked Sendable {
         #expect(throws: SecretVaultError.self) { try vault.keys() }
 
         reader.allow()
+        let restarted = KeychainSecretVault(
+            service: current, previousService: previous, readPreviousItem: reader.read)
 
-        #expect(try vault.keys() == ["a"])
-        #expect(try vault.read(key: "a") == "one")
-        #expect(reader.calls == 2)
-        let restarted = KeychainSecretVault(service: current)
         #expect(try restarted.keys() == ["a"])
+        #expect(try restarted.read(key: "a") == "one")
+        #expect(reader.calls == 2)
+        #expect(try KeychainSecretVault(service: current).keys() == ["a"])
     }
 
     @Test func anEmptyPreviousItemCreatesNoItem() throws {

@@ -221,6 +221,15 @@ Needs the `bw` CLI and a test vault; never use your main vault.
 - [ ] Pinned entries are at the top of the palette and say "angeheftet".
 - [ ] The toolbar filter in the history window shows only the entries of the chosen pasteboard, also while searching.
 
+## 10b. Pasting images
+
+- [ ] Copy a screenshot (<kbd>⌘</kbd><kbd>⌃</kbd><kbd>⇧</kbd><kbd>4</kbd>), open the palette over an editor that accepts images and press <kbd>Return</kbd> on the "Bild" entry: the image is pasted, not the label text. Without the Accessibility permission the image is only copied and the palette says so.
+- [ ] The paste adds no new history entry and does not raise the copy count of the image.
+- [ ] With "Vorherige Zwischenablage wiederherstellen" on: copy some text, paste an image from the palette, and the text is back on the clipboard. Then copy an image, paste a text entry from the palette, and the image is back.
+- [ ] <kbd>⌥</kbd><kbd>Return</kbd> on an image says "Filter gelten nicht für Bilder.", <kbd>⌘</kbd><kbd>Return</kbd> says "Bilder lassen sich nicht in die Warteschlange legen."; nothing is pasted or queued.
+- [ ] In the history window, select an image entry and click the copy button, then paste into an image-capable app: the image appears, not its label.
+- [ ] A TIFF source (for example an image copied from Preview) pastes as an image as well.
+
 ## 11. Upgrade from Clipkeep
 
 Needs a Mac that still has Clipkeep 0.2.0 installed, or can install it. Never launch a ClipKnot build that does not contain the migration (any build before the migration commit on the rename branch) against real data: it would create an empty `ClipKnot/` folder and a new key, and the migration would then treat the upgrade as already done. The old data is never changed, so a run can be repeated after removing `~/Library/Application Support/ClipKnot/` and the ClipKnot Keychain items.
@@ -228,9 +237,12 @@ Needs a Mac that still has Clipkeep 0.2.0 installed, or can install it. Never la
 - [ ] Install Clipkeep 0.2.0 and create history entries, a snippet, a parked secret (copy a token) and an import of a small text file. Turn off "Safari-Kontext lesen (private Fenster nicht erkennbar)" and "Beim Anmelden starten". Quit Clipkeep.
 - [ ] Start ClipKnot. History, snippets and the parked secret are all there; the old `Clipkeep/` folder is unchanged. Safari reading is still off, and "Import löschen …" lists the file imported in Clipkeep.
 - [ ] Write down which system prompts appeared (Keychain password, Accessibility, Automation, notifications, launch at login), how many Keychain password prompts appeared, and that none appears on the second launch.
-- [ ] Declined prompt: remove `~/Library/Application Support/ClipKnot/` and the ClipKnot Keychain items, start ClipKnot, allow the Keychain prompt for the database key and decline the one for `li.wuermli.clipkeep.parked-secrets.v2`. The parked secret stays listed as pending, not lost. Quit and start again, allow the prompt: the parked secret can be revealed.
+- [ ] Before the first Keychain password prompt a dialog explains why macOS asks. It appears once: after a restart, or on a Mac without Clipkeep data (fresh install), it does not appear.
+- [ ] Declined database key prompt: remove `~/Library/Application Support/ClipKnot/` and the ClipKnot Keychain items, start ClipKnot and decline (or cancel) the prompt for the database key. The menu says "Aufzeichnung inaktiv: Zugriff erlauben und ClipKnot neu starten". After a restart and allowing the prompt, the history opens.
+- [ ] Declined prompt: remove `~/Library/Application Support/ClipKnot/` and the ClipKnot Keychain items, start ClipKnot, allow the Keychain prompt for the database key and decline the one for `li.wuermli.clipkeep.parked-secrets.v2`. The parked secret stays listed as pending, not lost. Copy another secret: no second Keychain prompt appears and a notification says the secret was not parked. Quit and start again, allow the prompt: the parked secret can be revealed.
 - [ ] Remove `~/Library/Application Support/ClipKnot/` and the ClipKnot Keychain items, start Clipkeep, then start ClipKnot while Clipkeep still runs. The menu asks to quit Clipkeep first and nothing is copied. After quitting Clipkeep, restarting ClipKnot migrates.
-- [ ] Key mismatch: remove `~/Library/Application Support/ClipKnot/`, add a generic password in Keychain Access with service `li.wuermli.clipknot`, account `database-key` and any password, then start ClipKnot. The menu says the old database cannot be opened with the stored key. Delete that Keychain item (not the folder) and restart ClipKnot: the history opens.
-- [ ] Key missing: on a Mac or test user without the old Keychain key, the menu shows the message about the missing key, and nothing is copied or installed.
-- [ ] The menu text of the longest of these messages is not cut off.
+- [ ] Key mismatch: remove `~/Library/Application Support/ClipKnot/`, add a generic password in Keychain Access with service `li.wuermli.clipknot`, account `database-key` and any password, then start ClipKnot. The menu shows the one-line "Aufzeichnung inaktiv: Schlüssel passt nicht – Details …"; clicking it opens a dialog that says the old database cannot be opened with the stored key and names the Keychain item to delete. Delete that Keychain item (not the folder) and restart ClipKnot: the history opens.
+- [ ] Key missing: on a Mac or test user without the old Keychain key, the menu shows "Aufzeichnung inaktiv: Schlüssel fehlt – Details …", clicking it opens the dialog about the missing key, and nothing is copied or installed.
+- [ ] With a key message in the menu, trigger a settings save error: the line changes to the save error and is no longer clickable. Opening the menu again restores the key message as a clickable line.
+- [ ] Both key messages fit on one menu line (about 60 characters) and the menu does not become wide; the dialog shows the full text.
 - [ ] Only if Bitwarden is in use: notes that Clipkeep created are still found, and a second transfer does not duplicate them.

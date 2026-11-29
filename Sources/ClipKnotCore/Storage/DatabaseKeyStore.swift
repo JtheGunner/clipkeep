@@ -35,6 +35,18 @@ public struct KeychainDatabaseKeyStore: DatabaseKeyStore {
         return key
     }
 
+    /// Whether the item exists. Reads attributes only, never the secret, so macOS shows no
+    /// password prompt for it.
+    public func keyItemExists() throws -> Bool {
+        var query = baseQuery
+        query[kSecReturnAttributes as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        let status = SecItemCopyMatching(query as CFDictionary, nil)
+        if status == errSecItemNotFound { return false }
+        guard status == errSecSuccess else { throw KeyStoreError.keychain(status) }
+        return true
+    }
+
     /// Removes the key. Only for tests and a future "reset" feature.
     public func delete() throws {
         let status = SecItemDelete(baseQuery as CFDictionary)

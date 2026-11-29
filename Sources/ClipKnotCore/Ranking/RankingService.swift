@@ -81,10 +81,10 @@ public struct RankingService: Sendable {
     }
 
     /// The rows `deleteExpired` and `countExpired` act on, after `WHERE`. This is the one place
-    /// that decides what age-based cleanup may never touch: pinned and starred items, items the
-    /// user deleted (left to the undo window) and live parked secrets. Snippets live in their
-    /// own tables and are never reached. Anything that must be protected later, such as members
-    /// of a custom pasteboard, is excluded by one more `AND` line here.
+    /// that decides what age-based cleanup may never touch: pinned and starred items, members of
+    /// a custom pasteboard, items the user deleted (left to the undo window) and live parked
+    /// secrets. Snippets live in their own tables and are never reached. Anything else that must
+    /// be protected is excluded by one more `AND` line here.
     private static let expiredCondition = """
         pinned = 0 AND starred = 0 AND deleted_at IS NULL AND last_copied_at < ?
             AND id NOT IN (SELECT content_id FROM pasteboard_items)
