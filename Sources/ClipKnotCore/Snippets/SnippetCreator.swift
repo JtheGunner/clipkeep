@@ -28,6 +28,26 @@ public enum SnippetCommentOutcome: Sendable, Equatable {
     case notFound
 }
 
+public enum SnippetTextEditOutcome: Sendable, Equatable {
+    /// The text of the variant was replaced.
+    case saved
+    /// The new text is empty or only whitespace.
+    case empty
+    /// The new text is far larger than a snippet.
+    case tooLarge
+    /// The anonymised text still contained something the detector flags; nothing was changed.
+    case residualSecret
+    /// Another variant already has exactly this text.
+    case duplicate
+    /// The new text has a different structure than the other variants of the snippet, so it
+    /// would no longer belong to it.
+    case differentShape
+    /// The new text has the structure of another snippet, so the two would have to merge.
+    case shapeTaken
+    /// No variant has this id.
+    case notFound
+}
+
 /// Adds a snippet typed in by hand and writes snippet comments. Like every other way in, text
 /// and comment are anonymised first and a residual secret blocks them; unlike capture, the
 /// filter's verdict does not apply and the chosen language is trusted.
@@ -90,6 +110,19 @@ public struct SnippetCreator: Sendable {
         case .rejected:
             return .empty
         }
+    }
+
+    /// Replaces the text of one variant. Like every other way in, the text is anonymised first
+    /// and a residual secret blocks it.
+    public func editText(ofVariant id: Int64, to text: String) throws -> SnippetTextEditOutcome {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .empty }
+        guard text.utf8.count <= SnippetCapture.maximumSourceBytes else { return .tooLarge }
+        let anonymised = anonymizer.anonymize(text)
+        guard anonymised.utf8.count <= SnippetFilter.Threshold.maximumBytes else {
+            return .tooLarge
+        }
+        guard !residualDetector.containsSecret(in: anonymised) else { return .residualSecret }
+        return try store.replaceText(ofVariant: id, with: anonymised)
     }
 
     /// Sets or clears the comment of a snippet. Every comment write goes through here: the

@@ -5,26 +5,27 @@ import SwiftUI
 /// area above the text in the detail. An image shows a grey placeholder until its thumbnail is
 /// made; the model makes it off the main thread, so scrolling a list of images never stalls.
 struct EntryPreviewView: View {
-    let model: ClipboardModel
+    /// Makes the thumbnail of a stored image: its content id and the longer side in pixels.
+    let thumbnail: @MainActor (Int64, Int) async -> Thumbnail?
     let preview: EntryPreview
     let contentID: Int64
     /// The longer side of the thumbnail to make, in pixels.
     let maxPixel: Int
     /// Called with the pixel size of an image once its thumbnail is ready.
     var onPixelSize: (PixelSize?) -> Void = { _ in }
-    @State private var thumbnail: Thumbnail?
+    @State private var made: Thumbnail?
 
     var body: some View {
         content
             .clipShape(RoundedRectangle(cornerRadius: 4))
             .overlay(RoundedRectangle(cornerRadius: 4).stroke(.separator))
             .task(id: contentID) {
-                thumbnail = nil
+                made = nil
                 onPixelSize(nil)
                 guard preview == .image else { return }
-                let made = await model.thumbnail(contentID: contentID, maxPixel: maxPixel)
-                thumbnail = made
-                onPixelSize(made?.originalSize)
+                let result = await thumbnail(contentID, maxPixel)
+                made = result
+                onPixelSize(result?.originalSize)
             }
     }
 
@@ -41,8 +42,8 @@ struct EntryPreviewView: View {
         case .image:
             ZStack {
                 Rectangle().fill(.quaternary)
-                if let thumbnail {
-                    Image(decorative: thumbnail.image, scale: 1)
+                if let made {
+                    Image(decorative: made.image, scale: 1)
                         .resizable()
                         .scaledToFit()
                 }
@@ -69,7 +70,8 @@ struct ClipboardEntryRowView: View {
                     .help(row.typeName)
             } else {
                 EntryPreviewView(
-                    model: model, preview: row.preview, contentID: row.contentID,
+                    thumbnail: { await model.thumbnail(contentID: $0, maxPixel: $1) },
+                    preview: row.preview, contentID: row.contentID,
                     maxPixel: Int(Self.previewSide) * 2, onPixelSize: { imageSize = $0 }
                 )
                 .frame(width: Self.previewSide, height: Self.previewSide)

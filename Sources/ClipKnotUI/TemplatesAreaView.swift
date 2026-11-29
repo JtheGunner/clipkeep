@@ -53,6 +53,10 @@ struct TemplatesAreaView: View {
 
     private var editor: some View {
         VStack(alignment: .leading, spacing: 12) {
+            Text(HelpTexts.templates)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             TextField("Name", text: $model.name)
                 .textFieldStyle(.roundedBorder)
                 .accessibilityLabel("Name")
@@ -62,11 +66,9 @@ struct TemplatesAreaView: View {
                 .padding(4)
                 .background(.background.secondary, in: RoundedRectangle(cornerRadius: 6))
                 .accessibilityLabel("Text")
-            Text(
-                "Felder: {{name}} Freitext · {{name:date}} Datum · {{name:clipboard}} Zwischenablage · {{name:choice:a|b|c}} Auswahl"
-            )
-            .font(.caption)
-            .foregroundStyle(.secondary)
+            Text(HelpTexts.templateFields)
+                .font(.caption)
+                .foregroundStyle(.secondary)
             HStack {
                 if let message = model.message {
                     Text(message)

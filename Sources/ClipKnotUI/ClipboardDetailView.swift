@@ -15,7 +15,8 @@ struct ClipboardDetailView: View {
             buttons
             if let detail = model.detail, detail.preview != .none {
                 EntryPreviewView(
-                    model: model, preview: detail.preview, contentID: detail.contentID,
+                    thumbnail: { await model.thumbnail(contentID: $0, maxPixel: $1) },
+                    preview: detail.preview, contentID: detail.contentID,
                     maxPixel: 1_600, onPixelSize: { imageSize = $0 }
                 )
                 .frame(height: 200)

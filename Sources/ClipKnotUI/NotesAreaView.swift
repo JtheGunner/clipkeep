@@ -20,8 +20,13 @@ struct NotesAreaView: View {
             detail
         }
         .toolbar {
-            ToolbarItem {
+            ToolbarItemGroup {
                 Button("Neue Notiz", systemImage: "plus") { model.createNote() }
+                Button("Als schwebende Notiz lösen", systemImage: "macwindow.badge.plus") {
+                    model.detachSelectedAsPanel()
+                }
+                .disabled(!model.canDetachSelected)
+                .help("Die gewählte Notiz als schwebende Notiz in einem eigenen Fenster öffnen")
             }
         }
         .task { model.reload() }

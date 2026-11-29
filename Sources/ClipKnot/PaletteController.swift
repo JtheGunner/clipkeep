@@ -56,7 +56,8 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     private var pasteTarget: PasteTarget?
     private let panel: PalettePanel
     private let field = NSSearchField()
-    private let table = NSTableView()
+    private let table = PaletteTableView()
+    private let imagePreview = PalettePreviewPanel()
     private var appearanceObserver: NSObjectProtocol?
     private var rows: [PaletteRow] = []
     private(set) var mode: PaletteMode = .clipboard
@@ -144,6 +145,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         table.style = .inset
         // Keyboard focus stays in the search field, so Esc and Return always reach it.
         table.refusesFirstResponder = true
+        table.onHover = { [weak self] index in self?.hovered(row: index) }
 
         let scroll = NSScrollView()
         scroll.documentView = table
@@ -197,7 +199,19 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     }
 
     func hide() {
+        imagePreview.hide()
         panel.orderOut(nil)
+    }
+
+    /// Shows a larger preview of an image entry beside the palette while the mouse is over its
+    /// row, and removes it when the mouse is over any other row or leaves the list.
+    private func hovered(row index: Int) {
+        guard rows.indices.contains(index), rows[index].preview == .image else {
+            imagePreview.hide()
+            return
+        }
+        imagePreview.show(
+            contentID: rows[index].contentID, loadImage: loadImage, beside: panel.frame)
     }
 
     /// Upper third of the screen the mouse is on.
@@ -273,6 +287,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
             let suggestedIDs = Set(suggested.map(\.contentID))
             rows = suggested + rows.filter { !suggestedIDs.contains($0.contentID) }
         }
+        imagePreview.hide()
         table.reloadData()
         if !rows.isEmpty {
             table.selectRowIndexes([min(index, rows.count - 1)], byExtendingSelection: false)

@@ -34,6 +34,10 @@ public final class AppServices: Sendable {
         clipboard = ClipboardModel(database: database, services: clipboardServices)
         clipboard.onExported = { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
         clipboard.pasteboardsEnabled = settingsServices.modules.isEnabled(.pasteboards)
+        let thumbnailSource = clipboard
+        pasteboards.thumbnailLoader = {
+            await thumbnailSource.thumbnail(contentID: $0, maxPixel: $1)
+        }
         let modules = settingsServices.modules
         let clipboardModel = clipboard
         modules.observe {

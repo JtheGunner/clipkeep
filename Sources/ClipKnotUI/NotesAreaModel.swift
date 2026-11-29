@@ -24,6 +24,8 @@ public final class NotesAreaModel {
     }
     /// Brings the panel of an open note to the front. Set by the app.
     @ObservationIgnored public var showPanel: ((Int64) -> Void)?
+    /// Opens a stored note as a floating panel. Set by the app.
+    @ObservationIgnored public var detachPanel: ((Int64) -> Void)?
 
     private let store: NoteStore
 
@@ -80,6 +82,20 @@ public final class NotesAreaModel {
         }
         reload()
         select(notes.last?.id)
+    }
+
+    /// Whether the selected note can be turned into a floating panel: it is not one already and
+    /// the app can open one.
+    public var canDetachSelected: Bool {
+        selectedID != nil && !selectedIsOpenInPanel && detachPanel != nil
+    }
+
+    /// Opens the selected note as a floating (sticky) note. Its pending edits are written first,
+    /// so the panel starts from what the editor showed; the panel then owns the note.
+    public func detachSelectedAsPanel() {
+        guard canDetachSelected, let selectedID else { return }
+        editor?.flush()
+        detachPanel?(selectedID)
     }
 
     public func showSelectedPanel() {

@@ -17,6 +17,9 @@ struct SnippetsAreaView: View {
     @State private var sortOrder = [ColumnOrder(key: .lastUsed, order: .reverse)]
     @State private var showsCreateSheet = false
     @State private var confirmsDeletion = false
+    @State private var isEditing = false
+    @State private var editDraft = ""
+    @State private var editError: String?
     @FocusState private var commentFocused: Bool
 
     var body: some View {
@@ -81,6 +84,28 @@ struct SnippetsAreaView: View {
             }
         }
         .onChange(of: commentFocused) { if !commentFocused { model.commitComment() } }
+        // Another snippet or variant is another text: an edit in progress is dropped.
+        .onChange(of: model.selectedID) { stopEditing() }
+        .onChange(of: model.variantIndex) { stopEditing() }
+    }
+
+    private func startEditing() {
+        editDraft = model.displayedText
+        editError = nil
+        isEditing = true
+    }
+
+    private func stopEditing() {
+        isEditing = false
+        editError = nil
+    }
+
+    private func saveEdit() {
+        if let reason = model.saveEditedText(editDraft) {
+            editError = reason
+        } else {
+            stopEditing()
+        }
     }
 
     private var table: some View {
@@ -94,6 +119,15 @@ struct SnippetsAreaView: View {
                     .font(.system(.body, design: .monospaced))
                     .lineLimit(1)
             }
+            TableColumn("Varianten") { snippet in
+                if snippet.variantCount > 1 {
+                    Label("\(snippet.variantCount)", systemImage: "square.on.square")
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                        .help("\(snippet.variantCount) Varianten: Texte mit demselben Aufbau")
+                }
+            }
+            .width(min: 56, ideal: 64, max: 90)
             TableColumn("Sprache", sortUsing: ColumnOrder(key: .language, order: .forward)) {
                 Text(SnippetsModel.languageName($0.language)).foregroundStyle(.secondary)
             }
@@ -170,25 +204,45 @@ struct SnippetsAreaView: View {
                     .focused($commentFocused)
                     .onSubmit { model.commitComment() }
                     .accessibilityLabel("Kommentar")
-                ScrollView {
-                    Text(
-                        SnippetHighlightedText.attributedString(
-                            for: model.displayedText, language: snippet.language)
-                    )
-                    .font(.system(.body, design: .monospaced))
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(8)
+                if isEditing {
+                    TextEditor(text: $editDraft)
+                        .font(.system(.body, design: .monospaced))
+                        .scrollContentBackground(.hidden)
+                        .padding(4)
+                        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 6))
+                        .frame(height: 140)
+                        .accessibilityLabel("Text des Snippets")
+                } else {
+                    ScrollView {
+                        Text(
+                            SnippetHighlightedText.attributedString(
+                                for: model.displayedText, language: snippet.language)
+                        )
+                        .font(.system(.body, design: .monospaced))
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(8)
+                    }
+                    .background(.background.secondary, in: RoundedRectangle(cornerRadius: 6))
+                    .frame(height: 140)
                 }
-                .background(.background.secondary, in: RoundedRectangle(cornerRadius: 6))
-                .frame(height: 140)
             }
-            if let notice = model.notice {
+            if let notice = editError ?? model.notice {
                 Text(notice).font(.caption).foregroundStyle(.red)
             }
             HStack {
                 Text(model.countText).font(.caption).foregroundStyle(.secondary)
                 Spacer()
+                if isEditing {
+                    Button("Abbrechen") { stopEditing() }
+                        .keyboardShortcut(.cancelAction)
+                    Button("Speichern") { saveEdit() }
+                        .keyboardShortcut("s", modifiers: .command)
+                } else {
+                    Button("Bearbeiten") { startEditing() }
+                        .disabled(model.selected == nil)
+                        .help("Den Text des angezeigten Snippets ändern")
+                }
                 Button("Löschen …") { confirmsDeletion = true }
                     .disabled(model.selected == nil)
                 Button("Kopieren") { model.copySelected() }

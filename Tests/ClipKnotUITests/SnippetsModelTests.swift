@@ -320,4 +320,47 @@ import Testing
         #expect(fixture.model.infoLine.contains("Shell"))
         #expect(fixture.model.infoLine.contains("von Hand hinzugefügt"))
     }
+
+    // MARK: - Editing
+
+    @Test func savingAnEditShowsTheNewTextAndKeepsTheSelection() throws {
+        let fixture = try Fixture()
+        let id = try fixture.add("ls -la /tmp/a")
+        fixture.model.reload()
+        fixture.model.select(id)
+
+        #expect(fixture.model.saveEditedText("ls -la /tmp/b") == nil)
+
+        #expect(fixture.model.selectedID == id)
+        #expect(fixture.model.displayedText == "ls -la /tmp/b")
+    }
+
+    @Test func aRefusedEditSaysWhyAndChangesNothing() throws {
+        let fixture = try Fixture()
+        let id = try fixture.add("ls -la /tmp/a")
+        fixture.model.reload()
+        fixture.model.select(id)
+
+        #expect(fixture.model.saveEditedText("   ") == "Der Text ist leer.")
+        #expect(fixture.model.displayedText == "ls -la /tmp/a")
+    }
+
+    @Test func editingTheChosenVariantLeavesTheOthersAlone() throws {
+        let fixture = try Fixture()
+        let id = try fixture.add("ls -la /tmp/a")
+        // Same structure, so it joins the first snippet as a second variant.
+        _ = try SnippetCreator(store: fixture.store).create(
+            text: "ls -la /tmp/b", language: .shell, comment: nil)
+        fixture.model.reload()
+        fixture.model.select(id)
+        try #require(fixture.model.variants.count == 2)
+        fixture.model.variantIndex = 1
+        let kept = fixture.model.variants[0].text
+
+        #expect(fixture.model.saveEditedText("ls -la /tmp/c") == nil)
+
+        #expect(fixture.model.variants.map(\.text).contains(kept))
+        #expect(fixture.model.variants.map(\.text).contains("ls -la /tmp/c"))
+        #expect(fixture.model.variants.count == 2)
+    }
 }

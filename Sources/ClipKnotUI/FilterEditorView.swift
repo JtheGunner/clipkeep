@@ -64,6 +64,10 @@ public struct FilterEditorView: View {
     private var editor: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                Text(HelpTexts.filters)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 TextField("Name", text: $model.name)
                     .disabled(model.isReadOnly)
                 HStack {
