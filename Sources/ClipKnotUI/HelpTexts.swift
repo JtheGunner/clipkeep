@@ -11,6 +11,29 @@ enum HelpTexts {
 }
 
 extension HelpTexts {
+    static let pasteboards =
+        "Ein Pasteboard ist eine benannte Gruppe von Einträgen aus der Zwischenablage-Historie. Kein automatisches Aufräumen entfernt Einträge, die in einem Pasteboard liegen; nur du nimmst sie wieder heraus.\n\nAnlegen: oben auf „Neues Pasteboard“ klicken und einen Namen vergeben. Einträge hinzufügen: in der Zwischenablage im Menü „Pasteboard“ eines Eintrags.\n\nNutzen: Tippe in der Suchpalette „@Name“, um nur dieses Pasteboard zu durchsuchen. Mit einem Kürzel (Rechtsklick auf einen Eintrag, „Kürzel festlegen …“) steht der Eintrag ganz oben, sobald du das Kürzel in der Palette tippst. Löschen entfernt nur die Gruppe, nicht die Einträge."
+
+    static let templatesHelp =
+        "Ein Template ist ein Textbaustein mit Feldern, den du oft wieder brauchst.\n\nAnlegen: oben auf „Neues Template“ klicken, einen Namen und den Text mit Feldern eingeben und mit ⌘S speichern.\n\nNutzen: In der Suchpalette wechselst du mit Tab bis „Templates“ und wählst eines aus. ClipKnot fragt die Felder in einem Formular ab und fügt das fertige Ergebnis ein; Abbrechen fügt nichts ein. Templates erscheinen nie in der Zwischenablage-Historie und werden nicht auf Secrets geprüft.\n\n"
+        + templateFields
+
+    static let snippets =
+        "Snippets sind gesammelte Shell-, SQL- und YAML-Texte. Secrets sind darin durch Platzhalter ersetzt; Texte, die sich nur in Werten wie Pfaden oder Zahlen unterscheiden, bilden ein Snippet mit mehreren Varianten. Mit ⌃⌥S öffnest du die Palette auf den Snippets. Über das Plus legst du ein Snippet von Hand an."
+
+    static let notes =
+        "Notizen sind Texte, die du in ClipKnot festhältst. Lege oben mit dem Plus oder mit ⌃⌥K eine an. Die gewählte Notiz lässt sich als schwebende Notiz in einem eigenen Fenster lösen."
+
+    static let importFile =
+        "Der Import liest eine Textdatei mit gesammelten Einträgen und legt sie in der Zwischenablage-Historie ab. Wähle die Datei, stelle ein, woran die Einträge getrennt werden, prüfe die Vorschau und importiere. Unten stehen die bisherigen Importe; einen Import kannst du wieder löschen."
+
+    static var all: [String] {
+        [
+            templates, templateFields, filters, scriptInterface, pasteboards, templatesHelp,
+            snippets, notes, importFile,
+        ]
+    }
+
     static let scriptInterface =
         "Mit dem Befehl „clipknot“ im Terminal oder in Skripten durchsuchst und liest du deine Zwischenablage-Historie, kopierst Einträge in die Zwischenablage und legst neue an. ClipKnot muss dafür laufen."
 }

@@ -16,6 +16,7 @@ struct TemplatesAreaView: View {
         }
         .toolbar {
             ToolbarItemGroup {
+                HelpButton(text: HelpTexts.templatesHelp)
                 Button("Neues Template", systemImage: "plus") { model.startNew() }
                 Button("Löschen", systemImage: "trash") { confirmsDeletion = true }
                     .disabled(!model.canDelete)
