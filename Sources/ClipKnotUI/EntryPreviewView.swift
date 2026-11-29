@@ -55,18 +55,17 @@ struct EntryPreviewView: View {
 
 /// One row of the entry list: the type icon, or the swatch or thumbnail of a colour or image.
 struct ClipboardEntryRowView: View {
-    static let previewSide: CGFloat = 32
+    static let previewSide: CGFloat = EntryRowMetrics.iconSide
 
     let model: ClipboardModel
     let row: ClipboardRow
     @State private var imageSize: PixelSize?
 
     var body: some View {
-        HStack(spacing: 8) {
+        EntryRowLayout {
             if row.preview == .none {
                 Image(systemName: row.symbolName)
                     .foregroundStyle(.tint)
-                    .frame(width: 20)
                     .help(row.typeName)
             } else {
                 EntryPreviewView(
@@ -74,9 +73,9 @@ struct ClipboardEntryRowView: View {
                     preview: row.preview, contentID: row.contentID,
                     maxPixel: Int(Self.previewSide) * 2, onPixelSize: { imageSize = $0 }
                 )
-                .frame(width: Self.previewSide, height: Self.previewSide)
                 .help(row.typeName)
             }
+        } content: {
             VStack(alignment: .leading, spacing: 1) {
                 Text(row.title).lineLimit(1).truncationMode(.tail)
                 Text(ClipboardModel.subtitle(of: row, imageSize: imageSize))

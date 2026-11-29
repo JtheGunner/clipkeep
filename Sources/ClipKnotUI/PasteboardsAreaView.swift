@@ -79,10 +79,10 @@ struct PasteboardsAreaView: View {
     private var boards: some View {
         List(selection: Binding(get: { model.selectedID }, set: { model.select($0) })) {
             ForEach(model.boards, id: \.id) { board in
-                HStack(spacing: 10) {
+                EntryRowLayout(iconSide: 20, minHeight: 0) {
                     Image(systemName: "rectangle.stack")
                         .foregroundStyle(.secondary)
-                        .frame(width: 20)
+                } content: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(board.name).lineLimit(1)
                         Text(PasteboardsModel.countLabel(board.entryCount))
@@ -117,8 +117,9 @@ struct PasteboardsAreaView: View {
                 description: Text("Füge Einträge in der Zwischenablage über „Pasteboard“ hinzu."))
         } else {
             List(model.entries, id: \.contentID) { entry in
-                HStack(spacing: 8) {
+                EntryRowLayout {
                     entryIcon(entry)
+                } content: {
                     Text(PasteboardsModel.title(of: entry.text)).lineLimit(1)
                     Spacer()
                     if let shortcut = entry.shortcut {
@@ -152,14 +153,11 @@ struct PasteboardsAreaView: View {
         if preview == .none {
             Image(systemName: ClipboardRow.symbolName(for: entry.kind))
                 .foregroundStyle(.tint)
-                .frame(width: 20)
         } else {
             EntryPreviewView(
                 thumbnail: model.thumbnailLoader, preview: preview, contentID: entry.contentID,
                 maxPixel: Int(ClipboardEntryRowView.previewSide) * 2
             )
-            .frame(
-                width: ClipboardEntryRowView.previewSide, height: ClipboardEntryRowView.previewSide)
         }
     }
 

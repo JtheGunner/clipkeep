@@ -130,6 +130,7 @@ Settings → Privacy & Security → Paste from Other Apps → ClipKnot. Only mac
 
 - [ ] <kbd>⌃</kbd><kbd>⌥</kbd><kbd>V</kbd> opens the palette from any app.
 - [ ] Palette rows start with the same type icon as the clipboard history list; the selected row is a rounded highlight. Light and dark appearance both look right.
+- [ ] Rows of text, link, colour and image entries are equally tall in the clipboard list, the palette and a pasteboard; icons, swatches and thumbnails fill the same square and the text starts at the same x position. Icon and text block are vertically centred, also in the sidebar rows of topics and sessions.
 - [ ] Typing searches the clipboard history, arrow keys choose an entry, Escape closes the palette.
 - [ ] When another app owns the shortcut, the Kurzbefehle window marks it as taken and Einstellungen > Allgemein > "Suchpalette öffnen" still opens the palette.
 - [ ] <kbd>⌃</kbd><kbd>⌥</kbd><kbd>S</kbd> opens the palette from any app directly in snippet mode, with the placeholder "Snippets durchsuchen …". Pressing it again closes the palette; pressing <kbd>⌃</kbd><kbd>⌥</kbd><kbd>V</kbd> instead switches to the clipboard history.
