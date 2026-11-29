@@ -212,6 +212,11 @@ Needs the Accessibility permission for the paste steps, like section 5b.
 
 ## 6a. Paging, snippet editing, previews and help
 
+- [ ] Clipboard area: make the window narrow. The buttons above the entry (Kopieren, Anheften, Markieren, Pasteboard, Als Snippet speichern, …) wrap onto further lines and none is cut off or needs scrolling; widening the window brings them back onto one line.
+- [ ] Right-click an entry in the clipboard list that is not the selected one: the menu shows the same actions as the buttons ("Anheften" or "Lösen" and "Markieren" or "Markierung entfernen" for that entry), the entry becomes the selected one when an action is used, and the action acts on it. Over empty space there is no menu.
+- [ ] An image entry shows "Als Datei speichern …" (buttons and context menu), other entries do not. It opens a save dialog named "Bild.png" (or ".tiff"), and the saved file opens as the same image. Cancelling writes nothing; a failed save says so in the header above the entries.
+- [ ] Snippets area: the buttons (Bearbeiten, Löschen …, Kopieren) stand above the text of the selected snippet, wrap when the area is narrow, and the context menu of a snippet row offers Kopieren, Bearbeiten and Löschen …. "Bearbeiten" from the menu on a row that was not selected opens the editor on that snippet.
+
 - [ ] With more than 200 clipboard entries in a list (all, a day, a search or a pasteboard filter), the list first holds 200 rows; scrolling to the end loads the next 200 (the selected row stays selected) until none are left. There is no "Zeigt die ersten 200 Treffer" note.
 - [ ] Snippets area: a snippet with several variants shows its count with a stacked-squares icon in the "Varianten" column; a snippet with one text shows nothing there.
 - [ ] "Bearbeiten" turns the text area into an editor; "Speichern" (⌘S) stores the new text of the shown variant, "Abbrechen" (Esc) drops it. Picking another snippet or variant leaves the editor. An empty text, a text with a secret that cannot be removed, a text equal to another variant, and (with several variants) a text with a very different structure are refused with a message in red and keep the editor open. The search finds the new text, not the old one.

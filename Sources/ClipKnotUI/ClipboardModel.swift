@@ -67,6 +67,7 @@ public final class ClipboardModel {
     var exportNote = ""
     var secretNote = ""
     var snippetNote = ""
+    var imageNote = ""
 
     /// Called with the exported file, so the app can show it in the Finder.
     @ObservationIgnored public var onExported: (URL) -> Void = { _ in }
@@ -110,7 +111,7 @@ public final class ClipboardModel {
 
     /// What the header above the entries says: the selection, then the notes of the last actions.
     public var header: String {
-        [baseHeader, exportNote, secretNote, snippetNote].filter { !$0.isEmpty }
+        [baseHeader, exportNote, secretNote, snippetNote, imageNote].filter { !$0.isEmpty }
             .joined(separator: "\n")
     }
 
@@ -524,6 +525,7 @@ public final class ClipboardModel {
         detail = nil
         parkedSecret = nil
         snippetNote = ""
+        imageNote = ""
         pasteboardMemberships = []
     }
 
@@ -531,6 +533,7 @@ public final class ClipboardModel {
         lastDeletedID = nil
         secretNote = ""
         snippetNote = ""
+        imageNote = ""
         do {
             guard let loaded = try browser.detail(contentID: contentID) else {
                 showNoDetail()

@@ -20,6 +20,7 @@ struct SnippetsAreaView: View {
     @State private var isEditing = false
     @State private var editDraft = ""
     @State private var editError: String?
+    @State private var editTarget: EditTarget?
     @FocusState private var commentFocused: Bool
 
     var body: some View {
@@ -84,14 +85,28 @@ struct SnippetsAreaView: View {
             }
         }
         .onChange(of: commentFocused) { if !commentFocused { model.commitComment() } }
-        // Another snippet or variant is another text: an edit in progress is dropped.
-        .onChange(of: model.selectedID) { stopEditing() }
-        .onChange(of: model.variantIndex) { stopEditing() }
+        // Another snippet or variant is another text: an edit in progress is dropped. The edit
+        // remembers what it started on, so a menu that selects a row and then starts editing it
+        // is not dropped by the selection change it caused itself.
+        .onChange(of: currentTarget) {
+            if isEditing && editTarget != currentTarget { stopEditing() }
+        }
+    }
+
+    /// The snippet and variant whose text is shown.
+    private struct EditTarget: Equatable {
+        let snippetID: Int64?
+        let variantIndex: Int
+    }
+
+    private var currentTarget: EditTarget {
+        EditTarget(snippetID: model.selectedID, variantIndex: model.variantIndex)
     }
 
     private func startEditing() {
         editDraft = model.displayedText
         editError = nil
+        editTarget = currentTarget
         isEditing = true
     }
 
@@ -154,11 +169,15 @@ struct SnippetsAreaView: View {
             // The menu acts on the row that was clicked, which may not be the selected one; over
             // empty space there is no menu.
             if let id = ids.first {
-                Button("Kopieren") {
+                Button("Kopieren", systemImage: "doc.on.doc") {
                     model.select(id)
                     model.copySelected()
                 }
-                Button("Löschen …") {
+                Button("Bearbeiten", systemImage: "pencil") {
+                    model.select(id)
+                    startEditing()
+                }
+                Button("Löschen …", systemImage: "trash") {
                     model.select(id)
                     confirmsDeletion = true
                 }
@@ -178,8 +197,31 @@ struct SnippetsAreaView: View {
         .frame(minHeight: 160)
     }
 
+    /// The buttons above the text, as in the clipboard area; they wrap when the area is narrow.
+    private var actions: some View {
+        WrappingLayout {
+            if isEditing {
+                Button("Abbrechen") { stopEditing() }
+                    .keyboardShortcut(.cancelAction)
+                Button("Speichern") { saveEdit() }
+                    .keyboardShortcut("s", modifiers: .command)
+            } else {
+                Button("Bearbeiten", systemImage: "pencil") { startEditing() }
+                    .disabled(model.selected == nil)
+                    .help("Den Text des angezeigten Snippets ändern")
+            }
+            Button("Löschen …", systemImage: "trash") { confirmsDeletion = true }
+                .disabled(model.selected == nil)
+            Button("Kopieren", systemImage: "doc.on.doc") { model.copySelected() }
+                .disabled(model.selected == nil)
+                .keyboardShortcut("c", modifiers: [.command, .shift])
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private var detail: some View {
         VStack(alignment: .leading, spacing: 8) {
+            actions
             if let snippet = model.selected {
                 HStack {
                     Text(model.infoLine)
@@ -230,25 +272,7 @@ struct SnippetsAreaView: View {
             if let notice = editError ?? model.notice {
                 Text(notice).font(AreaFont.detail).foregroundStyle(.red)
             }
-            HStack {
-                Text(model.countText).font(AreaFont.detail).foregroundStyle(.secondary)
-                Spacer()
-                if isEditing {
-                    Button("Abbrechen") { stopEditing() }
-                        .keyboardShortcut(.cancelAction)
-                    Button("Speichern") { saveEdit() }
-                        .keyboardShortcut("s", modifiers: .command)
-                } else {
-                    Button("Bearbeiten") { startEditing() }
-                        .disabled(model.selected == nil)
-                        .help("Den Text des angezeigten Snippets ändern")
-                }
-                Button("Löschen …") { confirmsDeletion = true }
-                    .disabled(model.selected == nil)
-                Button("Kopieren") { model.copySelected() }
-                    .disabled(model.selected == nil)
-                    .keyboardShortcut("c", modifiers: [.command, .shift])
-            }
+            Text(model.countText).font(AreaFont.detail).foregroundStyle(.secondary)
         }
         .padding(12)
     }

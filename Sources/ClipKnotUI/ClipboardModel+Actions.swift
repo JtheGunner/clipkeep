@@ -93,6 +93,65 @@ extension ClipboardModel {
         }
     }
 
+    // MARK: - Action state
+
+    /// What the actions need to know about the entry they act on. The detail buttons read it from
+    /// the shown entry, the context menu from the clicked row.
+    public var detailActionState: EntryActionState {
+        guard let detail else { return .none }
+        return EntryActionState(
+            hasEntry: true, isPinned: detail.isPinned, isStarred: detail.isStarred,
+            isImage: detail.kind == ContentKind.image.rawValue, isSecret: isSecretEntry,
+            showsSecretActions: hasParkedSecret, memberships: pasteboardMemberships)
+    }
+
+    /// The action state of a list row, which need not be the selected one. Nil for an unknown row.
+    public func actionState(forRow id: Int) -> EntryActionState? {
+        guard let entry = rows.first(where: { $0.id == id }) else { return nil }
+        let row = entry.row
+        return EntryActionState(
+            hasEntry: true, isPinned: row.isPinned, isStarred: row.isStarred,
+            isImage: row.preview == .image, isSecret: row.isSecret,
+            showsSecretActions: row.isSecret,
+            memberships: Set((try? pasteboards.pasteboardIDs(containing: row.contentID)) ?? []))
+    }
+
+    // MARK: - Save an image as a file
+
+    public var canSaveImage: Bool { detail?.kind == ContentKind.image.rawValue }
+
+    /// The name the save dialog starts with: "Bild" and the extension of the stored format. Nil
+    /// when the shown entry is no image or the image is gone.
+    public func suggestedImageFileName() -> String? {
+        guard let image = storedImage() else { return nil }
+        return "Bild." + image.format.rawValue.lowercased()
+    }
+
+    /// Writes the stored image of the shown entry to `url`, unchanged, in the format it was
+    /// copied in. Returns false, with a note in the header, when nothing could be written.
+    @discardableResult
+    public func saveImage(to url: URL) -> Bool {
+        guard let image = storedImage() else {
+            imageNote =
+                "Bild nicht gespeichert: Der Eintrag ist kein Bild oder nicht mehr verfügbar."
+            return false
+        }
+        do {
+            try image.data.write(to: url, options: .atomic)
+            imageNote = "Bild gespeichert: \(url.lastPathComponent)"
+            return true
+        } catch {
+            Self.logger.error("Image save failed: \(String(describing: error), privacy: .public)")
+            imageNote = "Bild nicht gespeichert: \(error.localizedDescription)"
+            return false
+        }
+    }
+
+    private func storedImage() -> PasteboardImage? {
+        guard canSaveImage, let detail else { return nil }
+        return (try? services.loadImage(detail.contentID)) ?? nil
+    }
+
     // MARK: - Export
 
     /// Exports the selected day, session or topic into `directory`. The document is built and
