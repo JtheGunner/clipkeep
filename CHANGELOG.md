@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- A `{{clipboard}}` template field stays empty when the clipboard is marked concealed or transient (for example by a password manager), not only when the secret detector flags the text. The check shares one list of markers with the clipboard backup of palette pastes.
+
 ## [0.3.0] - 2026-11-29
 
 ### Added

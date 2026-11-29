@@ -117,6 +117,43 @@ import Testing
         #expect(OwnCopyWriter(pasteboard: pasteboard).backup().isEmpty)
     }
 
+    @Test func normalClipboardTextIsShareable() {
+        let pasteboard = makePasteboard()
+        defer { pasteboard.releaseGlobally() }
+        pasteboard.declareTypes([.string], owner: nil)
+        pasteboard.setString("hello", forType: .string)
+
+        #expect(OwnCopyWriter.shareableText(on: pasteboard) == "hello")
+    }
+
+    @Test(arguments: ["org.nspasteboard.ConcealedType", "org.nspasteboard.TransientType"])
+    func markedClipboardTextIsNotShareable(markerType: String) {
+        let pasteboard = makePasteboard()
+        defer { pasteboard.releaseGlobally() }
+        let marker = NSPasteboard.PasteboardType(markerType)
+        pasteboard.declareTypes([.string, marker], owner: nil)
+        pasteboard.setData(Data(), forType: marker)
+        pasteboard.setString("hello", forType: .string)
+
+        #expect(OwnCopyWriter.shareableText(on: pasteboard) == nil)
+    }
+
+    @Test func aDetectedSecretIsNotShareable() {
+        let pasteboard = makePasteboard()
+        defer { pasteboard.releaseGlobally() }
+        pasteboard.declareTypes([.string], owner: nil)
+        pasteboard.setString(Self.unmarkedToken, forType: .string)
+
+        #expect(OwnCopyWriter.shareableText(on: pasteboard) == nil)
+    }
+
+    @Test func anEmptyClipboardHasNoShareableText() {
+        let pasteboard = makePasteboard()
+        defer { pasteboard.releaseGlobally() }
+
+        #expect(OwnCopyWriter.shareableText(on: pasteboard) == nil)
+    }
+
     @Test func aClipKnotSecretIsNeverRestored() {
         let result = restoredString {
             _ = OwnCopyWriter(pasteboard: $0).copySecret("hunter2", clearAfter: 3_600)
