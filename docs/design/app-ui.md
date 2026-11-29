@@ -30,7 +30,7 @@ Pearcleaner's settings internals were not read in detail; its settings structure
 
 - **Entry points:** the sidebar item *Einstellungen*, ⌘, and *Einstellungen …* in the App menu **(HIG: item in the App menu, standard shortcut)**. ⌘, selects the sidebar item in the main window; there is no second settings window **(author, product decision)**.
 - **Decision (2 of 2) — layout:** the settings area is a two-level layout: a list of panes on the left of the area, the selected pane's form on the right (the Mail pattern), not one long scrolling form. The sidebar itself stays one level. The last viewed pane is restored **(HIG: "Restore the most recently viewed pane")**.
-- **Panes (author, derived from the current dropdown):** Allgemein (launch at login, suggestions, restore clipboard), Aufnahme (pause, limits, retention, ignored apps and content rules, snippet capture), Einfügen (paste queue and sequence mode), Datenschutz und Rechte (pasteboard access, Accessibility, Automation, Safari, secret exceptions), Bitwarden, Darstellung.
+- **Panes (author, derived from the current dropdown):** Allgemein (launch at login, suggestions, restore clipboard), Aufnahme (pause, limits, retention, ignored apps and content rules, snippet capture), Einfügen (paste queue and sequence mode), Datenschutz und Rechte (pasteboard access, Accessibility, Automation, Safari, secret exceptions), Bitwarden, Darstellung. The Skript-Schnittstelle section holds one switch, off by default, for the `clipknot` command-line tool.
 - **Fewer settings is better** **(HIG)**: no setting is added in this epic; task-specific options stay where they are used.
 
 ## Window host and application menu

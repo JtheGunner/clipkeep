@@ -33,6 +33,23 @@ public struct SettingsServices {
         }
     }
 
+    /// Whether the scriptable interface is on, and why it could not start when the switch is on.
+    public struct ScriptInterfaceAccess: Sendable {
+        let isOn: @Sendable () -> Bool
+        let setOn: @Sendable (Bool) throws -> Void
+        let problem: @Sendable () -> String?
+
+        public init(
+            isOn: @escaping @Sendable () -> Bool = { false },
+            setOn: @escaping @Sendable (Bool) throws -> Void = { _ in },
+            problem: @escaping @Sendable () -> String? = { nil }
+        ) {
+            self.isOn = isOn
+            self.setOn = setOn
+            self.problem = problem
+        }
+    }
+
     let capture: CaptureControl
     let limits: CaptureLimits
     let retention: ClipboardRetention
@@ -41,6 +58,7 @@ public struct SettingsServices {
     let modules: ModuleSwitches
     let queue: PasteQueue
     let imageText: ImageTextAccess
+    let scriptInterface: ScriptInterfaceAccess
     let appearance: AppearanceAccess
     let launchAtLogin: LaunchAtLoginController?
     let promoter: SnippetPromoter?
@@ -67,6 +85,7 @@ public struct SettingsServices {
         modules: ModuleSwitches = ModuleSwitches(),
         queue: PasteQueue = PasteQueue(),
         imageText: ImageTextAccess = ImageTextAccess(),
+        scriptInterface: ScriptInterfaceAccess = ScriptInterfaceAccess(),
         appearance: AppearanceAccess = AppearanceAccess(),
         launchAtLogin: LaunchAtLoginController? = nil,
         promoter: SnippetPromoter? = nil,
@@ -92,6 +111,7 @@ public struct SettingsServices {
         self.modules = modules
         self.queue = queue
         self.imageText = imageText
+        self.scriptInterface = scriptInterface
         self.appearance = appearance
         self.launchAtLogin = launchAtLogin
         self.promoter = promoter

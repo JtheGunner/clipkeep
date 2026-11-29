@@ -43,6 +43,15 @@ sdk_version="$(xcrun --show-sdk-version)"
 vtool -set-build-version macos 14.0 "$sdk_version" -replace \
   -output "$app/Contents/MacOS/ClipKnot" "$app/Contents/MacOS/ClipKnot"
 
+# The command-line tool for the scriptable interface. It sits in Contents/Helpers, not in
+# Contents/MacOS: "clipknot" and "ClipKnot" would be the same file name on a case-insensitive
+# volume. It links only system libraries, so it needs no framework and no rpath. The deep
+# signature below covers it.
+helper="$app/Contents/Helpers/clipknot"
+mkdir -p "$app/Contents/Helpers"
+cp "$bin_dir/clipknot-cli" "$helper"
+vtool -set-build-version macos 14.0 "$sdk_version" -replace -output "$helper" "$helper"
+
 # SQLCipher ships as a dynamic framework that the executable loads through @rpath.
 mkdir -p "$app/Contents/Frameworks"
 cp -R "$bin_dir/SQLCipher.framework" "$app/Contents/Frameworks/"
@@ -89,5 +98,9 @@ for resource in ClipKnot.icns clipknot-menubar.png clipknot-menubar@2x.png; do
     exit 1
   fi
 done
+if [[ ! -x "$helper" ]]; then
+  echo "The bundle is missing an executable Contents/Helpers/clipknot." >&2
+  exit 1
+fi
 codesign --verify --deep --strict "$app"
 echo "Built $app (signed with: $identity)"

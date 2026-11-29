@@ -18,6 +18,7 @@ struct SettingsAreaView: View {
             SettingsCaptureSections(model: model)
             SettingsPrivacySections(model: model)
             modulesSection
+            scriptInterfaceSection
             ImportSections(model: importer)
             DataTransferSections(model: transfer)
             appearanceSection
@@ -80,6 +81,26 @@ struct SettingsAreaView: View {
         } footer: {
             Text(
                 "Ein ausgeschaltetes Modul verschwindet aus dem Fenster, den Menüs, der Palette und den Kurzbefehlen. Seine Daten bleiben erhalten."
+            )
+        }
+    }
+
+    private var scriptInterfaceSection: some View {
+        Section {
+            Toggle(
+                "Skript-Schnittstelle aktivieren",
+                isOn: Binding(
+                    get: { model.isScriptInterfaceOn }, set: { model.setScriptInterface($0) })
+            )
+            .help(HelpTexts.scriptInterface)
+            if let problem = model.scriptInterfaceProblem {
+                Text(problem).font(AreaFont.note).foregroundStyle(.red)
+            }
+        } header: {
+            Text("Skript-Schnittstelle")
+        } footer: {
+            Text(
+                "Die Schnittstelle ist standardmäßig ausgeschaltet. Solange sie an ist, kann jedes Programm, das unter deinem macOS-Benutzer läuft, deinen Verlauf ohne Secrets über den Befehl „clipknot“ lesen. Secrets werden nie herausgegeben. ClipKnot muss dafür laufen."
             )
         }
     }

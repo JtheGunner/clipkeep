@@ -18,17 +18,27 @@ import Testing
         let appliedAppearance = Box<[AppearanceSettings]>([])
         let imageTextEnabled = Box(false)
         let backfillStarted = Box(0)
+        let scriptInterfaceOn = Box(false)
+        let scriptInterfaceFails = Box(false)
 
         init() {
             let applied = appliedAppearance
             let imageText = imageTextEnabled
             let started = backfillStarted
+            let scriptOn = scriptInterfaceOn
+            let scriptFails = scriptInterfaceFails
             model = SettingsModel(
                 services: SettingsServices(
                     capture: capture, limits: limits, retention: retention, paste: paste,
                     snippetCapture: snippetCapture, queue: queue,
                     imageText: .init(
                         isEnabled: { imageText.value }, setEnabled: { imageText.value = $0 }),
+                    scriptInterface: .init(
+                        isOn: { scriptOn.value },
+                        setOn: {
+                            if scriptFails.value { throw FixtureError.saveFailed }
+                            scriptOn.value = $0
+                        }),
                     appearance: .init(
                         current: { applied.value.last ?? .standard },
                         update: { applied.value.append($0) }),
@@ -36,6 +46,8 @@ import Testing
                     onImageTextEnabled: { started.value += 1 }))
         }
     }
+
+    private enum FixtureError: Error { case saveFailed }
 
     final class Box<Value>: @unchecked Sendable {
         var value: Value
@@ -72,6 +84,31 @@ import Testing
         #expect(!fixture.paste.suggestsNextPaste)
         #expect(fixture.snippetCapture.isEnabled)
         #expect(fixture.model.message == nil)
+    }
+
+    @Test func scriptInterfaceStartsOff() {
+        let fixture = Fixture()
+        #expect(!fixture.model.isScriptInterfaceOn)
+        #expect(fixture.model.scriptInterfaceProblem == nil)
+    }
+
+    @Test func switchingOnPersistsAndNotifies() {
+        let fixture = Fixture()
+        fixture.model.setScriptInterface(true)
+        #expect(fixture.scriptInterfaceOn.value)
+        #expect(fixture.model.isScriptInterfaceOn)
+        #expect(fixture.model.message == nil)
+        fixture.model.setScriptInterface(false)
+        #expect(!fixture.scriptInterfaceOn.value)
+        #expect(!fixture.model.isScriptInterfaceOn)
+    }
+
+    @Test func saveFailureKeepsTheSwitchOff() {
+        let fixture = Fixture()
+        fixture.scriptInterfaceFails.value = true
+        fixture.model.setScriptInterface(true)
+        #expect(!fixture.model.isScriptInterfaceOn)
+        #expect(fixture.model.message != nil)
     }
 
     @Test func switchingImageTextOnStartsTheBackfillButOffDoesNot() {

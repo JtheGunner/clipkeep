@@ -74,6 +74,23 @@ Record the macOS version, the app version and the date next to each run.
 - [ ] "Exportieren …" saves a JSON file; "Importieren …" of that file on a clean database adds the filters again. A text file, a JSON file of another kind, a file with a taken shortcut or a broken filter is rejected with a red message and adds nothing.
 - [ ] After a restart the filters are still there, and <kbd>⌥</kbd><kbd>Return</kbd> in the palette lists them below the built-in filters and pastes the entry through the chosen one.
 
+## 1f. Scriptable interface
+
+Run these with the bundle from `./scripts/bundle-app.sh`; the helper is `build/ClipKnot.app/Contents/Helpers/clipknot` (below `clipknot`).
+
+- [ ] The bundle contains an executable `Contents/Helpers/clipknot`.
+- [ ] Einstellungen > Skript-Schnittstelle: "Skript-Schnittstelle aktivieren" is off on a fresh install. With it off, `clipknot filters` prints a message on standard error and exits with 3 (`echo $?`), and there is no `~/Library/Application Support/ClipKnot/run/clipknot.sock`.
+- [ ] Switch it on: the socket appears, the `run` directory has mode 0700 and the socket 0600 (`ls -ld`, `ls -l`).
+- [ ] `clipknot search <word from a recent copy>` lists the entry as `id`, kind, date and preview separated by tabs; `--limit 1` and `--kind text` narrow the list; `--json` prints JSON that `jq` can read.
+- [ ] `clipknot get <id>` prints the entry's text; `clipknot get <id> > file` reproduces it byte for byte; `--filter` with a name from `clipknot filters` applies that filter.
+- [ ] `echo hello | clipknot add --stdin` prints `added <id>`; running it again prints `duplicate <id>` with the same id. The entry shows up in the clipboard area.
+- [ ] `clipknot copy <id>` prints `copied`; <kbd>⌘</kbd><kbd>V</kbd> in a text editor pastes that text, and the clipboard history does not gain a duplicate of the entry.
+- [ ] A secret (copy a token) is listed by `search` with its placeholder text only; `clipknot get <id>` and `clipknot copy <id>` for it print an error and exit with 1.
+- [ ] A text with control characters (for example `printf 'a\033[31mb' | clipknot add --stdin`, then `clipknot get <id>` and `clipknot search` in the terminal) is shown with `\x1B` instead of changing the terminal's colour.
+- [ ] A bad command line (`clipknot`, `clipknot get abc`) prints the usage and exits with 2.
+- [ ] Switching the toggle off removes the socket file at once and `clipknot filters` exits with 3; switching it on again restores it.
+- [ ] Quitting the app (⌘Q) while the switch is on removes the socket file, and `clipknot filters` exits with 3. After a restart with the switch still on, the socket is back.
+
 ## 2. Clipboard access (macOS 15.4 and later)
 
 Settings → Privacy & Security → Paste from Other Apps → ClipKnot. Only macOS versions that offer this setting can run this section; if it is missing, note the macOS version and skip the section.

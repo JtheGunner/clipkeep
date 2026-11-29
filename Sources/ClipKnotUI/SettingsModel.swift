@@ -46,6 +46,9 @@ public final class SettingsModel {
     public private(set) var suggestsNextPaste = true
     public private(set) var recognisesImageText = false
     public private(set) var capturesSnippets = false
+    public private(set) var isScriptInterfaceOn = false
+    /// Why the scriptable interface is switched on but not listening; nil when all is well.
+    public private(set) var scriptInterfaceProblem: String?
     public private(set) var enabledModules = Set(AppModule.allCases)
     public private(set) var trimsWhitespace = true
     public private(set) var minimumLength = 2
@@ -92,6 +95,8 @@ public final class SettingsModel {
         suggestsNextPaste = services.paste.suggestsNextPaste
         recognisesImageText = services.imageText.isEnabled()
         capturesSnippets = services.snippetCapture.isChosen
+        isScriptInterfaceOn = services.scriptInterface.isOn()
+        scriptInterfaceProblem = isScriptInterfaceOn ? services.scriptInterface.problem() : nil
         enabledModules = Set(AppModule.allCases.filter { services.modules.isEnabled($0) })
         trimsWhitespace = services.limits.trimsWhitespace
         minimumLength = services.limits.minimumLength
@@ -175,6 +180,11 @@ public final class SettingsModel {
     /// Switches a module on or off. Its data stays; the module only disappears from the app.
     public func setModule(_ module: AppModule, enabled: Bool) {
         perform { try services.modules.setEnabled(enabled, for: module) }
+    }
+
+    /// Switches the scriptable interface on or off. The app starts or stops the socket server.
+    public func setScriptInterface(_ on: Bool) {
+        perform { try services.scriptInterface.setOn(on) }
     }
 
     public func setCapturesSnippets(_ value: Bool) {
