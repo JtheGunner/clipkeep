@@ -40,6 +40,13 @@ struct TemplatesAreaView: View {
                 Text(template.name)
                     .lineLimit(1)
                     .tag(template.id)
+                    .contextMenu {
+                        // The menu acts on the clicked row, which may not be the selected one.
+                        EntryDeleteMenuButton {
+                            model.select(template.id)
+                            confirmsDeletion = true
+                        }
+                    }
             }
         }
         .overlay {

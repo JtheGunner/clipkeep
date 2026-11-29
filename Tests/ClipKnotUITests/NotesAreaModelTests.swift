@@ -48,6 +48,19 @@ import Testing
         #expect(NotesAreaModel.title(of: long).count == 60)
     }
 
+    @Test func deletingAfterSelectingAnotherRowRemovesOnlyThatNote() throws {
+        let fixture = try Fixture()
+        let first = try fixture.add("eins")
+        let second = try fixture.add("zwei")
+        fixture.model.reload()
+        fixture.model.select(first.id)
+        // A context menu on the second row selects it first, then deletes the shown note.
+        fixture.model.select(second.id)
+        #expect(fixture.model.editor?.delete() == true)
+        #expect(fixture.model.notes.map(\.id) == [first.id])
+        #expect(fixture.model.selectedID == nil)
+    }
+
     @Test func selectingANoteGivesItAnEditor() throws {
         let fixture = try Fixture()
         let note = try fixture.add("eins")
