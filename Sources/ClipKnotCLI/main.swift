@@ -23,6 +23,7 @@ if let arguments = decodeArguments(rawArguments) {
         .appendingPathComponent("Library/Application Support", isDirectory: true)
     output = CommandLineTool(
         environment: ProcessInfo.processInfo.environment, applicationSupport: applicationSupport,
+        standardOutputIsTerminal: isatty(STDOUT_FILENO) != 0,
         readStandardInput: { readBounded(from: STDIN_FILENO, maximumBytes: $0) }
     ).run(arguments: arguments)
 } else {

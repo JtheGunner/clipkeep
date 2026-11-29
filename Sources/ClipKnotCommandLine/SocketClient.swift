@@ -121,8 +121,13 @@ public struct SocketClient: Sendable {
             let searchStart = received.count
             received.append(contentsOf: chunk[0..<count])
             if let newline = received[searchStart...].firstIndex(of: UInt8(ascii: "\n")) {
+                // The limit counts the whole line including its newline, however it arrived.
+                guard newline + 1 <= ScriptFraming.maximumMessageBytes else {
+                    throw ClientError.invalidReply
+                }
                 return received.prefix(newline + 1)
             }
+            // No newline yet: the line is already at the limit, so its newline would exceed it.
             guard received.count < ScriptFraming.maximumMessageBytes else {
                 throw ClientError.invalidReply
             }

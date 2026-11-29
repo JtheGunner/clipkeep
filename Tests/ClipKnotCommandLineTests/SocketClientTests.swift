@@ -172,4 +172,44 @@ import Testing
 
         #expect(readBounded(from: descriptors[0], maximumBytes: 100).count == 100)
     }
+
+    /// A reply whose whole line, newline included, is exactly `total` bytes.
+    private func replyLine(totalBytes total: Int) throws -> Data {
+        let base = try ScriptFraming.encode(ScriptReply.text("")).count
+        return try ScriptFraming.encode(ScriptReply.text(String(repeating: "a", count: total - base)))
+    }
+
+    @Test func replyLineOfExactlyTheLimitIsAccepted() throws {
+        let line = try replyLine(totalBytes: ScriptFraming.maximumMessageBytes)
+        #expect(line.count == ScriptFraming.maximumMessageBytes)
+        let server = try FakeScriptServer(.reply(line))
+        defer { server.stop() }
+
+        let reply = try SocketClient(socketURL: server.socketURL).send(.filters)
+
+        guard case .text(let text) = reply else {
+            Issue.record("not a text reply")
+            return
+        }
+        #expect(text.utf8.count > ScriptLimits.maximumTextBytes)
+    }
+
+    @Test func replyLineOneByteOverTheLimitIsRejected() throws {
+        var line = try replyLine(totalBytes: ScriptFraming.maximumMessageBytes)
+        line.insert(UInt8(ascii: " "), at: line.count - 1)
+        #expect(line.count == ScriptFraming.maximumMessageBytes + 1)
+        let server = try FakeScriptServer(.reply(line))
+        defer { server.stop() }
+
+        #expect(throws: ClientError.invalidReply) {
+            try SocketClient(socketURL: server.socketURL).send(.filters)
+        }
+    }
+
+    @Test func unusedFakeServerStopsPromptly() throws {
+        let server = try FakeScriptServer(.hang)
+        let started = Date()
+        server.stop()
+        #expect(Date().timeIntervalSince(started) < 1)
+    }
 }

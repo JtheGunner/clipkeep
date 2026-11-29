@@ -35,14 +35,17 @@ public struct CommandLineTool {
     private let environment: [String: String]
     private let applicationSupport: URL
     private let timeoutSeconds: TimeInterval
+    private let standardOutputIsTerminal: Bool
     private let readStandardInput: (Int) -> Data
 
     /// `readStandardInput` receives the most bytes it may return.
     public init(
         environment: [String: String], applicationSupport: URL,
         timeoutSeconds: TimeInterval = TimeInterval(ScriptLimits.requestTimeoutSeconds),
+        standardOutputIsTerminal: Bool = false,
         readStandardInput: @escaping (Int) -> Data
     ) {
+        self.standardOutputIsTerminal = standardOutputIsTerminal
         self.environment = environment
         self.applicationSupport = applicationSupport
         self.timeoutSeconds = timeoutSeconds
@@ -69,7 +72,8 @@ public struct CommandLineTool {
         do {
             let reply = try SocketClient(socketURL: socket, timeoutSeconds: timeoutSeconds)
                 .send(request)
-            return format(reply, json: invocation.json)
+            return format(
+                reply, json: invocation.json, standardOutputIsTerminal: standardOutputIsTerminal)
         } catch {
             return clientFailure(error as? ClientError ?? .unavailable)
         }

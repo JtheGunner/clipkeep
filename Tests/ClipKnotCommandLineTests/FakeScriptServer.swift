@@ -35,7 +35,10 @@ final class FakeScriptServer: @unchecked Sendable {
         let bound = ScriptSocketAddress.withAddress(for: socketURL) { address, length in
             Darwin.bind(listener, address, length)
         }
-        guard bound == 0, Darwin.listen(listener, 4) == 0 else {
+        // Non-blocking, so `stop()` never waits for a client that does not come.
+        guard bound == 0, Darwin.listen(listener, 4) == 0,
+            fcntl(listener, F_SETFL, fcntl(listener, F_GETFL) | O_NONBLOCK) == 0
+        else {
             Darwin.close(listener)
             throw Failure()
         }
@@ -52,16 +55,20 @@ final class FakeScriptServer: @unchecked Sendable {
 
     func stop() {
         lock.withLock { stopped = true }
-        Darwin.shutdown(listener, SHUT_RDWR)
-        Darwin.close(listener)
         _ = finished.wait(timeout: .now() + 5)
+        Darwin.close(listener)
         try? FileManager.default.removeItem(at: directory)
     }
 
     private func serveOneConnection() {
-        let connection = Darwin.accept(listener, nil, nil)
-        guard connection >= 0 else { return }
+        var connection = Darwin.accept(listener, nil, nil)
+        while connection < 0 {
+            guard !lock.withLock({ stopped }) else { return }
+            usleep(5_000)
+            connection = Darwin.accept(listener, nil, nil)
+        }
         defer { Darwin.close(connection) }
+        _ = fcntl(connection, F_SETFL, fcntl(connection, F_GETFL) & ~O_NONBLOCK)
         if case .closeWithoutReply = behaviour { return }
         readRequestLine(from: connection)
         switch behaviour {

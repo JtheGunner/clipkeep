@@ -59,4 +59,50 @@ import Testing
         #expect(output.exitCode == 3)
         #expect(output.stderr == ScriptErrorCode.interfaceOff.message + "\n")
     }
+
+    // MARK: - Terminal safety
+
+    private let escape = "\u{1B}"
+
+    @Test func plainSearchEscapesControlAndBidiScalars() {
+        let hostile = ScriptEntry(
+            id: 1, kind: "text", copiedAt: Date(timeIntervalSince1970: 0),
+            preview: "a\(escape)[31mred\u{202E}evil\u{2028}x\u{7F}\u{85}")
+        let line = format(.entries([hostile]), json: false).stdout
+        #expect(line.contains("a\\x1B[31mred\\u{202E}evil\\u{2028}x\\x7F\\x85"))
+        #expect(line.unicodeScalars.allSatisfy { $0 == "\t" || $0 == "\n" || $0.value >= 0x20 })
+        #expect(!line.contains(escape))
+        #expect(!line.contains("\u{202E}"))
+        #expect(!line.contains("\u{2028}"))
+    }
+
+    @Test func plainKindFilterNamesAndReasonAreEscaped() {
+        let kindEntry = ScriptEntry(
+            id: 1, kind: "te\(escape)xt", copiedAt: Date(timeIntervalSince1970: 0), preview: "p")
+        #expect(!format(.entries([kindEntry]), json: false).stdout.contains(escape))
+        let filters = format(.filters(["Ok", "Bad\(escape)[2J", "Two\nLines"]), json: false).stdout
+        #expect(filters == "Ok\nBad\\x1B[2J\nTwo Lines\n")
+        let reason = format(.notStored(reason: "no\(escape)pe\u{202A}"), json: false).stdout
+        #expect(reason == "not stored: no\\x1Bpe\\u{202A}\n")
+    }
+
+    @Test func getIsRawWhenStandardOutputIsNotATerminal() {
+        let text = "x\(escape)[31m\u{202E}\ty\r\n"
+        let output = format(.text(text), json: false, standardOutputIsTerminal: false)
+        #expect(Array(output.stdout.utf8) == Array(text.utf8))
+    }
+
+    @Test func getIsEscapedOnATerminalButKeepsNewlinesAndTabs() {
+        let text = "x\(escape)[31m\u{202E}\ty\nz\r"
+        let output = format(.text(text), json: false, standardOutputIsTerminal: true)
+        #expect(output.stdout == "x\\x1B[31m\\u{202E}\ty\nz\\x0D")
+    }
+
+    @Test func jsonOutputIsIdenticalOnATerminal() {
+        let reply = ScriptReply.text("a\(escape)b")
+        #expect(
+            format(reply, json: true, standardOutputIsTerminal: true)
+                == format(reply, json: true, standardOutputIsTerminal: false))
+        #expect(format(reply, json: true).stdout.lowercased().contains("\\u001b"))
+    }
 }
