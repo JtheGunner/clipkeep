@@ -27,9 +27,30 @@ enum Metrics {
         static let palette: CGFloat = 44
     }
 
-    enum Control {
-        /// Height of the palette's search field.
-        static let paletteField: CGFloat = 32
+    /// The palette's search field, proportioned after the Spotlight search field: a rounded,
+    /// softly filled bar with a leading magnifier and large text.
+    ///
+    /// | Value         | Spotlight (macOS 14-15, approx.) | ClipKnot |
+    /// |---------------|----------------------------------|----------|
+    /// | Height        | 48-52 pt                         | 48 pt    |
+    /// | Text size     | 22 pt                            | 22 pt    |
+    /// | Corner radius | 12-14 pt                         | 14 pt    |
+    /// | Icon size     | 20 pt                            | 20 pt    |
+    /// | Inner inset   | 14-16 pt                         | 14 pt    |
+    ///
+    /// The Spotlight values are read off the system UI, not published by Apple.
+    enum PaletteField {
+        static let height: CGFloat = 48
+        static let textSize: Double = 22
+        static let cornerRadius: CGFloat = 14
+        static let iconSize: CGFloat = 20
+        /// Space between the field's edge and the icon, and between the text and the right edge.
+        static let innerInset: CGFloat = 14
+        /// Height of the mode switcher between the field and the list.
+        static let switcherHeight: CGFloat = 24
+        /// The one spacing of the palette stack (12 pt): from the panel's top and side edges to
+        /// the field, between field, switcher and list, and below the list.
+        static let outerMargin: CGFloat = Space.m
     }
 
     enum Pane {
@@ -125,7 +146,9 @@ enum Typography {
         CGFloat(Theme.settings.fontSize(base))
     }
 
-    static var paletteInput: NSFont { NSFont.systemFont(ofSize: size(18)) }
+    static var paletteInput: NSFont {
+        NSFont.systemFont(ofSize: size(Metrics.PaletteField.textSize))
+    }
     static var paletteTitle: NSFont { NSFont.systemFont(ofSize: size(14)) }
     static var caption: NSFont { NSFont.systemFont(ofSize: size(11)) }
 }

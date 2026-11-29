@@ -33,27 +33,17 @@ struct TemplatesAreaView: View {
     }
 
     private var list: some View {
-        List(
-            selection: Binding(get: { model.editingID }, set: { model.select($0) })
-        ) {
-            ForEach(model.templates, id: \.id) { template in
-                Text(template.name)
-                    .lineLimit(1)
-                    .tag(template.id)
-                    .contextMenu {
-                        // The menu acts on the clicked row, which may not be the selected one.
-                        EntryDeleteMenuButton {
-                            model.select(template.id)
-                            confirmsDeletion = true
-                        }
-                    }
-            }
-        }
-        .overlay {
-            if model.templates.isEmpty {
-                ContentUnavailableView(
-                    "Keine Templates", systemImage: "doc.text",
-                    description: Text("Lege rechts das erste Template an."))
+        AreaList(
+            items: model.templates, id: \.id,
+            selection: Binding(get: { model.editingID }, set: { model.select($0) }),
+            empty: .templates
+        ) { template in
+            AreaListRowContent(leading: .symbol("doc.text"), title: template.name)
+        } menu: { template in
+            // The menu acts on the clicked row, which may not be the selected one.
+            EntryDeleteMenuButton {
+                model.select(template.id)
+                confirmsDeletion = true
             }
         }
     }

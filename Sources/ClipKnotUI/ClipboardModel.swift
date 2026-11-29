@@ -61,6 +61,8 @@ public final class ClipboardModel {
     // MARK: - Detail
 
     public internal(set) var detail: EntryDetail?
+    /// The session and topic of the shown entry's newest copy.
+    private(set) var detailSession: EntryInfo.Session?
     public internal(set) var parkedSecret: ParkedSecret?
     public internal(set) var pasteboardMemberships: Set<Int64> = []
     public internal(set) var lastDeletedID: Int64?
@@ -70,6 +72,7 @@ public final class ClipboardModel {
     var exportNote = ""
     var secretNote = ""
     var snippetNote = ""
+    var noteNote = ""
     var imageNote = ""
 
     /// Called with the exported file, so the app can show it in the Finder.
@@ -114,8 +117,10 @@ public final class ClipboardModel {
 
     /// What the header above the entries says: the selection, then the notes of the last actions.
     public var header: String {
-        [baseHeader, exportNote, secretNote, snippetNote, imageNote].filter { !$0.isEmpty }
-            .joined(separator: "\n")
+        [baseHeader, exportNote, secretNote, snippetNote, noteNote, imageNote].filter {
+            !$0.isEmpty
+        }
+        .joined(separator: "\n")
     }
 
     public var sidebarRows: [SidebarRow] {
@@ -146,6 +151,12 @@ public final class ClipboardModel {
             if !pasteboardsEnabled, pasteboardFilterID != nil { setPasteboardFilter(id: nil) }
         }
     }
+
+    /// Whether the Notes module is on. While it is off, "Als Notiz speichern" is hidden.
+    public var notesEnabled = true
+
+    /// Called after an entry became a note, so the notes area shows it.
+    @ObservationIgnored public var onNoteCreated: () -> Void = {}
 
     public var pasteboardFilter: NamedPasteboard? {
         pasteboardChoices.first { $0.id == pasteboardFilterID }
@@ -567,8 +578,10 @@ public final class ClipboardModel {
 
     func showNoDetail() {
         detail = nil
+        detailSession = nil
         parkedSecret = nil
         snippetNote = ""
+        noteNote = ""
         imageNote = ""
         pasteboardMemberships = []
     }
@@ -577,6 +590,7 @@ public final class ClipboardModel {
         lastDeletedID = nil
         secretNote = ""
         snippetNote = ""
+        noteNote = ""
         imageNote = ""
         do {
             guard let loaded = try browser.detail(contentID: contentID) else {
@@ -584,6 +598,7 @@ public final class ClipboardModel {
                 return
             }
             detail = loaded
+            detailSession = loadSessionInfo(for: loaded)
             parkedSecret =
                 loaded.kind == ContentKind.secret.rawValue
                 ? try services.secrets?.secret(forContentID: contentID) : nil
@@ -593,6 +608,26 @@ public final class ClipboardModel {
             return
         }
         reloadPasteboardMemberships()
+    }
+
+    /// The session of the newest copy and its topic, nil when the entry has none or they cannot be read.
+    private func loadSessionInfo(for entry: EntryDetail) -> EntryInfo.Session? {
+        guard let sessionID = entry.occurrences.first?.sessionID else { return nil }
+        do {
+            guard let session = try browser.session(withID: sessionID) else { return nil }
+            let topic = try browser.topicInfo(ofSession: sessionID).map {
+                EntryInfo.topic(label: $0.label, reason: $0.reason, isManual: $0.isLocked)
+            }
+            return EntryInfo.Session(change: session.explanation, topic: topic)
+        } catch {
+            Self.logger.error("Session info failed: \(String(describing: error), privacy: .public)")
+            return nil
+        }
+    }
+
+    /// The structured info under the entry text.
+    func info(imageSize: PixelSize?) -> EntryInfo? {
+        detail.map { EntryInfo(entry: $0, imageSize: imageSize, session: detailSession) }
     }
 
     func reloadPasteboardMemberships() {
@@ -617,19 +652,5 @@ public final class ClipboardModel {
                 + "\n\nText aus Bild: nicht gespeichert (enthält vermutlich ein Secret oder passt zu einer Ignorier-Regel)."
         }
         return entry.text
-    }
-
-    /// The lines under the entry text: copies, formatting, secret state, places, entities, score.
-    public static func infoLines(for entry: EntryDetail, imageSize: PixelSize? = nil) -> [String] {
-        let info = DetailInfo(entry: entry, imageSize: imageSize)
-        var lines =
-            info.copyLines + info.occurrenceLines + (info.olderLine.map { [$0] } ?? [])
-            + info.recognisedLines
-        if !info.importanceLines.isEmpty {
-            lines.append("")
-            lines.append("Warum so wichtig:")
-            lines += info.importanceLines.map { "  \($0)" }
-        }
-        return lines
     }
 }

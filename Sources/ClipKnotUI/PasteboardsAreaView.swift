@@ -25,9 +25,7 @@ struct PasteboardsAreaView: View {
 
     var body: some View {
         AreaColumns(area: "pasteboards", isEmpty: model.boards.isEmpty) {
-            ContentUnavailableView(
-                "Keine Pasteboards", systemImage: "rectangle.stack",
-                description: Text("Lege oben ein Pasteboard an."))
+            AreaEmptyState.pasteboards
         } list: {
             boards
         } detail: {
@@ -76,31 +74,22 @@ struct PasteboardsAreaView: View {
     }
 
     private var boards: some View {
-        List(selection: Binding(get: { model.selectedID }, set: { model.select($0) })) {
-            ForEach(model.boards, id: \.id) { board in
-                EntryRowLayout(iconSide: 20, minHeight: 0) {
-                    Image(systemName: "rectangle.stack")
-                        .foregroundStyle(.secondary)
-                } content: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(board.name).lineLimit(1)
-                        Text(PasteboardsModel.countLabel(board.entryCount))
-                            .font(AreaFont.detail)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .padding(.vertical, 2)
-                .tag(board.id)
-                .contextMenu {
-                    EntryMenuButton(title: "Umbenennen …", systemImage: "pencil") {
-                        model.select(board.id)
-                        open(.rename(current: board.name))
-                    }
-                    EntryDeleteMenuButton {
-                        model.select(board.id)
-                        confirmsDeletion = true
-                    }
-                }
+        AreaList(
+            items: model.boards, id: \.id,
+            selection: Binding(get: { model.selectedID }, set: { model.select($0) }),
+            empty: .pasteboards
+        ) { board in
+            AreaListRowContent(
+                leading: .symbol("rectangle.stack"), title: board.name,
+                subtitle: PasteboardsModel.countLabel(board.entryCount))
+        } menu: { board in
+            EntryMenuButton(title: "Umbenennen …", systemImage: "pencil") {
+                model.select(board.id)
+                open(.rename(current: board.name))
+            }
+            EntryDeleteMenuButton {
+                model.select(board.id)
+                confirmsDeletion = true
             }
         }
     }
