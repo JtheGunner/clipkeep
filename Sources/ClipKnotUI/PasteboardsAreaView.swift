@@ -25,9 +25,7 @@ struct PasteboardsAreaView: View {
 
     var body: some View {
         AreaColumns(area: "pasteboards", isEmpty: model.boards.isEmpty) {
-            ContentUnavailableView(
-                "Keine Pasteboards", systemImage: "rectangle.stack",
-                description: Text("Lege oben ein Pasteboard an."))
+            Self.noBoards
         } list: {
             boards
         } detail: {
@@ -76,24 +74,20 @@ struct PasteboardsAreaView: View {
     }
 
     private var boards: some View {
-        List(selection: Binding(get: { model.selectedID }, set: { model.select($0) })) {
-            ForEach(model.boards, id: \.id) { board in
-                HStack(spacing: 10) {
-                    Image(systemName: "rectangle.stack")
-                        .foregroundStyle(.secondary)
-                        .frame(width: 20)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(board.name).lineLimit(1)
-                        Text(PasteboardsModel.countLabel(board.entryCount))
-                            .font(AreaFont.detail)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .padding(.vertical, 2)
-                .tag(board.id)
-            }
+        AreaList(
+            items: model.boards, id: \.id,
+            selection: Binding(get: { model.selectedID }, set: { model.select($0) }),
+            empty: Self.noBoards
+        ) { board in
+            AreaListRowContent(
+                leading: .symbol("rectangle.stack"), title: board.name,
+                subtitle: PasteboardsModel.countLabel(board.entryCount))
         }
     }
+
+    private static let noBoards = AreaEmptyState(
+        title: "Keine Pasteboards", systemImage: "rectangle.stack",
+        description: "Lege oben ein Pasteboard an.")
 
     @ViewBuilder private var entries: some View {
         if selectedBoard == nil {

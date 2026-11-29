@@ -33,21 +33,14 @@ struct TemplatesAreaView: View {
     }
 
     private var list: some View {
-        List(
-            selection: Binding(get: { model.editingID }, set: { model.select($0) })
-        ) {
-            ForEach(model.templates, id: \.id) { template in
-                Text(template.name)
-                    .lineLimit(1)
-                    .tag(template.id)
-            }
-        }
-        .overlay {
-            if model.templates.isEmpty {
-                ContentUnavailableView(
-                    "Keine Templates", systemImage: "doc.text",
-                    description: Text("Lege rechts das erste Template an."))
-            }
+        AreaList(
+            items: model.templates, id: \.id,
+            selection: Binding(get: { model.editingID }, set: { model.select($0) }),
+            empty: AreaEmptyState(
+                title: "Keine Templates", systemImage: "doc.text",
+                description: "Lege rechts das erste Template an.")
+        ) { template in
+            AreaListRowContent(leading: .symbol("doc.text"), title: template.name)
         }
     }
 

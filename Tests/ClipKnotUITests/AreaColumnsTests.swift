@@ -45,3 +45,29 @@ struct PasteboardCountLabelTests {
         #expect(PasteboardsModel.countLabel(7) == "7 Einträge")
     }
 }
+
+@MainActor
+@Suite("Area list")
+struct AreaListTests {
+    private struct Item { let id: Int64 }
+    private typealias PlainList = AreaList<Item, Int64, EmptyView>
+
+    @Test func rowMetricsAreSharedByEveryArea() {
+        #expect(PlainList.rowSpacing == 8)
+        #expect(PlainList.rowPadding == 2)
+        #expect(PlainList.dotSize == 12)
+        #expect(PlainList.symbolWidth == 20)
+    }
+
+    @Test func aRowHasNoSubtitleUnlessGiven() {
+        let row = AreaListRowContent(title: "Title")
+        #expect(row.subtitle == nil)
+        #expect(row.leading == .none)
+    }
+
+    @Test func leadingKindsCompareByValue() {
+        #expect(AreaListLeading.symbol("a") == .symbol("a"))
+        #expect(AreaListLeading.symbol("a") != .symbol("b"))
+        #expect(AreaListLeading.dot(.red) == .dot(.red))
+    }
+}
