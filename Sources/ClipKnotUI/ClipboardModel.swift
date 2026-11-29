@@ -577,37 +577,12 @@ public final class ClipboardModel {
 
     /// The lines under the entry text: copies, formatting, secret state, places, entities, score.
     public static func infoLines(for entry: EntryDetail, imageSize: PixelSize? = nil) -> [String] {
-        let format = ClipboardFormat()
-        var lines = imageSize.map { ["Grösse: \($0.label)"] } ?? []
-        lines.append("\(entry.occurrenceCount)× kopiert")
-        if !entry.flavourTypes.isEmpty {
-            let names = entry.flavourTypes.map { $0 == RichFlavour.rtf ? "RTF" : "HTML" }
-            lines.append("Enthält Formatierung (\(names.joined(separator: ", "))).")
-        }
-        if entry.kind == ContentKind.secret.rawValue {
-            lines.append("Gesichertes Secret: der Wert liegt im Schlüsselbund, nicht hier.")
-        }
-        for occurrence in entry.occurrences {
-            let place = [occurrence.appName, occurrence.windowTitle, occurrence.url]
-                .compactMap { $0 }.joined(separator: " · ")
-            lines.append(
-                "• \(format.dateTime(occurrence.copiedAt))" + (place.isEmpty ? "" : " · \(place)"))
-        }
-        if entry.occurrenceCount > entry.occurrences.count {
-            lines.append("• … und \(entry.occurrenceCount - entry.occurrences.count) ältere")
-        }
-        if !entry.entities.isEmpty {
-            lines.append(
-                "Erkannt: "
-                    + entry.entities.map {
-                        "\(ClipboardFormat.entityKindName($0.kind)) \($0.value)"
-                    }
-                    .joined(separator: ", "))
-        }
-        if let score = entry.score {
+        let info = DetailInfo(entry: entry, imageSize: imageSize)
+        var lines = info.copyLines + info.sourceLines + info.recognisedLines
+        if !info.importanceLines.isEmpty {
             lines.append("")
             lines.append("Warum so wichtig:")
-            lines += format.scoreLines(score).map { "  \($0)" }
+            lines += info.importanceLines.map { "  \($0)" }
         }
         return lines
     }
