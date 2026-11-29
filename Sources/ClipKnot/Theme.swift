@@ -63,11 +63,6 @@ enum Theme {
         try store?.save(newSettings)
     }
 
-    /// Restores the standard look.
-    static func reset() throws {
-        try update(.standard)
-    }
-
     /// The accent colour; the system choice follows the macOS accent colour as long as it stays
     /// readable on the window background, otherwise it falls back to the secondary label colour.
     static var accent: NSColor {
