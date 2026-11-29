@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - The two migration key errors ("Schlüssel passt nicht", "Schlüssel fehlt") no longer fill the menu with a 200-character line. The menu shows a short title ending in "Details …"; clicking it opens a dialog with the full explanation and the recovery steps.
+- Upgrading from Clipkeep: before macOS asks for the Keychain password for the old database key, ClipKnot shows a short dialog that explains why. It appears once, and only when the old database key is waiting to be copied. If the prompt is declined or cancelled, the menu says "Zugriff erlauben und ClipKnot neu starten" instead of the generic "Datenbank oder Einstellungen nicht lesbar".
 
 ### Fixed
 

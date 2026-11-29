@@ -126,7 +126,7 @@ ClipKnot was called Clipkeep in earlier releases. On the first launch it copies 
 The old data is never deleted or changed, so Clipkeep keeps working. Each step runs again whenever its target is missing: the database is copied again if `~/Library/Application Support/ClipKnot/` (or the `clipknot.db` in it) is removed, which replaces everything recorded in ClipKnot since the upgrade with the old Clipkeep history; the key and the parked secrets are copied again only if their ClipKnot Keychain items are removed. Remove the old app and its data yourself once you are happy with ClipKnot.
 
 1. **Quit Clipkeep first** and turn off its "Beim Anmelden starten". While Clipkeep is running, ClipKnot refuses to migrate and the menu asks you to quit Clipkeep and start ClipKnot again. If Clipkeep still starts at login, both apps record from then on, and Clipkeep keeps writing to the old database and Keychain item, which ClipKnot no longer reads.
-2. **Start ClipKnot.** The bundle identifier changed to `li.wuermli.clipknot`. The database key and the parked secrets are separate Keychain items, each approved for Clipkeep only, so macOS may ask for your Keychain password more than once. The Accessibility, Automation, notification and launch-at-login approvals have to be granted again.
+2. **Start ClipKnot.** The bundle identifier changed to `li.wuermli.clipknot`. The database key and the parked secrets are separate Keychain items, each approved for Clipkeep only, so macOS may ask for your Keychain password more than once. Before the first prompt ClipKnot shows a short dialog that explains why; it appears once, and only when the old database key is waiting to be copied. The Accessibility, Automation, notification and launch-at-login approvals have to be granted again.
 3. **Homebrew:** once ClipKnot shows your history, run `brew uninstall --cask clipkeep` and `brew install --cask JtheGunner/tap/clipknot`. The cask `clipkeep` is replaced by `clipknot`.
 
 > [!WARNING]
@@ -141,6 +141,7 @@ The two key errors show a short menu line ("Aufzeichnung inaktiv: Schlüssel pas
 | | Menu line says | Cause and fix |
 |---|---|---|
 | 🔑 | Schlüssel passt nicht – Details … (the old database cannot be opened with the key stored for ClipKnot) | A key for ClipKnot already exists but does not match the old database. In Keychain Access delete the item with service `li.wuermli.clipknot` and account `database-key`, then restart ClipKnot. |
+| 🔓 | Zugriff erlauben und ClipKnot neu starten | You declined or cancelled the Keychain password prompt for the old database key. Restart ClipKnot and allow the access (preferably "Always Allow"). |
 | 🚚 | Schlüssel fehlt – Details … (the key of the old database is missing from this Mac's Keychain) | Typical after moving to a new Mac: the key does not travel with Migration Assistant or a backup restore, and without it the old history cannot be opened. The only way to continue is to start fresh: remove the folder `~/Library/Application Support/Clipkeep/`. This discards the old history for good. ClipKnot never deletes it on its own, and the message keeps appearing until the folder is removed or the key is available again. |
 
 > [!NOTE]

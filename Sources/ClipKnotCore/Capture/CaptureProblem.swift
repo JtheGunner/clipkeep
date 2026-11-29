@@ -16,7 +16,7 @@ public enum CaptureProblem {
             return prefix + "Schlüssel fehlt – Details …"
         case .databaseKeyMismatch:
             return prefix + "Schlüssel passt nicht – Details …"
-        case .legacyAppRunning:
+        case .legacyAppRunning, .keychainAccessDenied:
             return prefix + (migrationError.errorDescription ?? "")
         }
     }
@@ -28,7 +28,7 @@ public enum CaptureProblem {
         switch migrationError {
         case .legacyKeyMissing, .databaseKeyMismatch:
             return migrationError.errorDescription
-        case .legacyAppRunning:
+        case .legacyAppRunning, .keychainAccessDenied:
             return nil
         }
     }
