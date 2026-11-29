@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let mainWindowCoordinator = MainWindowCoordinator(state: MainWindowState())
     private var mainWindowController: MainWindowController?
     private var filterEditor: FilterEditorWindowController?
+    private var customFilters: () -> [CustomFilter] = { [] }
     private var mainMenuController: MainMenuController?
     private var watcher: ClipboardWatcher?
     private var bitwarden: BitwardenSync?
@@ -289,6 +290,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotKeys.bind(.pasteNextQueued) { [weak queueController] in queueController?.pasteNext() }
         let quickPaste = QuickPasteController(
             source: quickPasteSource, lastFilter: lastFilter,
+            customFilters: { [weak self] in self?.customFilters() ?? [] },
             pasteControl: pasteControl, loadImage: loadImage, loadFlavours: loadFlavours)
         self.quickPaste = quickPaste
         hotKeys.bind(.pastePreviousItem) { [weak quickPaste] in quickPaste?.pastePrevious() }
@@ -332,7 +334,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         mainWindowCoordinator.services.markReady(services)
         notes?.attach(area: services.notes)
         let filters = CustomFilterStore(settings: SettingsStore(database: database))
-        palette?.customFilters = { (try? filters.load().filters) ?? [] }
+        let load: () -> [CustomFilter] = { (try? filters.load().filters) ?? [] }
+        palette?.customFilters = load
+        customFilters = load
         let filterEditor = FilterEditorWindowController(store: filters)
         self.filterEditor = filterEditor
     }

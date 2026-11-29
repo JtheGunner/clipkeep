@@ -8,16 +8,16 @@ public final class LastFilterStore: @unchecked Sendable {
 
     private let settings: SettingsStore?
     private let lock = NSLock()
-    private var last: TextFilter?
+    private var last: LastFilter?
 
     /// Loads the saved filter. A name that no filter has any more counts as none.
     public init(settings: SettingsStore) throws {
         self.settings = settings
-        last = try settings.string(Self.key).flatMap(TextFilter.init(rawValue:))
+        last = try settings.string(Self.key).flatMap(LastFilter.init(storageValue:))
     }
 
     /// In-memory store without persistence, for tests and previews.
-    public init(filter: TextFilter? = nil) {
+    public init(filter: LastFilter? = nil) {
         settings = nil
         last = filter
     }
@@ -34,11 +34,11 @@ public final class LastFilterStore: @unchecked Sendable {
         }
     }
 
-    public var filter: TextFilter? { lock.withLock { last } }
+    public var filter: LastFilter? { lock.withLock { last } }
 
     /// Saves the filter first; if saving fails the current one stays and the error is thrown.
-    public func record(_ filter: TextFilter) throws {
-        try settings?.set(filter.rawValue, for: Self.key)
+    public func record(_ filter: LastFilter) throws {
+        try settings?.set(filter.storageValue, for: Self.key)
         lock.withLock { last = filter }
     }
 }

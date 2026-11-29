@@ -210,6 +210,9 @@ import Testing
         var library = CustomFilterLibrary()
         let saved = try library.save(filter("A", shortcut: "ab"))
         #expect(library.filter(forShortcut: "AB")?.id == saved.id)
+        #expect(library.filter(forShortcut: "  aB \n")?.id == saved.id)
+        #expect(library.filter(forShortcut: "") == nil)
+        #expect(library.filter(forShortcut: "unknown") == nil)
         try library.delete(id: saved.id)
         #expect(library.filter(forShortcut: "ab") == nil)
         #expect(throws: CustomFilterError.notFound) { try library.delete(id: saved.id) }

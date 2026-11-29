@@ -138,9 +138,10 @@ public struct CustomFilterLibrary: Equatable, Sendable {
         filters.removeAll { $0.id == id }
     }
 
-    /// The filter a shortcut names, case-insensitively.
+    /// The filter a shortcut names, case-insensitively and ignoring surrounding whitespace.
     public func filter(forShortcut shortcut: String) -> CustomFilter? {
-        let key = shortcut.lowercased()
+        let key = shortcut.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !key.isEmpty else { return nil }
         return filters.first { $0.shortcut == key }
     }
 
