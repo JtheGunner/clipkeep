@@ -26,9 +26,9 @@ Record the macOS version, the app version and the date next to each run.
 - [ ] `build/ClipKnot.app` shows the ClipKnot icon in Finder and Launchpad, and in the dialogs and notifications the app shows.
 - [ ] The first launch of a fresh install shows no Keychain prompt, because the app created the key itself. After a rebuild with a different signature the prompt appears once; "Always allow" stops it for that build.
 - [ ] The menu shows icons on its action items (palette, history, import, settings, pause, quit) and none on status lines.
-- [ ] "Beim Anmelden starten" toggles and shows a check mark; after a re-login the app starts.
-- [ ] "Fenstertitel: Bedienungshilfen erlauben …" shows the system prompt on the first click and opens Settings on later clicks. Afterwards the entry reads "Fenstertitel: erlaubt".
-- [ ] "Browser-Adressen: Automation erlauben …" asks for each running browser; "nicht erlaubt – öffnen …" opens the Automation pane after a denial.
+- [ ] Einstellungen > Allgemein > "Beim Anmelden starten" toggles; after a re-login the app starts.
+- [ ] Einstellungen > Systemberechtigungen > Fenstertitel: "Erlauben …" shows the system prompt on the first click and opens Settings on later clicks. Afterwards the row reads "Erlaubt".
+- [ ] Einstellungen > Systemberechtigungen > Browser-Adressen asks for each running browser; after a denial the button opens the Automation pane.
 - [ ] Denying every optional permission still records copies (without window title or address).
 
 ## 1b. Main window
@@ -93,7 +93,7 @@ Settings → Privacy & Security → Paste from Other Apps → ClipKnot. Only mac
 - [ ] Copying a token or private key shows "Secret gesichert" and the history shows only a placeholder.
 - [ ] The "Kein Secret" action works from the notification without a prompt, as long as the Mac is unlocked, and the text is then stored normally. The history area shows it within a few seconds.
 - [ ] After the undo window has passed, "Rückgängig nicht mehr möglich" appears.
-- [ ] "Secret-Ausnahmen" lists the exception; removing it parks the next copy again.
+- [ ] Einstellungen > Secrets lists the exception; removing it parks the next copy again.
 - [ ] With notifications denied, secrets are still parked and nothing breaks.
 
 ## 5. Hotkey and palette
@@ -111,7 +111,7 @@ Settings → Privacy & Security → Paste from Other Apps → ClipKnot. Only mac
 
 ## 5b. Pasting from the palette
 
-Needs the Accessibility permission for the ClipKnot build under test (menu entry "Fenstertitel: Bedienungshilfen erlauben …").
+Needs the Accessibility permission for the ClipKnot build under test (Einstellungen > Systemberechtigungen).
 
 - [ ] With the permission granted: open a text editor, put the cursor in a document, press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>V</kbd>, choose an entry with the arrow keys and press <kbd>Return</kbd>. The palette closes and the entry's text appears at the cursor of the editor, which is the front app again.
 - [ ] Same with a mouse click on a row, and from snippet mode (<kbd>⌃</kbd><kbd>⌥</kbd><kbd>S</kbd>).
@@ -122,7 +122,7 @@ Needs the Accessibility permission for the ClipKnot build under test (menu entry
 - [ ] Checked, and the previous clipboard content is a password copied from a password manager (or a ClipKnot secret): after the paste and the restore the clipboard is empty, and <kbd>⌘</kbd><kbd>V</kbd> pastes nothing. The password is never put back as a normal clipboard item.
 - [ ] Checked, and the previous clipboard content is an API key copied from a plain text editor (no password manager): after the paste and the restore the clipboard is empty.
 - [ ] Checked, and something else is copied within half a second after the paste: that copy stays on the clipboard and is not overwritten.
-- [ ] Without the permission (remove ClipKnot under Privacy & Security → Accessibility): <kbd>Return</kbd> only copies, the palette closes and a short note "Nur kopiert – zum Einfügen Bedienungshilfen im Menü erlauben." appears at the bottom of the screen; <kbd>⌘</kbd><kbd>V</kbd> then pastes the entry by hand.
+- [ ] Without the permission (remove ClipKnot under Privacy & Security → Accessibility): <kbd>Return</kbd> only copies, the palette closes and a short note "Nur kopiert – zum Einfügen Bedienungshilfen unter Einstellungen erlauben." appears at the bottom of the screen; <kbd>⌘</kbd><kbd>V</kbd> then pastes the entry by hand.
 - [ ] With only a ClipKnot window in front (for example the main window) when the palette opens, <kbd>Return</kbd> only copies and the note "Nur kopiert – keine andere App im Vordergrund." appears.
 - [ ] "Nächste Einfügung vorschlagen" is checked by default. Paste entry A and then entry B into one app from the palette on three separate occasions, paste A once more and reopen the palette within half an hour: B stands at the top with the subtitle "Vorschlag: Folge · …", and A itself is not suggested.
 - [ ] Open the palette over an app you often paste the same entry into: that entry shows "Vorschlag: Ziel-App". Typing a query replaces the suggestions with the normal results, and an entry is never listed twice.
@@ -243,7 +243,7 @@ Needs the `bw` CLI and a test vault; never use your main vault.
 
 ## 9. Upkeep and quit
 
-- [ ] "Aufbewahrung" offers "Für immer" (checked by default), "30 Tage", "90 Tage" and "365 Tage". Choosing a period when entries older than that exist (not pinned or starred) shows an alert with their number; "Abbrechen" keeps "Für immer", "Bereinigen" checks the period. Choosing the same period again later asks nothing; choosing a period when nothing would be deleted asks nothing. The choice survives a restart.
+- [ ] Einstellungen > Aufbewahrung offers "Für immer" (default), "30 Tage", "90 Tage" and "365 Tage". Choosing a period when entries older than that exist (not pinned or starred) shows a dialog with their number; "Abbrechen" keeps "Für immer", "Bereinigen" saves the period. Choosing the same period again later asks nothing; choosing a period when nothing would be deleted asks nothing. The choice survives a restart.
 - [ ] After the next maintenance pass (about a minute after launch) the old entries are gone from the palette and history area; pinned and starred entries, snippets and entries in the bin remain. "Für immer" deletes nothing.
 - [ ] After a few minutes of use, sessions and topics are rebuilt without visible lag.
 - [ ] Quitting and relaunching keeps the history; the database file is not readable as plain text.
@@ -273,7 +273,7 @@ Needs the `bw` CLI and a test vault; never use your main vault.
 - [ ] Take a screenshot of a page with a distinctive word and search for that word in the palette within a few seconds: the "Bild" entry is found and its subtitle says "Text aus Bild".
 - [ ] In the history area the detail of that entry shows "Text aus Bild:" and the recognised text below the label.
 - [ ] Screenshot a page that shows an API key or password: the entry stays, but a search for words on it finds nothing, and the detail says the text was not stored.
-- [ ] «Text in Bildern erkennen» off: the earlier hits for words inside images are gone, the entries are still found by their label. On again: after a short while they are found by their text again.
+- [ ] Einstellungen > «Text in Bildern erkennen» off: the earlier hits for words inside images are gone, the entries are still found by their label. On again: after a short while they are found by their text again.
 - [ ] After upgrading with images already in the history, they become searchable by text within a few minutes, and the app stays responsive meanwhile.
 
 ## 10d. Formatting

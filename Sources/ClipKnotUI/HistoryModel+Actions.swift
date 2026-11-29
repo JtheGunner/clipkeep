@@ -185,7 +185,7 @@ extension HistoryModel {
         if let error = error as? BitwardenError {
             switch error {
             case .locked, .loggedOut:
-                return "Bitwarden ist gesperrt: im Menü unter „Bitwarden“ entsperren."
+                return "Bitwarden ist gesperrt: unter Einstellungen > Bitwarden entsperren."
             case .notInstalled: return "Bitwarden-CLI („bw“) ist nicht installiert."
             case .offline: return "Keine Verbindung zu Bitwarden."
             case .busy: return "Eine Übertragung läuft gerade, bitte gleich nochmal versuchen."
