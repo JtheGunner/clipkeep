@@ -8,10 +8,27 @@ public struct EntryRow: Identifiable, Equatable {
     public let row: ClipboardRow
 }
 
-/// A day the day filter offers, with the number of sessions that started on it.
-public struct DayChoice: Equatable, Sendable {
-    public let day: Date
-    public let sessionCount: Int
+/// The days of one month, so a long history stays easy to scan in the day filter.
+public struct MonthOfDays: Identifiable, Equatable {
+    /// Midnight of the first day of the month.
+    public let month: Date
+    public let days: [DayChoice]
+
+    public var id: Date { month }
+
+    /// Groups days that follow each other by calendar month, keeping their order.
+    public static func group(_ days: [DayChoice], calendar: Calendar = .current) -> [MonthOfDays] {
+        var months: [MonthOfDays] = []
+        for choice in days {
+            let month = calendar.dateInterval(of: .month, for: choice.day)?.start ?? choice.day
+            if let last = months.last, last.month == month {
+                months[months.count - 1] = MonthOfDays(month: month, days: last.days + [choice])
+            } else {
+                months.append(MonthOfDays(month: month, days: [choice]))
+            }
+        }
+        return months
+    }
 }
 
 /// Entries that share a header in the list: one day, or all rows without a header.

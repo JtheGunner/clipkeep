@@ -417,9 +417,7 @@ extension ClipboardModel {
     /// The topic of the shown entry's session as the rename dialog needs it. Nil, with a note,
     /// when the entry has no topic.
     public func shownTopic() -> TopicSummary? {
-        guard let id = detailTopicID,
-            let topic = (try? topics.topics(limit: 1_000))?.first(where: { $0.id == id })
-        else {
+        guard let id = detailTopicID, let topic = try? topics.topic(id: id) else {
             exportNote = "Dieser Eintrag gehört zu keinem Thema."
             return nil
         }

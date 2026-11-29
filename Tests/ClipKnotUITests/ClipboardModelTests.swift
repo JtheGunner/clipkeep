@@ -123,6 +123,33 @@ import Testing
         #expect(fixture.model.dayChoices.isEmpty)
     }
 
+    @Test func everyDayWithASessionIsOfferedHoweverOldItIs() throws {
+        let fixture = try Fixture()
+        try fixture.copy(["jetzt"], daysAgo: 0)
+        try fixture.copy(["uralt"], daysAgo: 2_000)
+        fixture.model.open()
+        #expect(fixture.model.dayChoices.count == 2)
+        let oldest = try #require(fixture.model.dayChoices.last)
+        fixture.model.setDayFilter(oldest.day)
+        #expect(fixture.model.rows.map(\.row.title) == ["uralt"])
+    }
+
+    @Test func daysAreGroupedByMonthInOrder() throws {
+        let calendar = Calendar.current
+        let may = try #require(calendar.date(from: DateComponents(year: 2026, month: 5, day: 20)))
+        let mayEarly = try #require(
+            calendar.date(from: DateComponents(year: 2026, month: 5, day: 2)))
+        let april = try #require(calendar.date(from: DateComponents(year: 2026, month: 4, day: 30)))
+        let months = MonthOfDays.group(
+            [
+                DayChoice(day: may, sessionCount: 1), DayChoice(day: mayEarly, sessionCount: 2),
+                DayChoice(day: april, sessionCount: 3),
+            ], calendar: calendar)
+        #expect(months.map { $0.days.count } == [2, 1])
+        #expect(months[0].month > months[1].month)
+        #expect(MonthOfDays.group([]).isEmpty)
+    }
+
     @Test func aDayThatReturnsLaterStartsANewGroupInsteadOfMovingRowsUp() throws {
         let fixture = try Fixture()
         try fixture.copy(["eins"], daysAgo: 0)

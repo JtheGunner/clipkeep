@@ -29,7 +29,7 @@ struct ClipboardAreaView: View {
     }
 
     var body: some View {
-        AreaListDetail(area: "clipboard") {
+        AreaListDetail(area: "clipboard", listShare: 0.45) {
             entries
         } detail: {
             ClipboardDetailView(model: model, handlers: handlers)
@@ -166,9 +166,15 @@ struct ClipboardAreaView: View {
                     selection: Binding(get: { model.dayFilter }, set: { model.setDayFilter($0) })
                 ) {
                     Text("Alle Tage").tag(Date?.none)
-                    ForEach(model.dayChoices, id: \.day) {
-                        Text("\(ClipboardFormat().dayTitle($0.day)) (\($0.sessionCount))")
-                            .tag(Date?.some($0.day))
+                    ForEach(MonthOfDays.group(model.dayChoices)) { month in
+                        Section(ClipboardFormat().monthTitle(month.month)) {
+                            ForEach(month.days, id: \.day) {
+                                Text(
+                                    "\(ClipboardFormat().dayTitle($0.day)) (\($0.sessionCount))"
+                                )
+                                .tag(Date?.some($0.day))
+                            }
+                        }
                     }
                 }
                 .help(

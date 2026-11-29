@@ -57,13 +57,30 @@ struct SplitLayoutTests {
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
 
-        #expect(list.restoredSize(area: "notes", defaults: defaults) == list.defaultSize)
+        #expect(list.storedSize(area: "notes", defaults: defaults) == nil)
         defaults.set(340.0, forKey: list.defaultsKey(area: "notes"))
-        #expect(list.restoredSize(area: "notes", defaults: defaults) == 340)
+        #expect(list.storedSize(area: "notes", defaults: defaults) == 340)
         defaults.set(9000.0, forKey: list.defaultsKey(area: "notes"))
-        #expect(list.restoredSize(area: "notes", defaults: defaults) == list.range.upperBound)
+        #expect(list.storedSize(area: "notes", defaults: defaults) == list.range.upperBound)
         // Another area is not affected.
-        #expect(list.restoredSize(area: "templates", defaults: defaults) == list.defaultSize)
+        #expect(list.storedSize(area: "templates", defaults: defaults) == nil)
+    }
+
+    @Test func withoutAShareTheDefaultIsTheFixedSize() {
+        #expect(list.initialSize(available: 1000) == list.defaultSize)
+    }
+
+    @Test func aShareStartsTheListAtThatFractionWithinRangeAndRest() {
+        let tall = list.startingAt(share: 0.45)
+        #expect(tall.initialSize(available: 800) == 360)
+        // Below the range: pulled up to the smallest list.
+        #expect(tall.initialSize(available: 200) == list.range.lowerBound)
+        // Above the range: capped.
+        #expect(tall.initialSize(available: 2000) == list.range.upperBound)
+        // The detail keeps its minimum: 0.9 of 500 would leave 50.
+        #expect(list.startingAt(share: 0.9).initialSize(available: 500) == 300)
+        // A stored size is not touched by the share.
+        #expect(tall.defaultsKey(area: "clipboard") == list.defaultsKey(area: "clipboard"))
     }
 
     @Test func anOldStoredWidthIsNotReadAsAHeight() throws {
@@ -72,7 +89,7 @@ struct SplitLayoutTests {
         defer { defaults.removePersistentDomain(forName: suite) }
 
         defaults.set(500.0, forKey: "areaColumns.notes.listWidth")
-        #expect(list.restoredSize(area: "notes", defaults: defaults) == list.defaultSize)
+        #expect(list.storedSize(area: "notes", defaults: defaults) == nil)
     }
 }
 

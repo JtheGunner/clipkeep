@@ -12,11 +12,6 @@ import os
 @MainActor @Observable
 public final class ClipboardModel {
     nonisolated static let logger = Logger(subsystem: "li.wuermli.clipknot", category: "clipboard")
-    /// Sessions read at once while collecting the days the day filter offers.
-    static let sessionPageSize = 50
-    /// The most sessions read for the day filter, so it covers the recent past without scanning
-    /// the whole history.
-    static let dayChoiceSessionLimit = 400
     /// Entries loaded at once, and loaded again each time the list is scrolled to its end.
     static let entryPageSize = 200
     static let searchLimit = 200
@@ -239,22 +234,14 @@ public final class ClipboardModel {
         }
     }
 
-    /// Rebuilds the day choices from the newest sessions and keeps the chosen day if it is still
+    /// Rebuilds the day choices (every day with a session) and keeps the chosen day if it is still
     /// among them.
     func reloadDayChoices() {
-        var timeline = DayTimeline(calendar: calendar)
         do {
-            while timeline.sessionCount < Self.dayChoiceSessionLimit {
-                let page = try browser.sessions(
-                    limit: Self.sessionPageSize, after: timeline.last, entity: entityFilter)
-                timeline.append(page)
-                if page.count < Self.sessionPageSize { break }
-            }
+            dayChoices = try browser.days(entity: entityFilter, calendar: calendar)
         } catch {
             Self.logger.error("Days failed: \(String(describing: error), privacy: .public)")
-        }
-        dayChoices = timeline.sections.map {
-            DayChoice(day: $0.day, sessionCount: $0.sessions.count)
+            dayChoices = []
         }
         if let day = dayFilter, !dayChoices.contains(where: { $0.day == day }) {
             dayFilter = nil
@@ -359,7 +346,7 @@ public final class ClipboardModel {
 
     private func searchHits(limit: Int) throws -> [SearchHit] {
         var filter =
-            dayFilter.map { ClipboardScope.day($0).filter(limit: limit, calendar: calendar) }
+            dayFilter.map { SearchFilter.copiedOn($0, limit: limit, calendar: calendar) }
             ?? SearchFilter(limit: limit)
         filter.pasteboardID = pasteboardFilterID
         filter.topicID = topicFilterID

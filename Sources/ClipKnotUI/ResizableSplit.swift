@@ -11,24 +11,33 @@ struct ResizableSplit<First: View, Second: View>: View {
     @State private var dragStartSize: CGFloat?
     @State private var storedSize: CGFloat?
 
-    private var firstSize: CGFloat {
+    /// The size of the first part: what the user dragged to, else what is stored, else the
+    /// default for the room there is.
+    private func firstSize(available: CGFloat) -> CGFloat {
         storedSize.map(layout.clamped)
-            ?? layout.restoredSize(area: area, defaults: .standard)
+            ?? layout.storedSize(area: area, defaults: .standard)
+            ?? layout.initialSize(available: available)
     }
 
     var body: some View {
         GeometryReader { proxy in
             switch layout.axis {
             case .stacked:
+                let available = proxy.size.height
                 VStack(spacing: 0) {
-                    first.frame(height: layout.shown(firstSize, available: proxy.size.height))
-                    divider(available: proxy.size.height)
+                    first.frame(
+                        height: layout.shown(firstSize(available: available), available: available)
+                    )
+                    divider(available: available)
                     second.frame(maxHeight: .infinity)
                 }
             case .sideBySide:
+                let available = proxy.size.width
                 HStack(spacing: 0) {
-                    first.frame(width: layout.shown(firstSize, available: proxy.size.width))
-                    divider(available: proxy.size.width)
+                    first.frame(
+                        width: layout.shown(firstSize(available: available), available: available)
+                    )
+                    divider(available: available)
                     second.frame(maxWidth: .infinity)
                 }
             }
@@ -41,7 +50,7 @@ struct ResizableSplit<First: View, Second: View>: View {
                 ResizeHandle(
                     axis: layout.axis,
                     onDrag: { translation in
-                        let start = dragStartSize ?? firstSize
+                        let start = dragStartSize ?? firstSize(available: available)
                         dragStartSize = start
                         storedSize = layout.dragged(
                             start: start, translation: translation, available: available)

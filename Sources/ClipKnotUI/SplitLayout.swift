@@ -20,17 +20,29 @@ struct SplitLayout: Equatable {
     /// The defaults key suffix; each layout has its own, so a stored size is never read as another
     /// kind of size.
     let defaultsKeySuffix: String
+    /// The share of the available room the first part starts with when nothing is stored; 0 means
+    /// the fixed `defaultSize`.
+    let defaultShare: CGFloat
 
     /// The list of an area above its detail.
     static let listAboveDetail = SplitLayout(
         axis: .stacked, range: 140...600, defaultSize: 260, minimumRest: 200,
-        defaultsKeySuffix: "listHeight")
+        defaultsKeySuffix: "listHeight", defaultShare: 0)
 
     /// The parts of a detail next to each other, for example an entry's text and its info.
     static let detailParts = SplitLayout(
         axis: .sideBySide, range: 200...2_000, defaultSize: 460, minimumRest: 240,
-        defaultsKeySuffix: "detailPartWidth")
+        defaultsKeySuffix: "detailPartWidth", defaultShare: 0)
 
+    /// The same layout, starting at `share` of the available room instead of a fixed size. A
+    /// stored size still wins.
+    func startingAt(share: CGFloat) -> SplitLayout {
+        SplitLayout(
+            axis: axis, range: range, defaultSize: defaultSize, minimumRest: minimumRest,
+            defaultsKeySuffix: defaultsKeySuffix, defaultShare: share)
+    }
+
+    // The prefix predates the shared layout; keeping it keeps the sizes users already stored.
     func defaultsKey(area: String) -> String {
         "areaColumns.\(area).\(defaultsKeySuffix)"
     }
@@ -41,10 +53,17 @@ struct SplitLayout: Equatable {
         return min(max(size, range.lowerBound), range.upperBound)
     }
 
-    /// The size remembered for an area, or the default when none is stored yet.
-    func restoredSize(area: String, defaults: UserDefaults) -> CGFloat {
+    /// The size remembered for an area, nil when none is stored yet.
+    func storedSize(area: String, defaults: UserDefaults) -> CGFloat? {
         let stored = CGFloat(defaults.double(forKey: defaultsKey(area: area)))
-        return clamped(stored > 0 ? stored : defaultSize)
+        return stored > 0 ? clamped(stored) : nil
+    }
+
+    /// The size to start with when nothing is stored, for `available` points: the default share
+    /// of them, within the range and the room the second part leaves.
+    func initialSize(available: CGFloat) -> CGFloat {
+        guard defaultShare > 0 else { return defaultSize }
+        return shown(available * defaultShare, available: available)
     }
 
     /// The largest the first part may get when `available` points are shared with the second;

@@ -25,7 +25,7 @@ struct SnippetsAreaView: View {
     @State private var topicSheetSnippet: Snippet?
 
     var body: some View {
-        AreaListDetail(area: "snippets") {
+        AreaListDetail(area: "snippets", listShare: 0.45) {
             table
         } detail: {
             detail

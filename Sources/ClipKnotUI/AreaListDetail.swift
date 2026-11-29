@@ -6,17 +6,21 @@ import SwiftUI
 /// two parts that both say there is nothing.
 struct AreaListDetail<Empty: View, ListPart: View, Detail: View>: View {
     let area: String
+    /// The share of the area's height the list starts with when no height is stored; 0 keeps the
+    /// fixed default.
+    let listShare: CGFloat
     let isEmpty: Bool
     @ViewBuilder let empty: Empty
     @ViewBuilder let list: ListPart
     @ViewBuilder let detail: Detail
 
     init(
-        area: String, isEmpty: Bool,
+        area: String, listShare: CGFloat = 0, isEmpty: Bool,
         @ViewBuilder empty: () -> Empty, @ViewBuilder list: () -> ListPart,
         @ViewBuilder detail: () -> Detail
     ) {
         self.area = area
+        self.listShare = listShare
         self.isEmpty = isEmpty
         self.empty = empty()
         self.list = list()
@@ -28,7 +32,7 @@ struct AreaListDetail<Empty: View, ListPart: View, Detail: View>: View {
             empty
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            ResizableSplit(area: area, layout: .listAboveDetail) {
+            ResizableSplit(area: area, layout: .listAboveDetail.startingAt(share: listShare)) {
                 list
             } second: {
                 detail
@@ -40,9 +44,11 @@ struct AreaListDetail<Empty: View, ListPart: View, Detail: View>: View {
 extension AreaListDetail where Empty == EmptyView {
     /// An area that always has entries to show and so needs no empty state.
     init(
-        area: String, @ViewBuilder list: () -> ListPart, @ViewBuilder detail: () -> Detail
+        area: String, listShare: CGFloat = 0, @ViewBuilder list: () -> ListPart,
+        @ViewBuilder detail: () -> Detail
     ) {
         self.init(
-            area: area, isEmpty: false, empty: { EmptyView() }, list: list, detail: detail)
+            area: area, listShare: listShare, isEmpty: false, empty: { EmptyView() }, list: list,
+            detail: detail)
     }
 }
