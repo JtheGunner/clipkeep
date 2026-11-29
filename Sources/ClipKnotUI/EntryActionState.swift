@@ -20,4 +20,8 @@ public struct EntryActionState: Equatable, Sendable {
 
     /// A secret placeholder has no text to copy or keep.
     public var canCopy: Bool { hasEntry && !isSecret }
+
+    /// Only a text entry becomes a note: a secret must not land in clear text and an image has
+    /// no text.
+    public var canSaveAsNote: Bool { canCopy && !isImage }
 }

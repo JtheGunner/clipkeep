@@ -13,6 +13,8 @@ import Testing
         let model: ClipboardModel
         let directory: URL
 
+        let notes: NoteStore
+
         init(loadImage: @escaping @Sendable (Int64) throws -> PasteboardImage? = { _ in nil })
             throws
         {
@@ -25,8 +27,9 @@ import Testing
                 key: Data(repeating: 7, count: 32))
             try Schema.migrator.migrate(database)
             store = ContentStore(database: database)
+            notes = NoteStore(database: database)
             model = ClipboardModel(
-                database: database, services: ClipboardServices(loadImage: loadImage),
+                database: database, services: ClipboardServices(notes: notes, loadImage: loadImage),
                 thumbnails: ThumbnailCache())
         }
 
@@ -149,7 +152,7 @@ import Testing
         fixture.model.selectRow(fixture.model.rows.first?.id)
         let detail = try #require(fixture.model.detail)
         #expect(ClipboardModel.displayedText(of: detail) == "Hallo Welt")
-        #expect(ClipboardModel.infoLines(for: detail).first == "1× kopiert")
+        #expect(EntryInfo(entry: detail).facts.first == "1× kopiert")
     }
 
     // MARK: - Previews
@@ -183,6 +186,63 @@ import Testing
         fixture.model.open()
         fixture.model.selectRow(fixture.model.rows.first?.id)
         #expect(fixture.model.detail?.preview.colorHex == "#FF8800")
+    }
+
+    // MARK: - Saving an entry as a note
+
+    @Test func aTextEntryBecomesAClosedNoteWithItsText() throws {
+        let fixture = try Fixture()
+        try fixture.copy(["Einkaufsliste\nMilch"])
+        fixture.model.open()
+        fixture.model.selectRow(fixture.model.rows.first?.id)
+        var created = 0
+        fixture.model.onNoteCreated = { created += 1 }
+        #expect(fixture.model.saveAsNote())
+        let note = try #require(try fixture.notes.all().first)
+        #expect(!note.isOpen)
+        let text = NSAttributedString(rtf: note.rtf, documentAttributes: nil)?.string
+        #expect(text == "Einkaufsliste\nMilch")
+        #expect(created == 1)
+        #expect(fixture.model.header.contains("Als Notiz gespeichert."))
+    }
+
+    @Test func anImageEntryIsNotSavedAsANote() throws {
+        let image = PasteboardImage(data: try pngData(width: 4, height: 4), format: .png)
+        let fixture = try Fixture(loadImage: { _ in image })
+        try fixture.store.recordImage(image)
+        fixture.model.open()
+        fixture.model.selectRow(fixture.model.rows.first?.id)
+        #expect(!fixture.model.detailActionState.canSaveAsNote)
+        #expect(!fixture.model.saveAsNote())
+        #expect(try fixture.notes.all().isEmpty)
+    }
+
+    @Test func noNoteIsMadeWhileTheNotesModuleIsOff() throws {
+        let fixture = try Fixture()
+        try fixture.copy(["text"])
+        fixture.model.open()
+        fixture.model.selectRow(fixture.model.rows.first?.id)
+        fixture.model.notesEnabled = false
+        #expect(!fixture.model.saveAsNote())
+        #expect(try fixture.notes.all().isEmpty)
+    }
+
+    @Test func aSecretIsNeverSavedAsANote() {
+        let secret = EntryActionState(
+            hasEntry: true, isPinned: false, isStarred: false, isImage: false, isSecret: true,
+            showsSecretActions: true, memberships: [])
+        #expect(!secret.canSaveAsNote)
+        #expect(!EntryActionState.none.canSaveAsNote)
+    }
+
+    @Test func aTooLargeEntryIsRefusedWithAMessage() throws {
+        let fixture = try Fixture()
+        try fixture.copy([String(repeating: "x", count: NoteStore.maximumRTFBytes + 1)])
+        fixture.model.open()
+        fixture.model.selectRow(fixture.model.rows.first?.id)
+        #expect(!fixture.model.saveAsNote())
+        #expect(fixture.model.header.contains("zu gross"))
+        #expect(try fixture.notes.all().isEmpty)
     }
 
     // MARK: - Saving an image as a file
@@ -299,9 +359,158 @@ import Testing
         fixture.model.open()
         fixture.model.selectRow(fixture.model.rows.first?.id)
         let detail = try #require(fixture.model.detail)
-        let lines = ClipboardModel.infoLines(
-            for: detail, imageSize: PixelSize(width: 640, height: 480))
-        #expect(lines.prefix(2) == ["Grösse: 640 × 480 px", "1× kopiert"])
+        let info = EntryInfo(entry: detail, imageSize: PixelSize(width: 640, height: 480))
+        #expect(info.facts.prefix(2) == ["Grösse: 640 × 480 px", "1× kopiert"])
+    }
+
+    @Test func theInfoKeepsDateAppAndPlaceOfAnOccurrenceApart() throws {
+        let fixture = try Fixture()
+        _ = try fixture.store.record(
+            text: "Hallo", copiedAt: Date().addingTimeInterval(-60),
+            context: CopyContext(
+                appName: "Safari", windowTitle: "Docs", url: "https://example.com"))
+        fixture.model.open()
+        fixture.model.selectRow(fixture.model.rows.first?.id)
+        let info = try #require(fixture.model.info(imageSize: nil))
+        let occurrence = try #require(info.occurrences.first)
+        #expect(occurrence.app == "Safari")
+        #expect(occurrence.place == "Docs · https://example.com")
+        #expect(!occurrence.date.isEmpty)
+        #expect(info.olderOccurrences == 0)
+        #expect(info.facts == ["1× kopiert"])
+    }
+
+    @Test func theInfoOmitsAppAndPlaceWhenUnknown() throws {
+        let fixture = try Fixture()
+        try fixture.copy(["Hallo"])
+        fixture.model.open()
+        fixture.model.selectRow(fixture.model.rows.first?.id)
+        let occurrence = try #require(fixture.model.info(imageSize: nil)?.occurrences.first)
+        #expect(occurrence.app == nil)
+        #expect(occurrence.place == nil)
+    }
+
+    @Test func theInfoNamesTheSessionOfTheEntry() throws {
+        let fixture = try Fixture()
+        try fixture.copy(["Hallo"])
+        fixture.model.open()
+        fixture.model.selectRow(fixture.model.rows.first?.id)
+        let info = try #require(fixture.model.info(imageSize: nil))
+        #expect(info.sessionChange == "Erster Eintrag")
+        #expect(info.hasSessionSection)
+    }
+
+    @Test func theInfoListsEveryOccurrenceWithItsOwnPlace() throws {
+        let fixture = try Fixture()
+        let base = Date().addingTimeInterval(-600)
+        let contexts = [
+            CopyContext(appName: "Safari", windowTitle: nil, url: "https://a.b"),
+            CopyContext(appName: "Xcode", windowTitle: "Main.swift", url: nil),
+            CopyContext(appName: nil, windowTitle: nil, url: nil),
+        ]
+        for (index, context) in contexts.enumerated() {
+            _ = try fixture.store.record(
+                text: "Hallo", copiedAt: base.addingTimeInterval(Double(index) * 60),
+                context: context)
+        }
+        fixture.model.open()
+        fixture.model.selectRow(fixture.model.rows.first?.id)
+        let info = try #require(fixture.model.info(imageSize: nil))
+        #expect(info.facts == ["3× kopiert"])
+        #expect(info.occurrences.count == 3)
+        #expect(Set(info.occurrences.map(\.place)) == ["https://a.b", "Main.swift", nil])
+        #expect(Set(info.occurrences.map(\.app)) == ["Safari", "Xcode", nil])
+    }
+
+    @Test func theInfoListsRecognisedEntitiesAndTheScore() throws {
+        let fixture = try Fixture()
+        try fixture.copy(["Siehe https://example.com/doku"])
+        fixture.model.open()
+        fixture.model.selectRow(fixture.model.rows.first?.id)
+        let detail = try #require(fixture.model.detail)
+        let info = try #require(fixture.model.info(imageSize: nil))
+        #expect(!info.entities.isEmpty)
+        #expect(
+            info.entities.map(\.value) == detail.entities.map(\.value))
+        #expect(
+            info.entities.map(\.kind)
+                == detail.entities.map { ClipboardFormat.entityKindName($0.kind) })
+        let score = try #require(detail.score)
+        #expect(info.scoreLines == ClipboardFormat().scoreLines(score))
+        #expect(info.sections.contains(.entities))
+        #expect(info.sections.contains(.score))
+    }
+
+    @Test func theInfoJoinsWindowTitleAndUrlAsThePlace() throws {
+        let fixture = try Fixture()
+        let cases: [(String, String?, String?, String?)] = [
+            ("nur Titel", "Docs", nil, "Docs"),
+            ("nur URL", nil, "https://a.b", "https://a.b"),
+            ("beides", "Docs", "https://a.b", "Docs · https://a.b"),
+        ]
+        for (index, entry) in cases.enumerated() {
+            _ = try fixture.store.record(
+                text: entry.0, copiedAt: Date().addingTimeInterval(Double(-600 + index * 60)),
+                context: CopyContext(appName: nil, windowTitle: entry.1, url: entry.2))
+        }
+        fixture.model.open()
+        for entry in cases {
+            let row = try #require(fixture.model.rows.first { $0.row.title.hasPrefix(entry.0) })
+            fixture.model.selectRow(row.id)
+            #expect(fixture.model.info(imageSize: nil)?.occurrences.first?.place == entry.3)
+        }
+    }
+
+    @Test func theTopicOfTheSessionReachesTheInfo() throws {
+        let fixture = try Fixture()
+        try clusteredTopics(fixture)
+        fixture.model.open()
+        let row = try #require(fixture.model.rows.first { $0.row.title.contains("swift actor") })
+        fixture.model.selectRow(row.id)
+        let info = try #require(fixture.model.info(imageSize: nil))
+        let topic = try #require(info.topic)
+        #expect(topic.label.contains("swift"))
+        #expect(!topic.isManual)
+        #expect(!topic.reason.isEmpty)
+    }
+
+    @Test func aSessionThatCannotBeFoundLeavesTheInfoWithoutSessionSection() throws {
+        let fixture = try Fixture()
+        try fixture.copy(["Hallo"])
+        try fixture.database.write { try $0.execute("DELETE FROM sessions") }
+        fixture.model.open()
+        fixture.model.selectRow(fixture.model.rows.first?.id)
+        let info = try #require(fixture.model.info(imageSize: nil))
+        #expect(!info.hasSessionSection)
+        #expect(!info.sections.contains(.session))
+    }
+
+    @Test func aFailingTopicReadLeavesTheInfoWithoutSessionSection() throws {
+        let fixture = try Fixture()
+        try fixture.copy(["Hallo"])
+        try fixture.database.write { try $0.execute("DROP TABLE topics") }
+        fixture.model.open()
+        fixture.model.selectRow(fixture.model.rows.first?.id)
+        let info = try #require(fixture.model.info(imageSize: nil))
+        #expect(!info.hasSessionSection)
+        #expect(info.occurrences.count == 1)
+    }
+
+    @Test func aTopicReasonSplitsIntoTextAndSimilarity() {
+        let topic = EntryInfo.topic(
+            label: "Swift",
+            reason: "gleiches Repo clipknot; gemeinsame Begriffe: a, b (Ähnlichkeit 83 %)",
+            isManual: false)
+        #expect(topic.reason == "gleiches Repo clipknot; gemeinsame Begriffe: a, b")
+        #expect(topic.similarity == "83 %")
+        #expect(!topic.isManual)
+    }
+
+    @Test func aTopicReasonWithoutSimilarityStaysWhole() {
+        let topic = EntryInfo.topic(label: "Swift", reason: "von Hand", isManual: true)
+        #expect(topic.reason == "von Hand")
+        #expect(topic.similarity == nil)
+        #expect(topic.isManual)
     }
 
     @Test func theSameTextCopiedTwiceInASessionGivesTwoDistinctRows() throws {

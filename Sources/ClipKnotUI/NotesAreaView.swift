@@ -8,13 +8,7 @@ struct NotesAreaView: View {
 
     var body: some View {
         AreaColumns(area: "notes", isEmpty: model.notes.isEmpty) {
-            ContentUnavailableView(
-                model.loadFailed ? "Notizen nicht lesbar" : "Keine Notizen",
-                systemImage: "note.text",
-                description: Text(
-                    model.loadFailed
-                        ? "Die Notizen konnten nicht geladen werden."
-                        : "Lege oben eine Notiz an oder drücke ⌃⌥K."))
+            AreaEmptyState.notes(loadFailed: model.loadFailed)
         } list: {
             list
         } detail: {
@@ -51,29 +45,23 @@ struct NotesAreaView: View {
     }
 
     private var list: some View {
-        List(selection: Binding(get: { model.selectedID }, set: { model.select($0) })) {
-            ForEach(model.notes, id: \.id) { note in
-                HStack(spacing: 8) {
-                    Circle()
-                        .fill(Color(nsColor: note.color.paperColor))
-                        .overlay(Circle().stroke(.secondary.opacity(0.4)))
-                        .frame(width: 12, height: 12)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(NotesAreaModel.title(of: note)).lineLimit(1)
-                        Text(SnippetsModel.relativeDate(note.updatedAt))
-                            .font(AreaFont.detail)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    if model.openPanelIDs.contains(note.id) {
-                        Image(systemName: "macwindow")
-                            .foregroundStyle(.secondary)
-                            .help("Als Fenster geöffnet")
-                    }
-                }
-                .tag(note.id)
-                .contextMenu { rowMenu(for: note) }
+        AreaList(
+            items: model.notes, id: \.id,
+            selection: Binding(get: { model.selectedID }, set: { model.select($0) }),
+            empty: .notes(loadFailed: model.loadFailed)
+        ) { note in
+            AreaListRowContent(
+                leading: .dot(Color(nsColor: note.color.paperColor)),
+                title: NotesAreaModel.title(of: note),
+                subtitle: SnippetsModel.relativeDate(note.updatedAt))
+        } accessory: { note in
+            if model.openPanelIDs.contains(note.id) {
+                Image(systemName: "macwindow")
+                    .foregroundStyle(.secondary)
+                    .help("Als Fenster geöffnet")
             }
+        } menu: { note in
+            rowMenu(for: note)
         }
     }
 

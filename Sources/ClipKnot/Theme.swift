@@ -46,8 +46,10 @@ enum Metrics {
         static let iconSize: CGFloat = 20
         /// Space between the field's edge and the icon, and between the text and the right edge.
         static let innerInset: CGFloat = 14
-        /// Distance from the panel's top and side edges to the field; the gap to the list below
-        /// is `Space.s`, so the field, the list and the panel edge keep an even rhythm.
+        /// Height of the mode switcher between the field and the list.
+        static let switcherHeight: CGFloat = 24
+        /// The one spacing of the palette stack (12 pt): from the panel's top and side edges to
+        /// the field, between field, switcher and list, and below the list.
         static let outerMargin: CGFloat = Space.m
     }
 

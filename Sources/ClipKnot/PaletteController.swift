@@ -69,12 +69,18 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
     private let panel: PalettePanel
     private let field = NSTextField()
     private let fieldBar = PaletteFieldBar()
+    private let switcher = NSSegmentedControl()
     private static var fieldHeight: CGFloat { Theme.controlHeight(Metrics.PaletteField.height) }
     private let table = PaletteTableView()
     private let imagePreview = PalettePreviewPanel()
     private var appearanceObserver: NSObjectProtocol?
     private var rows: [PaletteRow] = []
     private(set) var mode: PaletteMode = .clipboard
+    /// The modes in Tab order, which is also the order of the switcher segments.
+    private static let modeOrder: [PaletteMode] = [.clipboard, .snippets, .templates, .queue]
+    /// What the switcher currently shows.
+    private var switcherState: PaletteSwitcher<PaletteMode> = PaletteSwitcher(
+        order: [], active: .clipboard, isAvailable: { _ in true })
     /// Whether a mode may be shown; the snippet and template modes follow their modules.
     var isModeAvailable: (PaletteMode) -> Bool = { _ in true }
     /// The user's custom filters, read each time the filter menu opens.
@@ -164,6 +170,14 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
         fieldBar.addSubview(icon)
         fieldBar.addSubview(field)
 
+        switcher.segmentStyle = .rounded
+        switcher.trackingMode = .selectOne
+        switcher.target = self
+        switcher.action = #selector(switcherClicked)
+        // A click never takes keyboard focus from the search field.
+        switcher.refusesFirstResponder = true
+        switcher.translatesAutoresizingMaskIntoConstraints = false
+
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("entry"))
         column.width = Self.width - 2 * (Metrics.Space.xs + Metrics.Space.s)
         table.addTableColumn(column)
@@ -187,6 +201,7 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
         scroll.translatesAutoresizingMaskIntoConstraints = false
 
         background.addSubview(fieldBar)
+        background.addSubview(switcher)
         background.addSubview(scroll)
         NSLayoutConstraint.activate([
             fieldBar.topAnchor.constraint(
@@ -205,13 +220,18 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
             field.trailingAnchor.constraint(
                 equalTo: fieldBar.trailingAnchor, constant: -Metrics.PaletteField.innerInset),
             field.centerYAnchor.constraint(equalTo: fieldBar.centerYAnchor),
-            scroll.topAnchor.constraint(equalTo: fieldBar.bottomAnchor, constant: Metrics.Space.s),
+            switcher.topAnchor.constraint(
+                equalTo: fieldBar.bottomAnchor, constant: Metrics.PaletteField.outerMargin),
+            switcher.centerXAnchor.constraint(equalTo: background.centerXAnchor),
+            switcher.heightAnchor.constraint(equalToConstant: Metrics.PaletteField.switcherHeight),
+            scroll.topAnchor.constraint(
+                equalTo: switcher.bottomAnchor, constant: Metrics.PaletteField.outerMargin),
             scroll.leadingAnchor.constraint(
                 equalTo: background.leadingAnchor, constant: Metrics.Space.xs),
             scroll.trailingAnchor.constraint(
                 equalTo: background.trailingAnchor, constant: -Metrics.Space.xs),
             scroll.bottomAnchor.constraint(
-                equalTo: background.bottomAnchor, constant: -Metrics.Space.s),
+                equalTo: background.bottomAnchor, constant: -Metrics.PaletteField.outerMargin),
         ])
         panel.contentView = background
     }
@@ -267,9 +287,10 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
 
     private func resizePanel() {
         let shown = min(CGFloat(max(rows.count, 1)), Self.visibleRows)
+        let margin = Metrics.PaletteField.outerMargin
         let height =
-            Metrics.PaletteField.outerMargin + Self.fieldHeight + Metrics.Space.s
-            + shown * rowHeight + Metrics.Space.s
+            margin + Self.fieldHeight + margin + Metrics.PaletteField.switcherHeight + margin
+            + shown * rowHeight + margin
         var frame = panel.frame
         frame.origin.y += frame.height - height
         frame.size = NSSize(width: Self.width, height: height)
@@ -285,20 +306,55 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
         }
     }
 
+    private static func title(for mode: PaletteMode) -> String {
+        switch mode {
+        case .clipboard: "Zwischenablage"
+        case .snippets: "Snippets"
+        case .templates: "Templates"
+        case .queue: "Warteschlange"
+        }
+    }
+
     private func setMode(_ mode: PaletteMode) {
         self.mode = mode
         field.placeholderString = Self.placeholder(for: mode)
+        refreshSwitcher()
+    }
+
+    /// Shows one segment per available mode and highlights the active one.
+    func refreshSwitcher() {
+        switcherState = PaletteSwitcher(
+            order: Self.modeOrder, active: mode, isAvailable: isModeAvailable)
+        switcher.segmentCount = switcherState.segments.count
+        for (index, available) in switcherState.segments.enumerated() {
+            switcher.setLabel(Self.title(for: available), forSegment: index)
+        }
+        switcher.selectedSegment = switcherState.selectedIndex
+    }
+
+    @objc private func switcherClicked() {
+        if let picked = switcherState.target(forClickedSegment: switcher.selectedSegment) {
+            switchMode(to: picked)
+        }
+        // A click on the active segment must keep it highlighted.
+        switcher.selectedSegment = switcherState.selectedIndex
+        panel.makeFirstResponder(field)
     }
 
     /// Cycles clipboard history, snippets, templates and queue. The query stays, so the same words search the
     /// next source (the queue ignores it).
     private func switchMode() {
-        let order: [PaletteMode] = [.clipboard, .snippets, .templates, .queue]
+        let order = Self.modeOrder
         let start = order.firstIndex(of: mode) ?? 0
         let next = (1...order.count)
             .map { order[(start + $0) % order.count] }
             .first(where: isModeAvailable)
-        setMode(next ?? .clipboard)
+        switchMode(to: next ?? .clipboard)
+    }
+
+    /// Switches to `target` keeping the query, like Tab.
+    private func switchMode(to target: PaletteMode) {
+        setMode(target)
         reload(query: field.stringValue)
     }
 

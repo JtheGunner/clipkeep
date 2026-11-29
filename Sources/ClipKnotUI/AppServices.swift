@@ -34,6 +34,9 @@ public final class AppServices: Sendable {
         clipboard = ClipboardModel(database: database, services: clipboardServices)
         clipboard.onExported = { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
         clipboard.pasteboardsEnabled = settingsServices.modules.isEnabled(.pasteboards)
+        clipboard.notesEnabled = settingsServices.modules.isEnabled(.notes)
+        let notesArea = notes
+        clipboard.onNoteCreated = { notesArea.reload() }
         let thumbnailSource = clipboard
         pasteboards.thumbnailLoader = {
             await thumbnailSource.thumbnail(contentID: $0, maxPixel: $1)
@@ -41,7 +44,9 @@ public final class AppServices: Sendable {
         let modules = settingsServices.modules
         let clipboardModel = clipboard
         modules.observe {
-            Task { @MainActor in clipboardModel.pasteboardsEnabled = modules.isEnabled(.pasteboards)
+            Task { @MainActor in
+                clipboardModel.pasteboardsEnabled = modules.isEnabled(.pasteboards)
+                clipboardModel.notesEnabled = modules.isEnabled(.notes)
             }
         }
         let secrets = settingsServices.secrets
