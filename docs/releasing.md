@@ -7,7 +7,8 @@ release asset must be publicly downloadable without a login.
 ## Publishing a version
 
 A tag `vX.Y.Z` on `main` starts the [Release workflow](../.github/workflows/release.yml). It builds
-and signs the archive, publishes the GitHub release and opens the cask pull request in the tap.
+and signs the archive, publishes the GitHub release, opens the cask pull request in the tap and
+merges it, so `brew upgrade` offers the new version without a manual step.
 
 1. Move the `[Unreleased]` entries in `CHANGELOG.md` under `## [x.y.z] - YYYY-MM-DD`, merge that
    change to `main`.
@@ -15,7 +16,8 @@ and signs the archive, publishes the GitHub release and opens the cask pull requ
 3. Watch the workflow run. It stops early if the tag is not on `main`, the changelog has no entry
    for the version, or the app is not signed with the expected certificate. The tests are not run
    again: the CI workflow has tested the commit on `main`.
-4. Merge the pull request that the workflow opened in `JtheGunner/homebrew-tap`.
+4. Check that the workflow merged the cask pull request in `JtheGunner/homebrew-tap`. If the merge
+   step failed (for example because the tap got a required review), merge the pull request by hand.
 5. Check the release: install it with `brew install --cask JtheGunner/tap/clipknot` and open the
    app with right click → "Open".
 
@@ -27,7 +29,7 @@ Set these in the repository settings under Secrets and variables → Actions.
 | --- | --- |
 | `SIGNING_P12` | The `Clipkeep Local Signing` identity as a base64-encoded `.p12` file |
 | `SIGNING_P12_PASSWORD` | The password of that `.p12` file |
-| `HOMEBREW_TAP_GITHUB_TOKEN` | A token that can push branches and open pull requests in `JtheGunner/homebrew-tap` (fine-grained, only that repository, Contents and Pull requests: read and write) |
+| `HOMEBREW_TAP_GITHUB_TOKEN` | A token that can push branches and open pull requests in `JtheGunner/homebrew-tap` (fine-grained, only that repository, Contents and Pull requests: read and write; it also merges the pull request) |
 
 Every release must be signed with the same certificate: the Keychain approval and the
 Accessibility and Automation grants are bound to the signing certificate and the bundle identifier.

@@ -95,7 +95,7 @@ jobs:
             "build/ClipKnot-$VERSION.zip" "build/ClipKnot-$VERSION.zip.sha256" \
             --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag
 
-      - name: Open the cask pull request
+      - name: Update the cask in the tap
         env:
           GH_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
         run: |
@@ -117,6 +117,9 @@ jobs:
             --body "Release: https://github.com/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME
 
           Sets \`version\` and \`sha256\` for \`ClipKnot-$VERSION.zip\`."
+          # The tap has no required checks, so the pull request goes in at once; the release is
+          # then installable with brew without a manual step. A failing merge fails the job.
+          gh pr merge "$branch" --repo "$TAP_REPOSITORY" --squash --delete-branch
 
       - name: Remove the signing keychain
         if: always()
