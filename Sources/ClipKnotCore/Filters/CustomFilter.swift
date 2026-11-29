@@ -23,6 +23,19 @@ public enum FilterStep: Equatable, Sendable {
         }
     }
 
+    /// An upper bound for the size of the result in UTF-8 bytes, found without building it.
+    func projectedBytes(for text: String) -> Int {
+        let size = text.utf8.count
+        switch self {
+        case .builtIn: return size
+        case .prefix(let value), .suffix(let value): return size + value.utf8.count
+        case .replace(let find, let replacement):
+            guard !find.isEmpty, replacement.utf8.count > find.utf8.count else { return size }
+            let matches = text.components(separatedBy: find).count - 1
+            return size + matches * (replacement.utf8.count - find.utf8.count)
+        }
+    }
+
     /// A short description for lists, in German.
     public var title: String {
         switch self {
@@ -102,7 +115,31 @@ public struct CustomFilter: Equatable, Sendable, Codable, Identifiable {
         self.steps = steps
     }
 
-    public func apply(to text: String) -> String {
-        steps.reduce(text) { $1.apply(to: $0) }
+    /// The smallest cap on the size of any intermediate or final result, in UTF-8 bytes.
+    public static let minimumOutputLimit = 1_000_000
+    /// How many times larger than its input a result may grow, above the minimum.
+    public static let growthFactor = 10
+
+    /// The largest result allowed for an input: ten times the input, at least 1 MB. A fixed cap
+    /// alone would block big inputs; a pure factor would block small ones that grow legitimately.
+    public static func outputLimit(forInputBytes bytes: Int) -> Int {
+        max(bytes * growthFactor, minimumOutputLimit)
+    }
+
+    /// Runs the steps in order. Throws `outputTooLarge` as soon as a step would produce more than
+    /// `outputLimit(forInputBytes:)`, so a chain of expanding steps (for example from an imported
+    /// file) cannot exhaust memory. A replace step is checked before its result is built; the
+    /// other steps grow the text by a bounded amount and are checked afterwards.
+    public func apply(to text: String) throws -> String {
+        let limit = Self.outputLimit(forInputBytes: text.utf8.count)
+        var current = text
+        for step in steps {
+            guard step.projectedBytes(for: current) <= limit else {
+                throw CustomFilterError.outputTooLarge
+            }
+            current = step.apply(to: current)
+            guard current.utf8.count <= limit else { throw CustomFilterError.outputTooLarge }
+        }
+        return current
     }
 }

@@ -137,7 +137,8 @@ public struct FilterEditorView: View {
             VStack(alignment: .leading) {
                 Text("After").font(.headline)
                 ScrollView {
-                    Text(model.preview)
+                    Text(model.previewError ?? model.preview)
+                        .foregroundStyle(model.previewError == nil ? Color.primary : Color.red)
                         .font(.system(.body, design: .monospaced))
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)

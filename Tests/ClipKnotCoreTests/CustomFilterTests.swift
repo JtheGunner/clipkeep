@@ -13,14 +13,37 @@ import Testing
 
     // MARK: - Running
 
-    @Test func stepsRunInOrderWithTheirParameters() {
+    @Test func expandingStepsAbortWithOutputTooLarge() {
+        let blowUp = FilterStep.replace(find: "a", with: String(repeating: "a", count: 1_000))
+        let custom = filter("Bombe", steps: Array(repeating: blowUp, count: 20))
+        let started = Date()
+        #expect(throws: CustomFilterError.outputTooLarge) { try custom.apply(to: "aaaa") }
+        #expect(Date().timeIntervalSince(started) < 2)
+    }
+
+    @Test func aSingleHugeReplaceIsRefusedBeforeItIsBuilt() {
+        let big = String(repeating: "a", count: 900_000)
+        let custom = filter(
+            "X", steps: [.replace(find: "a", with: String(repeating: "b", count: 1_000))])
+        #expect(throws: CustomFilterError.outputTooLarge) { try custom.apply(to: big) }
+    }
+
+    @Test func normalGrowthWithinTheLimitStillWorks() throws {
+        let custom = filter("Liste", steps: [.builtIn(.listAsHTML), .prefix("x")])
+        #expect(try custom.apply(to: "a\nb").hasPrefix("x<ul>"))
+        let limit = CustomFilter.outputLimit(forInputBytes: 5_000_000)
+        #expect(limit == 50_000_000)
+        #expect(CustomFilter.outputLimit(forInputBytes: 10) == 1_000_000)
+    }
+
+    @Test func stepsRunInOrderWithTheirParameters() throws {
         let custom = filter(
             "Zitat",
             steps: [
                 .builtIn(.trimWhitespace), .replace(find: "a", with: "b"), .prefix("> "),
                 .suffix("!"),
             ])
-        #expect(custom.apply(to: "  banana ") == "> bbnbnb!")
+        #expect(try custom.apply(to: "  banana ") == "> bbnbnb!")
     }
 
     @Test func replaceIsLiteralAndCaseSensitive() {

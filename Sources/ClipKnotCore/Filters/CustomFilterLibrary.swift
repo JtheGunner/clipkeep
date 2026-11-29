@@ -13,6 +13,8 @@ public enum CustomFilterError: Error, Equatable {
     /// Another filter (`holder`) already uses the shortcut; built-in filters hold their key names.
     case shortcutTaken(shortcut: String, holder: String)
     case notFound
+    /// Running the filter would produce more text than `CustomFilter.outputLimit` allows.
+    case outputTooLarge
 }
 
 public enum FilterImportError: Error, Equatable {

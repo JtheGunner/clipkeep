@@ -313,7 +313,9 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     }
 
     /// Pastes the selected row, run through `filter` when given (a built-in or a custom one).
-    private func chooseSelected(filter: ((String) -> String)? = nil) {
+    /// A custom filter that would grow the text beyond its cap pastes nothing and says so; the
+    /// palette stays open.
+    private func chooseSelected(filter: ((String) throws -> String)? = nil) {
         let index = table.selectedRow
         guard rows.indices.contains(index) else { return }
         let row = rows[index]
@@ -328,7 +330,13 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
             paste(.image(image), into: target, restorePrevious: restorePrevious, loggedID: loggedID)
             return
         }
-        let text = filter?(row.text) ?? row.text
+        let text: String
+        do {
+            text = try filter?(row.text) ?? row.text
+        } catch {
+            notice.show("Filter abgebrochen: Ergebnis zu gross.")
+            return
+        }
         let isTemplate = mode == .templates
         hide()
         guard isTemplate else {
@@ -358,7 +366,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     /// carry ids of snippets, templates or queue places, which must never be looked up as
     /// entries, and a filter changes the text, so formatting would no longer match it.
     private func pastedContent(
-        of row: PaletteRow, text: String, filter: ((String) -> String)?
+        of row: PaletteRow, text: String, filter: ((String) throws -> String)?
     )
         -> PasteContent
     {
@@ -452,7 +460,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         guard let raw = sender.representedObject as? String, let id = UUID(uuidString: raw),
             let filter = customFilters().first(where: { $0.id == id })
         else { return }
-        chooseSelected(filter: { filter.apply(to: $0) })
+        chooseSelected(filter: { try filter.apply(to: $0) })
     }
 
     /// The front app, unless it is ClipKnot itself: pasting there would land in its own window.

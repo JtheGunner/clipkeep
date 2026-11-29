@@ -209,7 +209,21 @@ public final class FilterEditorModel {
 
     /// The "After" text: the sample run through the steps as they stand now.
     public var preview: String {
-        steps.map(\.step).reduce(sample) { $1.apply(to: $0) }
+        (try? previewFilter.apply(to: sample)) ?? ""
+    }
+
+    /// Set while the steps blow the sample up beyond the size cap; the preview is empty then.
+    public var previewError: String? {
+        do {
+            _ = try previewFilter.apply(to: sample)
+            return nil
+        } catch {
+            return Self.message(for: .outputTooLarge)
+        }
+    }
+
+    private var previewFilter: CustomFilter {
+        CustomFilter(name: "", steps: steps.map(\.step))
     }
 
     /// The shortcut conflict of the draft, shown while typing; nil when there is none.
@@ -327,6 +341,7 @@ public final class FilterEditorModel {
         case .shortcutTaken(let shortcut, let holder):
             "Das Kürzel «\(shortcut)» gehört schon zu «\(holder)»."
         case .notFound: "Der Filter existiert nicht mehr."
+        case .outputTooLarge: "Ergebnis zu gross"
         }
     }
 

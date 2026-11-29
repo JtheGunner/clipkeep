@@ -37,6 +37,22 @@ import Testing
         #expect(model.preview == ">HI!")
     }
 
+    @Test func anExpandingChainShowsTheHintInsteadOfAPreview() throws {
+        let model = try Self.makeModel()
+        model.sample = "a"
+        model.steps = Array(
+            repeating: FilterStepDraft(
+                kind: FilterStepDraft.replaceKind, first: "a",
+                second: String(repeating: "a", count: 1_000)),
+            count: 5)
+        #expect(model.previewError == "Ergebnis zu gross")
+        #expect(model.preview.isEmpty)
+        #expect(model.sample == "a")
+        model.steps = [FilterStepDraft(kind: TextFilter.uppercase.rawValue)]
+        #expect(model.previewError == nil)
+        #expect(model.preview == "A")
+    }
+
     @Test func stepsCanBeReordered() throws {
         let model = try Self.makeModel()
         fill(model, name: "X")
