@@ -12,9 +12,16 @@ public struct DatabaseKeyMigration {
     private let legacy: KeychainDatabaseKeyStore
     private let current: KeychainDatabaseKeyStore
 
-    public init(legacy: KeychainDatabaseKeyStore, current: KeychainDatabaseKeyStore) {
+    private let translateLegacyError: (Error) -> Error
+
+    /// `translateLegacyError` is applied only to errors from reading the legacy item.
+    public init(
+        legacy: KeychainDatabaseKeyStore, current: KeychainDatabaseKeyStore,
+        translateLegacyError: @escaping (Error) -> Error = { $0 }
+    ) {
         self.legacy = legacy
         self.current = current
+        self.translateLegacyError = translateLegacyError
     }
 
     public func run() throws -> Outcome {
@@ -30,6 +37,8 @@ public struct DatabaseKeyMigration {
             legacyKey = try legacy.loadExistingKey()
         } catch KeyStoreError.missingKey {
             return .notNeeded
+        } catch {
+            throw translateLegacyError(error)
         }
         try current.store(legacyKey)
         return .copied

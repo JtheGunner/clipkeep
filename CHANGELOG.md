@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- Upgrading from Clipkeep: before macOS asks for the Keychain password for the old database key, ClipKnot shows a short dialog that explains why. It appears once, and only when an old database is waiting to be copied. If the prompt is declined or cancelled, the menu says "Zugriff erlauben und ClipKnot neu starten" instead of the generic "Datenbank oder Einstellungen nicht lesbar".
+- Upgrading from Clipkeep: before macOS asks for the Keychain password for the old database key, ClipKnot shows a short dialog that explains why. It appears once, and only when the old database key is waiting to be copied. If the prompt is declined or cancelled, the menu says "Zugriff erlauben und ClipKnot neu starten" instead of the generic "Datenbank oder Einstellungen nicht lesbar".
 
 ## [0.3.0] - 2026-11-29
 

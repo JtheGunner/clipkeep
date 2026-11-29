@@ -334,6 +334,73 @@ import Testing
         #expect(counter.count == 1)
     }
 
+    @Test func explainsWhenOnlyTheKeyIsPending() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let legacyKey = try fixture.legacy.loadOrCreateKey()
+        try fixture.writeDatabase(at: fixture.legacyDatabase, key: legacyKey, value: "old")
+        try fixture.writeDatabase(
+            at: fixture.newDatabase, key: Data(repeating: 3, count: 32), value: "new")
+        let counter = CallCounter()
+
+        try migrationCountingExplanations(fixture, into: counter).run()
+
+        #expect(counter.count == 1)
+        #expect(try fixture.current.loadExistingKey() == legacyKey)
+    }
+
+    @Test func staysSilentWhileTheLegacyAppRuns() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        _ = try fixture.legacy.loadOrCreateKey()
+        let counter = CallCounter()
+        let migration = LegacyMigration(
+            supportRoot: fixture.root, legacyKeyStore: fixture.legacy,
+            currentKeyStore: fixture.current, isLegacyAppRunning: { true },
+            willReadLegacyKeychain: { counter.increment() })
+
+        #expect(throws: LegacyMigrationError.legacyAppRunning) { try migration.run() }
+
+        #expect(counter.count == 0)
+    }
+
+    @Test func staysSilentWhenTheLegacyKeyIsMissing() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        try fixture.writeDatabase(
+            at: fixture.legacyDatabase, key: Data(repeating: 4, count: 32), value: "old")
+        let counter = CallCounter()
+
+        #expect(throws: LegacyMigrationError.legacyKeyMissing) {
+            try migrationCountingExplanations(fixture, into: counter).run()
+        }
+
+        #expect(counter.count == 0)
+    }
+
+    private struct TranslatedMarker: Error, Equatable {}
+
+    @Test func translatesOnlyErrorsFromTheLegacyItem() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        try fixture.corruptLegacyItem()
+
+        // The corrupt item is read as the legacy key: translated.
+        #expect(throws: TranslatedMarker()) {
+            try DatabaseKeyMigration(
+                legacy: fixture.legacy, current: fixture.current,
+                translateLegacyError: { _ in TranslatedMarker() }
+            ).run()
+        }
+        // The same item as the current key: the error passes through untranslated.
+        #expect(throws: KeyStoreError.corruptKey) {
+            try DatabaseKeyMigration(
+                legacy: fixture.current, current: fixture.legacy,
+                translateLegacyError: { _ in TranslatedMarker() }
+            ).run()
+        }
+    }
+
     @Test func staysSilentOnAFreshInstall() throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }

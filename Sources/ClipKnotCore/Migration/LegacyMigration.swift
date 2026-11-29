@@ -39,9 +39,10 @@ public struct LegacyMigration {
     private let isLegacyAppRunning: @Sendable () -> Bool
     private let willReadLegacyKeychain: @Sendable () -> Void
 
-    /// `willReadLegacyKeychain` runs right before the old Keychain key is read, and only when an
-    /// old database exists and the key still has to be copied. macOS may ask for the password at
-    /// that read, so the app can explain why first.
+    /// `willReadLegacyKeychain` runs right before the old Keychain key is read, and only when
+    /// that item exists and still has to be copied (and the old app is not running). macOS may
+    /// ask for the password at that read, so the app can explain why first. Whether it does ask
+    /// depends on the item's access list and cannot be known beforehand.
     public init(
         supportRoot: URL, legacyKeyStore: KeychainDatabaseKeyStore,
         currentKeyStore: KeychainDatabaseKeyStore,
@@ -65,22 +66,16 @@ public struct LegacyMigration {
     }
 
     public func run() throws {
-        do {
-            try migrate()
-        } catch {
-            throw Self.translated(error)
-        }
-    }
-
-    private func migrate() throws {
         let databaseIsPending = isDatabaseCopyPending()
-        guard try databaseIsPending || isKeyCopyPending() else { return }
+        let keyIsPending = try isKeyCopyPending()
+        guard databaseIsPending || keyIsPending else { return }
         // Copying while the old app writes could capture an inconsistent WAL.
         if isLegacyAppRunning() { throw LegacyMigrationError.legacyAppRunning }
 
-        // With a pending database the key check below was skipped, so explain here instead.
-        if databaseIsPending, try !hasKey(currentKeyStore) { willReadLegacyKeychain() }
-        _ = try DatabaseKeyMigration(legacy: legacyKeyStore, current: currentKeyStore).run()
+        if keyIsPending { willReadLegacyKeychain() }
+        _ = try DatabaseKeyMigration(
+            legacy: legacyKeyStore, current: currentKeyStore, translateLegacyError: Self.translated
+        ).run()
         guard databaseIsPending else { return }
         let key = try keyForCopiedDatabase()
         _ = try DataDirectoryMigration(supportRoot: supportRoot).run(
@@ -119,14 +114,11 @@ public struct LegacyMigration {
             && !fileManager.fileExists(atPath: newDatabase.path)
     }
 
-    /// Reads the legacy item only while the current key is missing, so a finished migration
-    /// never touches it again.
+    /// Checks the legacy item only while the current key is missing, so a finished migration
+    /// never touches it again. Only its existence is checked, which never prompts.
     private func isKeyCopyPending() throws -> Bool {
         guard try !hasKey(currentKeyStore) else { return false }
-        if FileManager.default.fileExists(atPath: legacyDatabaseURL.path) {
-            willReadLegacyKeychain()
-        }
-        return try hasKey(legacyKeyStore)
+        return try legacyKeyStore.keyItemExists()
     }
 
     private func hasKey(_ store: KeychainDatabaseKeyStore) throws -> Bool {

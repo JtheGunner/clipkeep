@@ -15,7 +15,7 @@ enum LegacyKeychainExplanation {
             let alert = NSAlert()
             alert.messageText = "\(AppInfo.name) übernimmt Ihre Daten von Clipkeep"
             alert.informativeText =
-                "macOS fragt gleich mehrmals nach Ihrem Schlüsselbund-Passwort, weil der "
+                "macOS kann gleich mehrmals nach Ihrem Schlüsselbund-Passwort fragen, weil der "
                 + "Datenbankschlüssel und die geparkten Geheimnisse noch für Clipkeep freigegeben "
                 + "sind. Bitte erlauben Sie den Zugriff, am besten mit «Immer erlauben»."
             alert.addButton(withTitle: "Weiter")
