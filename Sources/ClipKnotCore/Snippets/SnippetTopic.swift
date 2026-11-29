@@ -1,8 +1,8 @@
 import Foundation
 
-/// The subject of a snippet, read from its text instead of stored: the program of a shell
-/// command, the first table of a SQL statement, the kind or first key of a YAML document. It is
-/// lower case so the same subject groups together however it was typed.
+/// The subject of a snippet: the one the user chose, or else the one read from its text: the
+/// program of a shell command, the first table of a SQL statement, the kind or first key of a
+/// YAML document. It is lower case so the same subject groups together however it was typed.
 public enum SnippetTopic {
     /// Words that run another program and are not the subject themselves.
     private static let wrappers: Set<String> = [
@@ -26,8 +26,30 @@ public enum SnippetTopic {
         }
     }
 
+    /// Longest stored topic, in characters.
+    public static let maximumLength = 60
+
+    /// The topic of a snippet: the one the user chose when there is one, else the one derived
+    /// from its text.
     public static func of(_ snippet: Snippet) -> String? {
+        if let override = normalised(snippet.topicOverride) { return override }
+        return derived(snippet)
+    }
+
+    /// The topic read from the text alone, ignoring any chosen topic.
+    public static func derived(_ snippet: Snippet) -> String? {
         of(snippet.text, language: snippet.language)
+    }
+
+    /// A topic as stored and compared: trimmed, lower case, cut off after `maximumLength`
+    /// characters. Nil when nothing is left.
+    public static func normalised(_ topic: String?) -> String? {
+        guard let topic else { return nil }
+        let cut = String(
+            topic.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                .prefix(maximumLength)
+        ).trimmingCharacters(in: .whitespacesAndNewlines)
+        return cut.isEmpty ? nil : cut
     }
 
     private static func matches(_ expression: NSRegularExpression, _ text: String) -> Bool {

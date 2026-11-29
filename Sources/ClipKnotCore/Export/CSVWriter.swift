@@ -20,12 +20,13 @@ enum CSVWriter {
         try file(
             "snippets.csv", folder,
             header: [
-                "language", "comment", "variant", "copy_count", "created_at", "last_copied_at",
+                "language", "topic", "comment", "variant", "copy_count", "created_at",
+                "last_copied_at",
             ],
             rows: document.snippets.flatMap { snippet in
                 snippet.variants.map { variant in
                     [
-                        snippet.language, snippet.comment ?? "", variant.text,
+                        snippet.language, snippet.topic ?? "", snippet.comment ?? "", variant.text,
                         String(variant.copyCount), iso(variant.createdAt),
                         iso(variant.lastCopiedAt),
                     ]
