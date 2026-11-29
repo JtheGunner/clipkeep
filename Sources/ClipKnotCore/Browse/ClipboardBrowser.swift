@@ -162,6 +162,11 @@ public struct ClipboardBrowser: Sendable {
         return Array(all.filter { ids.contains($0.id) }.prefix(max(limit, 0)))
     }
 
+    /// One session by id, nil when it does not exist.
+    public func session(withID id: Int64) throws -> SessionSummary? {
+        try sessions.sessions(ids: [id]).first
+    }
+
     /// The topic a session belongs to and why, nil for a session without one.
     public func topicInfo(ofSession sessionID: Int64) throws -> SessionTopicInfo? {
         try database.read { connection in
