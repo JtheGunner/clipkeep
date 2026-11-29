@@ -733,7 +733,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     @objc private func showAllNotes() {
-        DispatchQueue.main.async { [notes] in notes?.showAll() }
+        DispatchQueue.main.async { [mainWindow] in mainWindow.show(.notes) }
     }
 
     @objc private func openPasteboards() {

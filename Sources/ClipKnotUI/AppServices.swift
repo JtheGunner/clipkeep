@@ -7,6 +7,7 @@ public final class AppServices: Sendable {
     let templates: TemplatesModel
     let pasteboards: PasteboardsModel
     let snippets: SnippetsModel
+    public let notes: NotesAreaModel
 
     @MainActor
     public init(database: Database) {
@@ -14,5 +15,6 @@ public final class AppServices: Sendable {
         templates = TemplatesModel(store: TemplateStore(database: database))
         pasteboards = PasteboardsModel(store: PasteboardStore(database: database))
         snippets = SnippetsModel(store: SnippetStore(database: database))
+        notes = NotesAreaModel(store: NoteStore(database: database))
     }
 }

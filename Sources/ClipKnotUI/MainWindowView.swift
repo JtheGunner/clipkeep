@@ -44,6 +44,8 @@ public struct MainWindowView: View {
             TemplatesAreaView(model: services.templates)
         case (.snippets, let services?):
             SnippetsAreaView(model: services.snippets)
+        case (.notes, let services?):
+            NotesAreaView(model: services.notes)
         case (.pasteboards, let services?):
             PasteboardsAreaView(model: services.pasteboards)
         default:
