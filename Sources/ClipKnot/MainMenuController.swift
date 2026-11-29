@@ -42,7 +42,8 @@ final class MainMenuController: NSObject {
             action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
         hideOthers.keyEquivalentModifierMask = [.command, .option]
         menu.addItem(
-            withTitle: "Alle einblenden", action: #selector(NSApplication.unhideAllApplications(_:)),
+            withTitle: "Alle einblenden",
+            action: #selector(NSApplication.unhideAllApplications(_:)),
             keyEquivalent: "")
         menu.addItem(.separator())
         menu.addItem(
@@ -59,9 +60,11 @@ final class MainMenuController: NSObject {
             withTitle: "Wiederholen", action: Selector(("redo:")), keyEquivalent: "z")
         redo.keyEquivalentModifierMask = [.command, .shift]
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Ausschneiden", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        menu.addItem(
+            withTitle: "Ausschneiden", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
         menu.addItem(withTitle: "Kopieren", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        menu.addItem(withTitle: "Einsetzen", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        menu.addItem(
+            withTitle: "Einsetzen", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
         menu.addItem(
             withTitle: "Alles auswählen", action: #selector(NSText.selectAll(_:)),
             keyEquivalent: "a")
@@ -91,7 +94,8 @@ final class MainMenuController: NSObject {
             withTitle: "Im Dock ablegen", action: #selector(NSWindow.performMiniaturize(_:)),
             keyEquivalent: "m")
         menu.addItem(
-            withTitle: "Schließen", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+            withTitle: "Schließen", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"
+        )
         NSApp.windowsMenu = menu
         return menu
     }
