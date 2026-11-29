@@ -21,7 +21,7 @@ public final class SnippetCaptureControl: @unchecked Sendable {
     }
 
     /// Loads the saved choice, or falls back to collection switched off when it cannot be read,
-    /// so a snippet setting problem never stops the history. `onError` gets the failure.
+    /// so a snippet setting problem never stops the clipboard history. `onError` gets the failure.
     public static func loadOrDisabled(
         settings: SettingsStore, onError: (Error) -> Void
     ) -> SnippetCaptureControl {

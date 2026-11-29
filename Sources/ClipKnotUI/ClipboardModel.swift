@@ -3,32 +3,32 @@ import Foundation
 import Observation
 import os
 
-/// The state of the history area: sessions by day or by topic in the sidebar, the entries of the
+/// The state of the clipboard history area: sessions by day or by topic in the sidebar, the entries of the
 /// selection in the list, one entry with its context and score explanation below. The search
 /// looks in whatever is selected, or everywhere when nothing is.
 ///
 /// Actions on the shown entry (pin, delete, copy, export, secrets, snippets, pasteboards, topics)
-/// live in `HistoryModel+Actions.swift`.
+/// live in `ClipboardModel+Actions.swift`.
 @MainActor @Observable
-public final class HistoryModel {
-    nonisolated static let logger = Logger(subsystem: "li.wuermli.clipknot", category: "history")
+public final class ClipboardModel {
+    nonisolated static let logger = Logger(subsystem: "li.wuermli.clipknot", category: "clipboard")
     static let sessionPageSize = 50
     static let topicPageSize = 100
     static let entryPageSize = 100
     static let searchLimit = 200
 
-    let browser: HistoryBrowser
+    let browser: ClipboardBrowser
     let search: SearchService
     let actions: ItemActions
     let exporter: MarkdownExporter
     let topics: TopicService
     let pasteboards: PasteboardStore
-    let services: HistoryServices
+    let services: ClipboardServices
     let thumbnails: ThumbnailCache
 
     // MARK: - Sidebar
 
-    public private(set) var mode = HistoryMode.days
+    public private(set) var mode = ClipboardMode.days
     public private(set) var entityChoices: [EntityChoice] = []
     public private(set) var entityFilter: EntityFilter?
     public private(set) var selectedItem = SidebarItem.all
@@ -38,7 +38,7 @@ public final class HistoryModel {
     var timeline = DayTimeline()
     var daysExhausted = false
     var topicList: [TopicSummary] = []
-    var topicLimit = HistoryModel.topicPageSize
+    var topicLimit = ClipboardModel.topicPageSize
     var topicSessions: [Int64: [SessionSummary]] = [:]
 
     // MARK: - Entries
@@ -72,11 +72,11 @@ public final class HistoryModel {
     private let calendar: Calendar
 
     public init(
-        database: Database, services: HistoryServices = HistoryServices(),
+        database: Database, services: ClipboardServices = ClipboardServices(),
         thumbnails: ThumbnailCache = .shared, calendar: Calendar = .current
     ) {
         self.thumbnails = thumbnails
-        browser = HistoryBrowser(database: database)
+        browser = ClipboardBrowser(database: database)
         search = SearchService(database: database)
         actions = ItemActions(database: database)
         exporter = MarkdownExporter(database: database)
@@ -99,7 +99,7 @@ public final class HistoryModel {
     }
 
     /// The subtitle of a row; an image adds its pixel size once that is known.
-    public static func subtitle(of row: HistoryRow, imageSize: PixelSize?) -> String {
+    public static func subtitle(of row: ClipboardRow, imageSize: PixelSize?) -> String {
         imageSize.map { row.subtitle + " · " + $0.label } ?? row.subtitle
     }
 
@@ -307,7 +307,7 @@ public final class HistoryModel {
         }
     }
 
-    public func setMode(_ newMode: HistoryMode) {
+    public func setMode(_ newMode: ClipboardMode) {
         guard newMode != mode else { return }
         mode = newMode
         selectedItem = .all
@@ -353,7 +353,7 @@ public final class HistoryModel {
     }
 
     private func header(for item: SidebarItem) -> String {
-        let format = HistoryFormat()
+        let format = ClipboardFormat()
         switch item {
         case .all:
             return ""
@@ -379,7 +379,7 @@ public final class HistoryModel {
     }
 
     private func sessionHeader(_ session: SessionSummary) -> String {
-        let format = HistoryFormat()
+        let format = ClipboardFormat()
         var header = "\(format.dateTime(session.startedAt)) · \(session.explanation)"
         do {
             if let topic = try browser.topicInfo(ofSession: session.id) {
@@ -411,21 +411,21 @@ public final class HistoryModel {
     }
 
     func reloadRows() {
-        let format = HistoryFormat()
+        let format = ClipboardFormat()
         entryCursor = nil
         entriesExhausted = true
         searchNote = ""
         do {
             if isPagedSession, case .session(let id) = selectedItem {
                 let page = try browser.entries(inSession: id, limit: Self.entryPageSize)
-                setRows(page.map { HistoryRow(entry: $0, format: format) })
+                setRows(page.map { ClipboardRow(entry: $0, format: format) })
                 entryCursor = page.last
                 entriesExhausted = page.count < Self.entryPageSize
             } else {
                 var filter = selectedItem.scope.filter(limit: Self.searchLimit)
                 filter.pasteboardID = pasteboardFilterID
                 let hits = try search.search(trimmedQuery, filter: filter)
-                setRows(hits.map { HistoryRow(hit: $0, format: format) })
+                setRows(hits.map { ClipboardRow(hit: $0, format: format) })
                 if hits.count == Self.searchLimit {
                     searchNote = "Zeigt die ersten \(Self.searchLimit) Treffer – Suche eingrenzen."
                 }
@@ -438,7 +438,7 @@ public final class HistoryModel {
         showNoDetail()
     }
 
-    private func setRows(_ list: [HistoryRow]) {
+    private func setRows(_ list: [ClipboardRow]) {
         rows = list.enumerated().map { EntryRow(id: $0.offset, row: $0.element) }
     }
 
@@ -458,13 +458,14 @@ public final class HistoryModel {
         do {
             let page = try browser.entries(
                 inSession: id, limit: Self.entryPageSize, after: entryCursor)
-            let format = HistoryFormat()
+            let format = ClipboardFormat()
             entriesExhausted = page.count < Self.entryPageSize
             guard let last = page.last else { return }
             entryCursor = last
             let start = rows.count
             rows += page.enumerated().map {
-                EntryRow(id: start + $0.offset, row: HistoryRow(entry: $0.element, format: format))
+                EntryRow(
+                    id: start + $0.offset, row: ClipboardRow(entry: $0.element, format: format))
             }
         } catch {
             entriesExhausted = true
@@ -537,7 +538,7 @@ public final class HistoryModel {
 
     /// The lines under the entry text: copies, formatting, secret state, places, entities, score.
     public static func infoLines(for entry: EntryDetail, imageSize: PixelSize? = nil) -> [String] {
-        let format = HistoryFormat()
+        let format = ClipboardFormat()
         var lines = imageSize.map { ["Grösse: \($0.label)"] } ?? []
         lines.append("\(entry.occurrenceCount)× kopiert")
         if !entry.flavourTypes.isEmpty {
@@ -559,7 +560,9 @@ public final class HistoryModel {
         if !entry.entities.isEmpty {
             lines.append(
                 "Erkannt: "
-                    + entry.entities.map { "\(HistoryFormat.entityKindName($0.kind)) \($0.value)" }
+                    + entry.entities.map {
+                        "\(ClipboardFormat.entityKindName($0.kind)) \($0.value)"
+                    }
                     .joined(separator: ", "))
         }
         if let score = entry.score {

@@ -141,7 +141,7 @@ public actor BitwardenSync {
         try parker.deleteFromVault(id: secret.id)
     }
 
-    /// Takes a secret back to a normal history entry ("not a secret"). If it already moved to
+    /// Takes a secret back to a normal clipboard history entry ("not a secret"). If it already moved to
     /// Bitwarden, the value is fetched from there first, which needs an unlocked vault.
     public func markNotSecret(id: Int64) async throws {
         // Not while a transfer is moving this very secret.

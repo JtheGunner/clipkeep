@@ -3,7 +3,7 @@ import Testing
 
 @testable import ClipKnotCore
 
-@Suite struct HistoryRetentionTests {
+@Suite struct ClipboardRetentionTests {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
 
     private struct Fixture {
@@ -19,8 +19,8 @@ import Testing
             settings = SettingsStore(database: database)
         }
 
-        func retention() throws -> HistoryRetention {
-            try HistoryRetention(settings: settings, database: database)
+        func retention() throws -> ClipboardRetention {
+            try ClipboardRetention(settings: settings, database: database)
         }
 
         func count(_ table: String) throws -> Int64 {
@@ -32,8 +32,8 @@ import Testing
         now.addingTimeInterval(-days * 86_400 + extraSeconds)
     }
 
-    private func run(_ fixture: Fixture, _ retention: HistoryRetention) -> MaintenanceReport {
-        MaintenanceService(database: fixture.database, historyRetention: retention).run(now: now)
+    private func run(_ fixture: Fixture, _ retention: ClipboardRetention) -> MaintenanceReport {
+        MaintenanceService(database: fixture.database, clipboardRetention: retention).run(now: now)
     }
 
     @Test func foreverIsTheDefaultAndDeletesNothing() throws {
@@ -159,7 +159,7 @@ import Testing
         let retention = try fixture.retention()
         #expect(try retention.choose(.days30, now: now) == .needsConfirmation(affected: 1))
         #expect(retention.period == .forever)
-        #expect(try fixture.settings.string(HistoryRetention.periodKey) == nil)
+        #expect(try fixture.settings.string(ClipboardRetention.periodKey) == nil)
         #expect(run(fixture, retention).expired == 0)
     }
 
@@ -198,8 +198,8 @@ import Testing
     @Test func aMissingOrInvalidSavedValueFallsBackToForever() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
-        try fixture.settings.set("7", for: HistoryRetention.periodKey)
-        try fixture.settings.set("7,junk", for: HistoryRetention.confirmedKey)
+        try fixture.settings.set("7", for: ClipboardRetention.periodKey)
+        try fixture.settings.set("7,junk", for: ClipboardRetention.confirmedKey)
         let retention = try fixture.retention()
         #expect(retention.period == .forever)
         #expect(try retention.choose(.days30, now: now) == .applied)

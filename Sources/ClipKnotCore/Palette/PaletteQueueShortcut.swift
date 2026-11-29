@@ -3,7 +3,7 @@ import Carbon.HIToolbox
 
 /// The palette keys that work on the paste queue.
 ///
-/// - Command+Return puts the selected entry at the end of the queue (history and snippets).
+/// - Command+Return puts the selected entry at the end of the queue (clipboard history and snippets).
 /// - Option+Up / Option+Down move the selected queue entry (queue view).
 /// - Command+Delete removes the selected queue entry (queue view).
 public enum PaletteQueueShortcut {

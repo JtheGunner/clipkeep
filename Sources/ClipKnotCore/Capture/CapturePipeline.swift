@@ -232,7 +232,7 @@ public struct CapturePipeline: Sendable {
         }
         if control.matchesPattern(text) { return .skipped(.ignoredByRule) }
         // After every do-not-record rule, before the secret skip: a snippet with a secret in it
-        // is stored anonymised even though the history drops the copy.
+        // is stored anonymised even though the clipboard history drops the copy.
         if snippets != nil, control.isPaused || control.pauseGeneration != pauseGeneration {
             return .skipped(.paused)
         }

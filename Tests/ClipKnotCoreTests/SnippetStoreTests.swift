@@ -31,14 +31,14 @@ import Testing
         _ = try fixture.store.add(
             text: "ls -la /tmp", language: .shell, origin: .auto, appName: "Terminal", at: base)
         _ = try fixture.store.add(
-            text: "SELECT 1 FROM dual", language: .sql, origin: .history, appName: nil,
+            text: "SELECT 1 FROM dual", language: .sql, origin: .clipboard, appName: nil,
             at: base.addingTimeInterval(60))
 
         let snippets = try fixture.store.list(limit: 10)
 
         #expect(snippets.map(\.text) == ["SELECT 1 FROM dual", "ls -la /tmp"])
         #expect(snippets[0].language == .sql)
-        #expect(snippets[0].origin == .history)
+        #expect(snippets[0].origin == .clipboard)
         #expect(snippets[0].appName == nil)
         #expect(snippets[1].appName == "Terminal")
         #expect(snippets[1].copyCount == 1)
@@ -70,7 +70,7 @@ import Testing
                 text: "ls -la", language: .shell, origin: .auto, appName: nil, at: base))
 
         let again = try fixture.store.add(
-            text: "ls -la", language: .shell, origin: .history, appName: nil,
+            text: "ls -la", language: .shell, origin: .clipboard, appName: nil,
             bumpingExisting: false, at: base.addingTimeInterval(120))
 
         #expect(again == .unchanged(id))
@@ -106,7 +106,7 @@ import Testing
         _ = try fixture.store.delete(id: id)
 
         let outcome = try fixture.store.add(
-            text: "ls -la", language: .shell, origin: .history, appName: nil,
+            text: "ls -la", language: .shell, origin: .clipboard, appName: nil,
             overridingRejection: true, at: base)
 
         guard case .inserted = outcome else {
@@ -276,14 +276,14 @@ import Testing
                 text: "ls -la /a/", language: .shell, origin: .auto, appName: nil, at: base))
 
         let known = try fixture.store.add(
-            text: "ls -la /a/", language: .shell, origin: .history, appName: nil,
+            text: "ls -la /a/", language: .shell, origin: .clipboard, appName: nil,
             bumpingExisting: false, at: base.addingTimeInterval(10))
         #expect(known == .unchanged(id))
         #expect(try fixture.store.variants(of: id).map(\.copyCount) == [1])
         #expect(try fixture.store.list(limit: 10).first?.copyCount == 1)
 
         let newVariant = try fixture.store.add(
-            text: "ls -la /b/", language: .shell, origin: .history, appName: nil,
+            text: "ls -la /b/", language: .shell, origin: .clipboard, appName: nil,
             bumpingExisting: false, at: base.addingTimeInterval(20))
         #expect(newVariant == .unchanged(id))
         #expect(try fixture.store.count() == 1)
@@ -340,9 +340,9 @@ import Testing
         #expect(snippet.origin == .manual)
     }
 
-    @Test func originPriorityOrdersManualHistoryAuto() {
+    @Test func originPriorityOrdersManualClipboardAuto() {
         #expect(SnippetOrigin.manual.priority == 2)
-        #expect(SnippetOrigin.history.priority == 1)
+        #expect(SnippetOrigin.clipboard.priority == 1)
         #expect(SnippetOrigin.auto.priority == 0)
     }
 
@@ -508,7 +508,7 @@ import Testing
         #expect(merged.copyCount == 5)
         #expect(merged.createdAt == Date(timeIntervalSince1970: 5))
         #expect(merged.lastCopiedAt == Date(timeIntervalSince1970: 30))
-        #expect(merged.origin == .history)
+        #expect(merged.origin == .clipboard)
         #expect(merged.variantCount == 2)
         #expect(merged.text == "ls -la /a/")
         #expect(merged.appName == "Terminal")
@@ -553,7 +553,7 @@ import Testing
         _ = try fixture.store.add(
             text: "ls -la /a/", language: .shell, origin: .auto, appName: nil, at: base)
         _ = try fixture.store.add(
-            text: "ls -la /b/", language: .shell, origin: .history, appName: nil, at: base)
+            text: "ls -la /b/", language: .shell, origin: .clipboard, appName: nil, at: base)
         _ = try fixture.store.add(
             text: "ls -la /c/", language: .shell, origin: .manual, appName: nil, at: base)
 

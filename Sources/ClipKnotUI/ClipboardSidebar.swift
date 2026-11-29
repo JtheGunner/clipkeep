@@ -1,7 +1,7 @@
 import ClipKnotCore
 import Foundation
 
-/// What the sidebar of the history area can select. It decides what the entry list shows and
+/// What the sidebar of the clipboard history area can select. It decides what the entry list shows and
 /// what the search looks in.
 public enum SidebarItem: Hashable, Sendable {
     case all
@@ -9,7 +9,7 @@ public enum SidebarItem: Hashable, Sendable {
     case topic(Int64)
     case session(Int64)
 
-    var scope: HistoryScope {
+    var scope: ClipboardScope {
         switch self {
         case .all: .all
         case .day(let date): .day(date)
@@ -40,11 +40,11 @@ public enum SidebarRow: Equatable, Identifiable {
 /// the content, identifies a row.
 public struct EntryRow: Identifiable, Equatable {
     public let id: Int
-    public let row: HistoryRow
+    public let row: ClipboardRow
 }
 
 /// A sidebar mode: sessions grouped by day, or by topic.
-public enum HistoryMode: Int, Sendable, CaseIterable {
+public enum ClipboardMode: Int, Sendable, CaseIterable {
     case days
     case topics
 }

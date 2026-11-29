@@ -5,8 +5,8 @@ public enum SnippetCaptureError: Error, Equatable {
     case residualSecret
 }
 
-/// Collects code-like copies as snippets while the history pipeline runs. It never throws and
-/// never blocks the history: failures go to `onError`.
+/// Collects code-like copies as snippets while the clipboard history pipeline runs. It never throws and
+/// never blocks the clipboard history: failures go to `onError`.
 public struct SnippetCapture: Sendable {
     /// Texts up to this many times the filter's byte cap are still anonymised before judging.
     static let sizeSlackFactor = 4

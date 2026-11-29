@@ -155,7 +155,7 @@ import Testing
 
         #expect(images.count == 1)
         #expect(PaletteRow.typeName("image") == "Bild")
-        #expect(HistoryRow.symbolName(for: "image") == "photo")
+        #expect(ClipboardRow.symbolName(for: "image") == "photo")
     }
 
     @Test func imageSizeLimitIsSavedAndClamped() throws {

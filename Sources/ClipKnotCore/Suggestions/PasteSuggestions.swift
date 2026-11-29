@@ -30,7 +30,7 @@ public struct PasteSuggestions: Sendable {
         }
     }
 
-    /// Logs that a history entry was pasted into an app. Stores ids only, never text.
+    /// Logs that a clipboard history entry was pasted into an app. Stores ids only, never text.
     public func recordPaste(contentID: Int64, targetBundleID: String?, at date: Date = Date())
         throws
     {

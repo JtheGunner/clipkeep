@@ -30,7 +30,7 @@ public struct MainWindowView: View {
             ProgressView("Datenbank wird geöffnet …")
         case .unavailable(let message):
             ContentUnavailableView(
-                "Verlauf nicht verfügbar",
+                "Zwischenablage nicht verfügbar",
                 systemImage: "exclamationmark.triangle",
                 description: Text(message))
         case .ready:
@@ -48,8 +48,8 @@ public struct MainWindowView: View {
             SettingsAreaView(model: services.settings)
         case (.importer, let services?):
             ImportAreaView(model: services.importer)
-        case (.history, let services?):
-            HistoryAreaView(model: services.history)
+        case (.clipboard, let services?):
+            ClipboardAreaView(model: services.clipboard)
         case (.notes, let services?):
             NotesAreaView(model: services.notes)
         case (.pasteboards, let services?):

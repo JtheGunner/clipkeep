@@ -4,7 +4,7 @@ import Foundation
 
 /// Actions on the shown entry and on the sidebar: pin, star, delete, copy, export, secrets,
 /// snippets, pasteboards and topics.
-extension HistoryModel {
+extension ClipboardModel {
     // MARK: - Button states
 
     public var isSecretEntry: Bool { detail?.kind == ContentKind.secret.rawValue }

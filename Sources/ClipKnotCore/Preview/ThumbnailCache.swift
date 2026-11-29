@@ -3,7 +3,7 @@ import Foundation
 /// Thumbnails of stored images, made off the main thread and kept in memory. A row asks for its
 /// thumbnail and gets it later; the palette never waits for an image to decode.
 public final class ThumbnailCache: @unchecked Sendable {
-    /// The cache the palette and the history window share.
+    /// The cache the palette and the clipboard history window share.
     public static let shared = ThumbnailCache()
 
     private struct Key: Hashable {

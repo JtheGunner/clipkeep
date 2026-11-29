@@ -3,10 +3,10 @@ import ClipKnotCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The history area: sessions by day or topic on the left, the entries of the selection in the
+/// The clipboard history area: sessions by day or topic on the left, the entries of the selection in the
 /// middle, one entry with its context and score explanation below.
-struct HistoryAreaView: View {
-    @Bindable var model: HistoryModel
+struct ClipboardAreaView: View {
+    @Bindable var model: ClipboardModel
     @State private var sheet: Sheet?
     @State private var choosesExportFolder = false
 
@@ -28,7 +28,7 @@ struct HistoryAreaView: View {
 
     var body: some View {
         HSplitView {
-            HistorySidebarView(
+            ClipboardSidebarView(
                 model: model,
                 onRenameTopic: { sheet = .renameTopic($0) },
                 onMergeTopic: { topic in
@@ -46,7 +46,7 @@ struct HistoryAreaView: View {
             .frame(minWidth: 220, idealWidth: 260, maxWidth: 380)
             VSplitView {
                 entries.frame(minHeight: 160)
-                HistoryDetailView(
+                ClipboardDetailView(
                     model: model, onNewPasteboard: { sheet = .newPasteboard },
                     onExport: { choosesExportFolder = true }
                 )
@@ -90,7 +90,7 @@ struct HistoryAreaView: View {
                     get: { model.selectedRowID }, set: { model.selectRow($0) })
             ) {
                 ForEach(model.rows) { entry in
-                    HistoryEntryRowView(model: model, row: entry.row)
+                    ClipboardEntryRowView(model: model, row: entry.row)
                         .tag(entry.id)
                         .onAppear {
                             if entry.id == model.rows.last?.id { model.loadMoreEntries() }
@@ -109,8 +109,8 @@ struct HistoryAreaView: View {
                 "Ansicht",
                 selection: Binding(get: { model.mode }, set: { model.setMode($0) })
             ) {
-                Label("Nach Tag", systemImage: "calendar").tag(HistoryMode.days)
-                Label("Nach Themen", systemImage: "tag").tag(HistoryMode.topics)
+                Label("Nach Tag", systemImage: "calendar").tag(ClipboardMode.days)
+                Label("Nach Themen", systemImage: "tag").tag(ClipboardMode.topics)
             }
             .pickerStyle(.segmented)
             .labelStyle(.iconOnly)
@@ -120,7 +120,7 @@ struct HistoryAreaView: View {
             ) {
                 Text("Alle Entitäten").tag(EntityFilter?.none)
                 ForEach(model.entityChoices, id: \.filter) { choice in
-                    Text("\(HistoryFormat().entityTitle(choice.filter)) (\(choice.uses))")
+                    Text("\(ClipboardFormat().entityTitle(choice.filter)) (\(choice.uses))")
                         .tag(EntityFilter?.some(choice.filter))
                 }
             }
@@ -174,7 +174,7 @@ struct HistoryAreaView: View {
 
 /// Asks for the name of a new pasteboard and adds the shown entry to it.
 private struct NewPasteboardSheet: View {
-    let model: HistoryModel
+    let model: ClipboardModel
     @State private var problem: String?
 
     var body: some View {

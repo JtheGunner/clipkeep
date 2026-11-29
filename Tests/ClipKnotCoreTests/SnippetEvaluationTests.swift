@@ -143,7 +143,7 @@ import Testing
         defer { temp.remove() }
         let unmigrated = try temp.open(migrated: false)
 
-        #expect(throws: SnippetEvaluationError.unreadableHistory) {
+        #expect(throws: SnippetEvaluationError.unreadableClipboard) {
             _ = try SnippetEvaluation.run(database: unmigrated)
         }
         let tables = try unmigrated.read {

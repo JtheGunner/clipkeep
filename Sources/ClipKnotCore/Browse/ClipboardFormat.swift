@@ -1,7 +1,7 @@
 import Foundation
 
-/// German texts of the history window. Dates use the Swiss format, like the palette.
-public struct HistoryFormat: Sendable {
+/// German texts of the clipboard history window. Dates use the Swiss format, like the palette.
+public struct ClipboardFormat: Sendable {
     private let calendar: Calendar
     private let now: Date
 

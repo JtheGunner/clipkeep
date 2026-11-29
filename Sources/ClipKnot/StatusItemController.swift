@@ -10,7 +10,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let mainWindow: MainWindowCoordinator
     private let pasteboardAccess: any PasteboardAccessProvider
-    private let historyItem = NSMenuItem()
+    private let clipboardItem = NSMenuItem()
     private let snippetsItem = NSMenuItem()
     private let newNoteItem = NSMenuItem()
     private let showNotesItem = NSMenuItem()
@@ -40,9 +40,9 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.delegate = self
         menu.autoenablesItems = false
 
-        configure(historyItem, "Verlauf öffnen", "clock", #selector(openHistory))
+        configure(clipboardItem, "Zwischenablage öffnen", "clock", #selector(openClipboard))
         configure(snippetsItem, "Snippets öffnen", "curlybraces", #selector(openSnippets))
-        menu.addItem(historyItem)
+        menu.addItem(clipboardItem)
         menu.addItem(snippetsItem)
         menu.addItem(.separator())
 
@@ -122,8 +122,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         DispatchQueue.main.async { [mainWindow] in mainWindow.show(.notes) }
     }
 
-    @objc private func openHistory() {
-        DispatchQueue.main.async { [mainWindow] in mainWindow.show(.history) }
+    @objc private func openClipboard() {
+        DispatchQueue.main.async { [mainWindow] in mainWindow.show(.clipboard) }
     }
 
     @objc private func openSnippets() {
@@ -169,7 +169,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         captureItem.isHidden = false
     }
 
-    /// Tells the user that nothing is being recorded, so history does not silently stay empty.
+    /// Tells the user that nothing is being recorded, so clipboard history does not silently stay empty.
     /// A `detail` makes the menu item clickable and shown in a dialog, so the title stays short.
     func showCaptureProblem(_ message: String, detail: String? = nil) {
         fatalProblem = message

@@ -10,7 +10,7 @@ public enum SnippetOrigin: String, Sendable {
     /// Captured automatically from the clipboard.
     case auto
     /// Promoted by hand from the clipboard history.
-    case history
+    case clipboard = "history"
     /// Written or pasted by the user in the explorer.
     case manual
 
@@ -18,7 +18,7 @@ public enum SnippetOrigin: String, Sendable {
     public var priority: Int {
         switch self {
         case .manual: 2
-        case .history: 1
+        case .clipboard: 1
         case .auto: 0
         }
     }
@@ -64,7 +64,7 @@ public enum SnippetAddOutcome: Sendable, Equatable {
     case rejected
 }
 
-/// The snippet collection. It is independent of the clipboard history tables, so history
+/// The snippet collection. It is independent of the clipboard history tables, so clipboard history
 /// maintenance never reads or changes it. Texts with the same language and shape (see
 /// `SnippetShape`) are variants of one snippet.
 public struct SnippetStore: Sendable {

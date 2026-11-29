@@ -1,6 +1,6 @@
 /// A top-level area of the main window, listed in the sidebar in declaration order.
 public enum AppArea: String, CaseIterable, Identifiable, Sendable {
-    case history
+    case clipboard
     case snippets
     case notes
     case pasteboards
@@ -10,14 +10,14 @@ public enum AppArea: String, CaseIterable, Identifiable, Sendable {
     case settings
 
     /// The area a fresh install opens on.
-    public static let `default`: AppArea = .history
+    public static let `default`: AppArea = .clipboard
 
     public var id: String { rawValue }
 
     /// The sidebar label and the window title.
     public var title: String {
         switch self {
-        case .history: "Verlauf"
+        case .clipboard: "Zwischenablage"
         case .snippets: "Snippets"
         case .notes: "Notizen"
         case .pasteboards: "Pasteboards"
@@ -30,7 +30,7 @@ public enum AppArea: String, CaseIterable, Identifiable, Sendable {
     /// The SF Symbol shown next to the title.
     public var symbolName: String {
         switch self {
-        case .history: "clock.arrow.circlepath"
+        case .clipboard: "clock.arrow.circlepath"
         case .snippets: "text.badge.star"
         case .notes: "note.text"
         case .pasteboards: "rectangle.stack"

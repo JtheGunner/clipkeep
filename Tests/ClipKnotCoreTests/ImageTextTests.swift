@@ -165,7 +165,7 @@ private final class StubRecognizer: TextRecognizing, @unchecked Sendable {
         }
 
         func detail(_ id: Int64) throws -> EntryDetail? {
-            try HistoryBrowser(database: database).detail(contentID: id)
+            try ClipboardBrowser(database: database).detail(contentID: id)
         }
     }
 

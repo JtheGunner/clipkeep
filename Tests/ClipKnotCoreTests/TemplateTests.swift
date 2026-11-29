@@ -163,7 +163,7 @@ import Testing
         #expect(try fixture.store.search("nothing").isEmpty)
     }
 
-    @Test func aTemplateWithAKeyValueShapeIsStoredAsWrittenAndNeverEntersTheHistory() throws {
+    @Test func aTemplateWithAKeyValueShapeIsStoredAsWrittenAndNeverEntersTheClipboard() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
         let body = "password: {{password}}\napi_key: {{api_key}}"

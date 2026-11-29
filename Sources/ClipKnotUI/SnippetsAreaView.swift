@@ -51,7 +51,7 @@ struct SnippetsAreaView: View {
             Button("Abbrechen", role: .cancel) {}
         } message: {
             Text(
-                "Das Snippet wird entfernt und nicht wieder automatisch erfasst. Über „Als Snippet speichern“ im Verlauf lässt es sich zurückholen."
+                "Das Snippet wird entfernt und nicht wieder automatisch erfasst. Über „Als Snippet speichern“ in der Zwischenablage lässt es sich zurückholen."
             )
         }
         .task { model.reload() }

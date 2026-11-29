@@ -11,14 +11,14 @@ import Testing
     private struct Fixture {
         let temp: TemporaryDatabase
         let database: Database
-        let history: ContentStore
+        let clipboard: ContentStore
         let snippets: SnippetStore
         let promoter: SnippetPromoter
 
         init(anonymizer: SnippetAnonymizer = SnippetAnonymizer(), pageSize: Int = 500) throws {
             temp = try TemporaryDatabase()
             database = try temp.open()
-            history = ContentStore(database: database)
+            clipboard = ContentStore(database: database)
             snippets = SnippetStore(database: database)
             promoter = SnippetPromoter(
                 database: database, store: snippets, anonymizer: anonymizer, pageSize: pageSize)
@@ -26,7 +26,7 @@ import Testing
 
         /// The kind is fixed so the classifier never turns a synthetic example into a secret row.
         func record(_ text: String, at date: Date, kind: ContentKind = .text) throws -> Int64 {
-            try history.record(text: text, copiedAt: date, kind: kind).contentID
+            try clipboard.record(text: text, copiedAt: date, kind: kind).contentID
         }
 
         func markDeleted(_ contentID: Int64, at date: Date) throws {
@@ -49,7 +49,7 @@ import Testing
             #expect(try snippets.search(value, limit: 10).isEmpty)
         }
 
-        func historyRows() throws -> [String] {
+        func clipboardRows() throws -> [String] {
             try database.read { connection in
                 try connection.query(
                     """
@@ -65,7 +65,7 @@ import Testing
 
     // MARK: - Promote
 
-    @Test func promoteStoresTheAnonymisedTextAsHistoryOrigin() throws {
+    @Test func promoteStoresTheAnonymisedTextAsClipboardOrigin() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
         let id = try fixture.record(Self.secretShell, at: base)
@@ -78,7 +78,7 @@ import Testing
         }
         let stored = try fixture.snippets.list(limit: 10)
         #expect(stored.map(\.id) == [snippetID])
-        #expect(stored.first?.origin == .history)
+        #expect(stored.first?.origin == .clipboard)
         #expect(stored.first?.language == .shell)
         #expect(stored.first?.text.contains("<VALUE>") == true)
         #expect(stored.first?.text.contains("hunter2hunter2") == false)
@@ -134,7 +134,7 @@ import Testing
         let stored = try fixture.snippets.list(limit: 10)
         #expect(stored.map(\.text) == ["ls"])
         #expect(stored.map(\.language) == [.shell])
-        #expect(stored.map(\.origin) == [.history])
+        #expect(stored.map(\.origin) == [.clipboard])
     }
 
     @Test func promoteIgnoresDeletedAndSecretPlaceholderEntries() throws {
@@ -216,15 +216,15 @@ import Testing
         #expect(try fixture.snippets.count() == 0)
     }
 
-    @Test func promoteLeavesTheHistoryUnchanged() throws {
+    @Test func promoteLeavesTheClipboardUnchanged() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
         let id = try fixture.record(Self.secretShell, at: base)
-        let before = try fixture.historyRows()
+        let before = try fixture.clipboardRows()
 
         _ = try fixture.promoter.promote(contentID: id, language: nil)
 
-        #expect(try fixture.historyRows() == before)
+        #expect(try fixture.clipboardRows() == before)
     }
 
     // MARK: - Backfill
@@ -245,7 +245,7 @@ import Testing
         #expect(report == BackfillReport(examined: 3, added: 1))
         let stored = try fixture.snippets.list(limit: 10)
         #expect(stored.map(\.text) == [Self.sql])
-        #expect(stored.map(\.origin) == [.history])
+        #expect(stored.map(\.origin) == [.clipboard])
         #expect(stored.map(\.language) == [.sql])
         #expect(stored.first?.appName == nil)
         #expect(stored.first?.lastCopiedAt == base)
@@ -336,7 +336,7 @@ import Testing
         #expect(try fixture.snippets.count() == 0)
     }
 
-    @Test func backfillPagesThroughTheWholeHistory() throws {
+    @Test func backfillPagesThroughTheWholeClipboard() throws {
         let fixture = try Fixture(pageSize: 2)
         defer { fixture.temp.remove() }
         for index in 0..<5 {
@@ -358,15 +358,15 @@ import Testing
         #expect(try fixture.promoter.backfill() == BackfillReport(examined: 1, added: 0))
     }
 
-    @Test func backfillLeavesTheHistoryUnchanged() throws {
+    @Test func backfillLeavesTheClipboardUnchanged() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
         _ = try fixture.record(Self.sql, at: base)
         _ = try fixture.record(Self.secretShell, at: base.addingTimeInterval(1))
-        let before = try fixture.historyRows()
+        let before = try fixture.clipboardRows()
 
         _ = try fixture.promoter.backfill()
 
-        #expect(try fixture.historyRows() == before)
+        #expect(try fixture.clipboardRows() == before)
     }
 }

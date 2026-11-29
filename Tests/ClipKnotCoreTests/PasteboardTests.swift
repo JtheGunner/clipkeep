@@ -132,7 +132,7 @@ import Testing
         try fixture.pasteboards.remove(contentID: first, from: board.id)
 
         #expect(try fixture.pasteboards.entries(in: board.id).map(\.contentID) == [second])
-        // The entry itself is still in the history.
+        // The entry itself is still in the clipboard history.
         #expect(
             try fixture.database.read {
                 try $0.query("SELECT count(*) FROM contents WHERE id = ?", [.int(first)]) {
@@ -166,7 +166,7 @@ import Testing
 
     // MARK: - Deleting
 
-    @Test func deletingAPasteboardKeepsItsEntriesInTheHistory() throws {
+    @Test func deletingAPasteboardKeepsItsEntriesInTheClipboard() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
         let board = try fixture.pasteboards.create(name: "Work")
@@ -186,7 +186,7 @@ import Testing
         #expect(hits.map(\.contentID) == [id])
     }
 
-    @Test func removingAnEntryFromTheHistoryRemovesItFromThePasteboard() throws {
+    @Test func removingAnEntryFromTheClipboardRemovesItFromThePasteboard() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
         let board = try fixture.pasteboards.create(name: "Work")

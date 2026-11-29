@@ -149,7 +149,7 @@ public enum Schema {
         ])
 
     /// Ranking: a pin flag, the tier and a 0...1 importance boost per content. Importance is
-    /// recomputed from copy history by `RankingService`; the index serves unfiltered listings.
+    /// recomputed from copy clipboard history by `RankingService`; the index serves unfiltered listings.
     private static let version4 = Migration(
         version: 4,
         statements: [
@@ -286,7 +286,7 @@ public enum Schema {
         statements: ["ALTER TABLE parked_secrets ADD COLUMN vault_item_id TEXT"])
 
     /// Snippets: a collection of code kept apart from the clipboard history. It has no link to
-    /// `contents`, so history maintenance never touches it. `snippet_rejections` remembers the
+    /// `contents`, so clipboard history maintenance never touches it. `snippet_rejections` remembers the
     /// hash of every deleted snippet so the same text is not captured again.
     private static let version12 = Migration(
         version: 12,
@@ -450,7 +450,7 @@ public enum Schema {
         ],
         step: SnippetShapeMigration.run)
 
-    /// Pasteboards: named groups of history entries that no automatic cleanup removes. `name_key`
+    /// Pasteboards: named groups of clipboard history entries that no automatic cleanup removes. `name_key`
     /// is the folded name, so names are unique regardless of case. A shortcut belongs to one entry
     /// in one pasteboard and is unique across all pasteboards, so typing it names exactly one entry.
     /// Deleting a pasteboard only removes its memberships, never the entries.

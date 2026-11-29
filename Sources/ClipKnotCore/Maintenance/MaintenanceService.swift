@@ -24,16 +24,16 @@ public struct MaintenanceService: Sendable {
 
     private let database: Database
     private let ranking: RankingConfiguration
-    private let historyRetention: HistoryRetention?
+    private let clipboardRetention: ClipboardRetention?
 
-    /// `historyRetention` is the user's "Aufbewahrung" choice; without it nothing ages out.
+    /// `clipboardRetention` is the user's "Aufbewahrung" choice; without it nothing ages out.
     public init(
         database: Database, ranking: RankingConfiguration = .default,
-        historyRetention: HistoryRetention? = nil
+        clipboardRetention: ClipboardRetention? = nil
     ) {
         self.database = database
         self.ranking = ranking
-        self.historyRetention = historyRetention
+        self.clipboardRetention = clipboardRetention
     }
 
     public func run(now: Date = Date()) -> MaintenanceReport {
@@ -50,7 +50,7 @@ public struct MaintenanceService: Sendable {
             $0.retained = try rankingService.applyRetention(now: now)
         }
         step("expiry", &report) {
-            guard let days = historyRetention?.activeDays else { return }
+            guard let days = clipboardRetention?.activeDays else { return }
             $0.expired = try rankingService.deleteExpired(olderThanDays: days, now: now)
         }
         step("sessions", &report) {

@@ -13,5 +13,5 @@ struct AreaPlaceholderView: View {
 }
 
 #Preview {
-    AreaPlaceholderView(area: .history)
+    AreaPlaceholderView(area: .clipboard)
 }

@@ -6,18 +6,18 @@ import Testing
 @testable import ClipKnotUI
 
 @MainActor
-@Suite struct HistoryModelTests {
+@Suite struct ClipboardModelTests {
     @MainActor private struct Fixture {
         let database: Database
         let store: ContentStore
-        let model: HistoryModel
+        let model: ClipboardModel
         let directory: URL
 
         init(loadImage: @escaping @Sendable (Int64) throws -> PasteboardImage? = { _ in nil })
             throws
         {
             directory = FileManager.default.temporaryDirectory
-                .appendingPathComponent("HistoryModelTests-\(UUID().uuidString)")
+                .appendingPathComponent("ClipboardModelTests-\(UUID().uuidString)")
             try FileManager.default.createDirectory(
                 at: directory, withIntermediateDirectories: true)
             database = try Database(
@@ -25,8 +25,8 @@ import Testing
                 key: Data(repeating: 7, count: 32))
             try Schema.migrator.migrate(database)
             store = ContentStore(database: database)
-            model = HistoryModel(
-                database: database, services: HistoryServices(loadImage: loadImage),
+            model = ClipboardModel(
+                database: database, services: ClipboardServices(loadImage: loadImage),
                 thumbnails: ThumbnailCache())
         }
 
@@ -148,8 +148,8 @@ import Testing
         fixture.model.open()
         fixture.model.selectRow(fixture.model.rows.first?.id)
         let detail = try #require(fixture.model.detail)
-        #expect(HistoryModel.displayedText(of: detail) == "Hallo Welt")
-        #expect(HistoryModel.infoLines(for: detail).first == "1× kopiert")
+        #expect(ClipboardModel.displayedText(of: detail) == "Hallo Welt")
+        #expect(ClipboardModel.infoLines(for: detail).first == "1× kopiert")
     }
 
     // MARK: - Previews
@@ -196,9 +196,9 @@ import Testing
         fixture.model.open()
         let row = try #require(fixture.model.rows.first?.row)
         #expect(
-            HistoryModel.subtitle(of: row, imageSize: thumbnail.originalSize)
+            ClipboardModel.subtitle(of: row, imageSize: thumbnail.originalSize)
                 == row.subtitle + " · 40 × 20 px")
-        #expect(HistoryModel.subtitle(of: row, imageSize: nil) == row.subtitle)
+        #expect(ClipboardModel.subtitle(of: row, imageSize: nil) == row.subtitle)
     }
 
     @Test func noThumbnailWhenTheImageCannotBeRead() async throws {
@@ -212,7 +212,7 @@ import Testing
         fixture.model.open()
         fixture.model.selectRow(fixture.model.rows.first?.id)
         let detail = try #require(fixture.model.detail)
-        let lines = HistoryModel.infoLines(
+        let lines = ClipboardModel.infoLines(
             for: detail, imageSize: PixelSize(width: 640, height: 480))
         #expect(lines.prefix(2) == ["Grösse: 640 × 480 px", "1× kopiert"])
     }
@@ -307,16 +307,16 @@ import Testing
     }
 
     @Test func snippetNotesNameTheOutcome() {
-        #expect(HistoryModel.snippetNoteText(.stored(1)) == "Als Snippet gespeichert.")
-        #expect(HistoryModel.snippetNoteText(.tooLarge).contains("zu gross"))
-        #expect(HistoryModel.snippetNoteText(.needsLanguage).isEmpty)
+        #expect(ClipboardModel.snippetNoteText(.stored(1)) == "Als Snippet gespeichert.")
+        #expect(ClipboardModel.snippetNoteText(.tooLarge).contains("zu gross"))
+        #expect(ClipboardModel.snippetNoteText(.needsLanguage).isEmpty)
     }
 
     @Test func secretFailuresGetAReadableMessage() {
-        #expect(HistoryModel.secretFailureText(BitwardenError.locked).contains("gesperrt"))
-        #expect(HistoryModel.secretFailureText(BitwardenError.offline).contains("Verbindung"))
-        #expect(HistoryModel.secretFailureText(ParkingError.notFound).contains("nicht mehr"))
-        #expect(HistoryModel.secretFailureText(CancellationError()) == "Aktion fehlgeschlagen.")
+        #expect(ClipboardModel.secretFailureText(BitwardenError.locked).contains("gesperrt"))
+        #expect(ClipboardModel.secretFailureText(BitwardenError.offline).contains("Verbindung"))
+        #expect(ClipboardModel.secretFailureText(ParkingError.notFound).contains("nicht mehr"))
+        #expect(ClipboardModel.secretFailureText(CancellationError()) == "Aktion fehlgeschlagen.")
     }
 
     // MARK: - Pasteboards
@@ -395,7 +395,7 @@ import Testing
         fixture.model.selectRow(fixture.model.rows.first?.id)
         try fixture.copy(["neu"])
         #expect(fixture.model.refreshIfChanged())
-        #expect(fixture.model.detail.map(HistoryModel.displayedText) == "alt")
+        #expect(fixture.model.detail.map(ClipboardModel.displayedText) == "alt")
     }
 
     @Test func aRefreshWaitsWhileASearchIsActive() throws {

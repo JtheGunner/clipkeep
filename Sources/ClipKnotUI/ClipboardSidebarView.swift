@@ -1,16 +1,16 @@
 import ClipKnotCore
 import SwiftUI
 
-/// The sidebar of the history area: "Alle Einträge", then the days or topics with their sessions.
-struct HistorySidebarView: View {
-    @Bindable var model: HistoryModel
+/// The sidebar of the clipboard history area: "Alle Einträge", then the days or topics with their sessions.
+struct ClipboardSidebarView: View {
+    @Bindable var model: ClipboardModel
     let onRenameTopic: (TopicSummary) -> Void
     let onMergeTopic: (TopicSummary) -> Void
     let onMoveSession: (SessionSummary) -> Void
 
     var body: some View {
         let rows = model.sidebarRows
-        let format = HistoryFormat()
+        let format = ClipboardFormat()
         List(
             selection: Binding<SidebarItem?>(
                 get: { model.selectedItem },
@@ -30,7 +30,7 @@ struct HistorySidebarView: View {
     }
 
     @ViewBuilder
-    private func rowView(_ row: SidebarRow, format: HistoryFormat) -> some View {
+    private func rowView(_ row: SidebarRow, format: ClipboardFormat) -> some View {
         switch row {
         case .all:
             Label("Alle Einträge", systemImage: "tray.full")

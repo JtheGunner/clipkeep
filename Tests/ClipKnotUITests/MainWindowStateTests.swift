@@ -15,7 +15,7 @@ import Testing
 
     @Test func startsOnDefaultArea() {
         let state = MainWindowState(defaults: Self.makeDefaults())
-        #expect(state.selectedArea == .history)
+        #expect(state.selectedArea == .clipboard)
     }
 
     @Test func selectionIsPersisted() {
@@ -27,7 +27,7 @@ import Testing
     @Test func unknownStoredValueFallsBack() {
         let defaults = Self.makeDefaults()
         defaults.set("future", forKey: MainWindowState.selectedAreaKey)
-        #expect(MainWindowState(defaults: defaults).selectedArea == .history)
+        #expect(MainWindowState(defaults: defaults).selectedArea == .clipboard)
     }
 
     @Test func initDoesNotWrite() {

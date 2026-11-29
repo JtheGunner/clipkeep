@@ -6,9 +6,9 @@ import Foundation
 //   clipknot-eval                              synthetic corpus, compared with eval/baseline.json
 //   clipknot-eval --write-baseline             store the current values as the baseline
 //   clipknot-eval --text notes.txt --gold g.json   an imported text file and your own gold set
-//   clipknot-eval --snippets [--report FILE]   judge the snippet filter on your real history
+//   clipknot-eval --snippets [--report FILE]   judge the snippet filter on your real clipboard history
 //   clipknot-eval --suggestions                judge the next-paste suggestions on fictional pastes
-//   clipknot-eval --suggestions --real         the same on your real history (read-only, numbers only)
+//   clipknot-eval --suggestions --real         the same on your real clipboard history (read-only, numbers only)
 //   options: --corpus FILE  --gold FILE  --baseline FILE  --report FILE
 //            --split automatic|separators|blank-lines|every-line   how --text is cut into entries
 
@@ -82,7 +82,7 @@ func load<T: Decodable>(_ type: T.Type, _ path: String) -> T {
 }
 
 /// Judges the next-paste suggestions. On the fictional corpus the result is compared with
-/// eval/suggestion-baseline.json; with --real the encrypted history is opened read-only (no
+/// eval/suggestion-baseline.json; with --real the encrypted clipboard history is opened read-only (no
 /// migration, nothing written) and only numbers are printed, never any text.
 func runSuggestionEvaluation(_ options: Options) -> Never {
     let baselinePath = options.baseline ?? "eval/suggestion-baseline.json"
@@ -102,7 +102,7 @@ func runSuggestionEvaluation(_ options: Options) -> Never {
             let database = try Database(
                 path: path, key: try KeychainDatabaseKeyStore().loadExistingKey(), readOnly: true)
             metrics = try SuggestionEvaluator.run(database: database)
-            title = "Evaluation of the next-paste suggestions on your history"
+            title = "Evaluation of the next-paste suggestions on your clipboard history"
         } else {
             let corpusPath =
                 options.corpus == "eval/synthetic-corpus.json"
@@ -149,7 +149,7 @@ func runSuggestionEvaluation(_ options: Options) -> Never {
     exit(regressions.isEmpty ? 0 : 1)
 }
 
-/// Runs the snippet filter over the real history through a read-only connection: nothing is
+/// Runs the snippet filter over the real clipboard history through a read-only connection: nothing is
 /// created, migrated or written. The report holds copied content, so it is written owner-only
 /// and refused inside the repository.
 func runSnippetEvaluation(reportPath: String?) -> Never {

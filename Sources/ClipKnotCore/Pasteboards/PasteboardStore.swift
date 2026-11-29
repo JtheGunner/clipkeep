@@ -8,7 +8,7 @@ public struct NamedPasteboard: Sendable, Equatable {
     public let entryCount: Int
 }
 
-/// One history entry in a pasteboard.
+/// One clipboard history entry in a pasteboard.
 public struct PasteboardEntry: Sendable, Equatable {
     public let pasteboardID: Int64
     public let contentID: Int64
@@ -30,7 +30,7 @@ public enum PasteboardError: Error, Equatable {
     case entryNotInPasteboard
 }
 
-/// Pasteboards: named groups of history entries with an optional shortcut per entry. Entries in a
+/// Pasteboards: named groups of clipboard history entries with an optional shortcut per entry. Entries in a
 /// pasteboard are never removed by retention or by purging deleted items; only the user removes
 /// them. Deleting a pasteboard removes the grouping, not the entries.
 public struct PasteboardStore: Sendable {
@@ -69,7 +69,7 @@ public struct PasteboardStore: Sendable {
         }
     }
 
-    /// Removes the pasteboard with its memberships and shortcuts; the entries stay in the history.
+    /// Removes the pasteboard with its memberships and shortcuts; the entries stay in the clipboard history.
     public func delete(id: Int64) throws {
         try database.write { connection in
             try Self.requireExists(id, in: connection)
@@ -116,7 +116,7 @@ public struct PasteboardStore: Sendable {
         }
     }
 
-    /// Removes an entry and its shortcut from the pasteboard; the entry stays in the history.
+    /// Removes an entry and its shortcut from the pasteboard; the entry stays in the clipboard history.
     public func remove(contentID: Int64, from pasteboardID: Int64) throws {
         try database.write { connection in
             try connection.execute(

@@ -13,7 +13,7 @@ struct TopicChoiceSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        let format = HistoryFormat()
+        let format = ClipboardFormat()
         VStack(alignment: .leading, spacing: 12) {
             Text(title).font(.headline)
             Text(detail)

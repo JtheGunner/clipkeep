@@ -371,12 +371,12 @@ private final class ErrorLog: @unchecked Sendable {
         defer { temp.remove() }
         let database = try temp.open()
         let pasteboard = FakePasteboard()
-        let history = [
+        let clipboard = [
             CopyContext(appBundleID: "com.bitwarden.desktop"),
             CopyContext(appBundleID: "com.apple.Safari"),
         ]
         let poller = ClipboardPoller(
-            pasteboard: pasteboard, source: FakeSource(contexts: history),
+            pasteboard: pasteboard, source: FakeSource(contexts: clipboard),
             pipeline: CapturePipeline(store: ContentStore(database: database)))
         pasteboard.set(PasteboardSnapshot(changeCount: 2, text: "vault username"))
         #expect(poller.poll(now: base) == .skipped(.blockedApp))
@@ -387,12 +387,12 @@ private final class ErrorLog: @unchecked Sendable {
         defer { temp.remove() }
         let database = try temp.open()
         let pasteboard = FakePasteboard()
-        let history = [
+        let clipboard = [
             CopyContext(appBundleID: "com.example.editor", appName: "Editor"),
             CopyContext(appBundleID: "com.apple.Safari", appName: "Safari"),
         ]
         let poller = ClipboardPoller(
-            pasteboard: pasteboard, source: FakeSource(contexts: history),
+            pasteboard: pasteboard, source: FakeSource(contexts: clipboard),
             pipeline: CapturePipeline(store: ContentStore(database: database)))
         pasteboard.set(PasteboardSnapshot(changeCount: 2, text: "copied in the editor"))
         poller.poll(now: base)

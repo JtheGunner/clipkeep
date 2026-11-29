@@ -2,7 +2,7 @@ import ClipKnotCore
 import SwiftUI
 
 /// The pasteboards area: the pasteboards on the left, the entries of the selected one on the
-/// right. Entries are added to a pasteboard from the history.
+/// right. Entries are added to a pasteboard from the clipboard history.
 struct PasteboardsAreaView: View {
     @Bindable var model: PasteboardsModel
     @State private var request: Request?
@@ -52,7 +52,7 @@ struct PasteboardsAreaView: View {
             Button("Abbrechen", role: .cancel) {}
         } message: {
             Text(
-                "Die Einträge bleiben im Verlauf, sind aber nicht mehr vor dem automatischen Aufräumen geschützt und verlieren ihre Kürzel."
+                "Die Einträge bleiben in der Zwischenablage, sind aber nicht mehr vor dem automatischen Aufräumen geschützt und verlieren ihre Kürzel."
             )
         }
         .alert(
@@ -102,7 +102,7 @@ struct PasteboardsAreaView: View {
         } else if model.entries.isEmpty {
             ContentUnavailableView(
                 "Keine Einträge", systemImage: "tray",
-                description: Text("Füge Einträge im Verlauf über „Pasteboard“ hinzu."))
+                description: Text("Füge Einträge in der Zwischenablage über „Pasteboard“ hinzu."))
         } else {
             List(model.entries, id: \.contentID) { entry in
                 HStack {

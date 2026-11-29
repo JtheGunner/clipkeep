@@ -13,7 +13,7 @@ public struct QueueEntry: Sendable, Equatable, Identifiable {
 }
 
 /// The texts to paste one after another, for example to fill the fields of a form. In sequence
-/// mode every new copy is appended. Held in memory only: a queue is a working list, not history.
+/// mode every new copy is appended. Held in memory only: a queue is a working list, not clipboard history.
 /// Safe to use from any thread.
 public final class PasteQueue: @unchecked Sendable {
     /// Upper bound, so a forgotten sequence mode cannot grow the queue without limit.

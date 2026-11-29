@@ -1,7 +1,7 @@
 import Foundation
 
-/// What the history window searches in: everything, or one day, session or topic.
-public enum HistoryScope: Sendable, Equatable {
+/// What the clipboard history window searches in: everything, or one day, session or topic.
+public enum ClipboardScope: Sendable, Equatable {
     case all
     case day(Date)
     case session(Int64)
@@ -23,7 +23,7 @@ public enum HistoryScope: Sendable, Equatable {
 }
 
 /// One line of an entry list, from a session entry or a search hit.
-public struct HistoryRow: Sendable, Equatable {
+public struct ClipboardRow: Sendable, Equatable {
     public let contentID: Int64
     public let title: String
     private let info: String
@@ -60,8 +60,8 @@ public struct HistoryRow: Sendable, Equatable {
     }
 
     /// The same row after a pin or star change.
-    public func with(isPinned: Bool, isStarred: Bool) -> HistoryRow {
-        HistoryRow(
+    public func with(isPinned: Bool, isStarred: Bool) -> ClipboardRow {
+        ClipboardRow(
             contentID: contentID, title: title, info: info, kind: kind, preview: preview,
             isPinned: isPinned, isStarred: isStarred)
     }
@@ -79,14 +79,14 @@ public struct HistoryRow: Sendable, Equatable {
         self.isStarred = isStarred
     }
 
-    public init(entry: SessionEntry, format: HistoryFormat) {
+    public init(entry: SessionEntry, format: ClipboardFormat) {
         self.init(
             contentID: entry.contentID, text: entry.preview, kind: entry.kind,
             time: format.dateTime(entry.copiedAt), app: entry.appName, isPinned: entry.isPinned,
             isStarred: entry.isStarred)
     }
 
-    public init(hit: SearchHit, format: HistoryFormat) {
+    public init(hit: SearchHit, format: ClipboardFormat) {
         self.init(
             contentID: hit.contentID, text: hit.text, kind: hit.kind,
             time: format.dateTime(hit.lastCopiedAt), app: hit.lastAppName,

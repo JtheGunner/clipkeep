@@ -122,7 +122,7 @@ import Testing
         #expect(frame.height == 150)
     }
 
-    @Test func notesAreInvisibleToTheHistory() throws {
+    @Test func notesAreInvisibleToTheClipboard() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
         let content = ContentStore(database: fixture.database)

@@ -4,7 +4,7 @@ import os
 
 /// What the palette searches.
 enum PaletteMode {
-    case history
+    case clipboard
     case snippets
     case templates
     /// The paste queue, in paste order.
@@ -27,7 +27,7 @@ private final class PalettePanel: NSPanel {
 }
 
 /// The floating search palette: type to search, arrows to choose, Return to paste, Esc to close,
-/// Tab to switch between history, snippets and the paste queue, Command+Return to queue an
+/// Tab to switch between clipboard history, snippets and the paste queue, Command+Return to queue an
 /// entry, Command+Delete to delete a snippet or remove a queued entry.
 @MainActor
 final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataSource,
@@ -39,7 +39,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     private var rowHeight: CGFloat { Theme.rowHeight(Metrics.Row.palette) }
     private static let visibleRows: CGFloat = 8
 
-    private let history: any PaletteSource
+    private let clipboard: any PaletteSource
     private let snippets: any PaletteSource
     private let templates: any PaletteSource
     private let queueRows: any PaletteSource
@@ -59,12 +59,12 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     private let table = NSTableView()
     private var appearanceObserver: NSObjectProtocol?
     private var rows: [PaletteRow] = []
-    private(set) var mode: PaletteMode = .history
+    private(set) var mode: PaletteMode = .clipboard
     /// The user's custom filters, read each time the filter menu opens.
     var customFilters: () -> [CustomFilter] = { [] }
 
     init(
-        history: any PaletteSource, snippets: any PaletteSource, templates: any PaletteSource,
+        clipboard: any PaletteSource, snippets: any PaletteSource, templates: any PaletteSource,
         queue: PasteQueue,
         deleteSnippet: @escaping (Int64) throws -> Void,
         pasteControl: PasteControl, suggestions: PasteSuggestions? = nil,
@@ -74,7 +74,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         pasteCoordinator: PasteCoordinator = PasteCoordinator(
             writer: OwnCopyWriter(), system: SystemPaste())
     ) {
-        self.history = history
+        self.clipboard = clipboard
         self.snippets = snippets
         self.templates = templates
         self.queue = queue
@@ -179,7 +179,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         }
     }
 
-    func show(mode: PaletteMode = .history) {
+    func show(mode: PaletteMode = .clipboard) {
         if !isVisible { pasteTarget = Self.frontmostForeignTarget() }
         setMode(mode)
         field.stringValue = ""
@@ -218,7 +218,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
 
     private static func placeholder(for mode: PaletteMode) -> String {
         switch mode {
-        case .history: "Zwischenablage durchsuchen … (@Pasteboard filtert)"
+        case .clipboard: "Zwischenablage durchsuchen … (@Pasteboard filtert)"
         case .snippets: "Snippets durchsuchen …"
         case .templates: "Templates durchsuchen …"
         case .queue: "Warteschlange (⌥↑ ⌥↓ umordnen, ⌘⌫ entfernen)"
@@ -230,14 +230,14 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         field.placeholderString = Self.placeholder(for: mode)
     }
 
-    /// Cycles history, snippets, templates and queue. The query stays, so the same words search the
+    /// Cycles clipboard history, snippets, templates and queue. The query stays, so the same words search the
     /// next source (the queue ignores it).
     private func switchMode() {
         switch mode {
-        case .history: setMode(.snippets)
+        case .clipboard: setMode(.snippets)
         case .snippets: setMode(.templates)
         case .templates: setMode(.queue)
-        case .queue: setMode(.history)
+        case .queue: setMode(.clipboard)
         }
         reload(query: field.stringValue)
     }
@@ -250,7 +250,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         let now = Date()
         let source: any PaletteSource =
             switch mode {
-            case .history: history
+            case .clipboard: clipboard
             case .snippets: snippets
             case .templates: templates
             case .queue: queueRows
@@ -261,7 +261,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
             Self.logger.error("Search failed: \(String(describing: error), privacy: .public)")
             rows = []
         }
-        if mode == .history, query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        if mode == .clipboard, query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             let suggested = suggestedRows(now: now)
             let suggestedIDs = Set(suggested.map(\.contentID))
             rows = suggested + rows.filter { !suggestedIDs.contains($0.contentID) }
@@ -326,7 +326,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         let row = rows[index]
         let target = pasteTarget
         let restorePrevious = pasteControl.restoresClipboard
-        let loggedID = mode == .history ? rows[index].contentID : nil
+        let loggedID = mode == .clipboard ? rows[index].contentID : nil
         if row.isImage {
             // An image row's text is only its label, so the stored image is pasted instead. The
             // palette stays open when the image cannot be read.
@@ -371,7 +371,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         }
     }
 
-    /// The text of a history row with the formatting it was copied with. Rows of the other modes
+    /// The text of a clipboard history row with the formatting it was copied with. Rows of the other modes
     /// carry ids of snippets, templates or queue places, which must never be looked up as
     /// entries, and a filter changes the text, so formatting would no longer match it.
     private func pastedContent(
@@ -379,7 +379,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     )
         -> PasteContent
     {
-        guard mode == .history, filter == nil else { return .text(text) }
+        guard mode == .clipboard, filter == nil else { return .text(text) }
         do {
             let flavours = try loadFlavours(row.contentID)
             return flavours.isEmpty ? .text(text) : .richText(text, flavours)
@@ -412,7 +412,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         return nil
     }
 
-    /// `loggedID` is the history entry to record in the paste log for the suggestions, if any.
+    /// `loggedID` is the clipboard history entry to record in the paste log for the suggestions, if any.
     private func paste(
         _ content: PasteContent, into target: PasteTarget?, restorePrevious: Bool,
         loggedID: Int64? = nil
@@ -535,7 +535,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         }
     }
 
-    /// Command+Delete in snippet mode; in history mode it stays a text edit of the query.
+    /// Command+Delete in snippet mode; in clipboard history mode it stays a text edit of the query.
     private func handleKeyEquivalent(_ event: NSEvent) -> Bool {
         // `isARepeat` is only valid for key events.
         guard event.type == .keyDown else { return false }

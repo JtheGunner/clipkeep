@@ -6,7 +6,7 @@ import Testing
     @Test func allCasesAreInSidebarOrder() {
         #expect(
             AppArea.allCases == [
-                .history, .snippets, .notes, .pasteboards, .templates, .importer, .settings,
+                .clipboard, .snippets, .notes, .pasteboards, .templates, .importer, .settings,
             ])
         #expect(AppArea.allCases.last == .settings)
     }
@@ -37,7 +37,7 @@ import Testing
         #expect(AppArea.importer.rawValue == "import")
     }
 
-    @Test func defaultIsHistory() {
-        #expect(AppArea.default == .history)
+    @Test func defaultIsClipboard() {
+        #expect(AppArea.default == .clipboard)
     }
 }

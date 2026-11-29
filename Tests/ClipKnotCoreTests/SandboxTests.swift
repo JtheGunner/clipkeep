@@ -55,13 +55,13 @@ import Testing
         let database = try #require(
             try Sandbox(environment: [Sandbox.environmentKey: directory.path])
         ).openDatabase()
-        let history = try database.read { connection in
+        let clipboard = try database.read { connection in
             try connection.query("SELECT kind, text FROM contents") { ($0.text(0), $0.text(1)) }
         }
-        #expect(history.count == DemoData.copies.count + 1)
-        #expect(history.contains { $0.0 == ContentKind.image.rawValue })
-        #expect(history.contains { $0.0 == ContentKind.phone.rawValue })
-        #expect(history.contains { $0.0 == ContentKind.command.rawValue })
+        #expect(clipboard.count == DemoData.copies.count + 1)
+        #expect(clipboard.contains { $0.0 == ContentKind.image.rawValue })
+        #expect(clipboard.contains { $0.0 == ContentKind.phone.rawValue })
+        #expect(clipboard.contains { $0.0 == ContentKind.command.rawValue })
         let pasteboards = PasteboardStore(database: database)
         let work = try #require(try pasteboards.list().first { $0.name == "Arbeit" })
         let entries = try pasteboards.entries(in: work.id)

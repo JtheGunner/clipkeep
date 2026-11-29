@@ -54,17 +54,19 @@ import Testing
         let row = PaletteRow(hit: hit(text: "rgb(255, 136, 0)", kind: "color"), now: now)
         #expect(row.preview == .color(try #require(ColorSwatch(parsing: "#FF8800"))))
         #expect(row.subtitle.contains("Farbe · #FF8800"))
-        let history = HistoryRow(
-            hit: hit(text: "#f80", kind: "color"), format: HistoryFormat(now: now))
-        #expect(history.preview.colorHex == "#FF8800")
-        #expect(history.subtitle.contains("#FF8800"))
+        let clipboard = ClipboardRow(
+            hit: hit(text: "#f80", kind: "color"), format: ClipboardFormat(now: now))
+        #expect(clipboard.preview.colorHex == "#FF8800")
+        #expect(clipboard.subtitle.contains("#FF8800"))
     }
 
     @Test func anImageRowAsksForAThumbnail() {
         #expect(PaletteRow(hit: hit(text: "Bild PNG", kind: "image"), now: now).preview == .image)
         #expect(
-            HistoryRow(hit: hit(text: "Bild PNG", kind: "image"), format: HistoryFormat(now: now))
-                .preview == .image)
+            ClipboardRow(
+                hit: hit(text: "Bild PNG", kind: "image"), format: ClipboardFormat(now: now)
+            )
+            .preview == .image)
     }
 
     @Test func otherEntriesHaveNoPreview() {
@@ -78,8 +80,9 @@ import Testing
         #expect(row.suggested(because: []).preview == row.preview)
     }
 
-    @Test func historyRowKeepsItsPreviewAfterPinning() {
-        let row = HistoryRow(hit: hit(text: "#fff", kind: "color"), format: HistoryFormat(now: now))
+    @Test func clipboardRowKeepsItsPreviewAfterPinning() {
+        let row = ClipboardRow(
+            hit: hit(text: "#fff", kind: "color"), format: ClipboardFormat(now: now))
         #expect(row.with(isPinned: true, isStarred: false).preview == row.preview)
     }
 

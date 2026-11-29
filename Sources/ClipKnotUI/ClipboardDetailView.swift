@@ -2,8 +2,8 @@ import ClipKnotCore
 import SwiftUI
 
 /// The action buttons, the text of the shown entry and its details below.
-struct HistoryDetailView: View {
-    @Bindable var model: HistoryModel
+struct ClipboardDetailView: View {
+    @Bindable var model: ClipboardModel
     let onNewPasteboard: () -> Void
     let onExport: () -> Void
     @State private var asksAboutSnippetLanguage = false
@@ -24,13 +24,14 @@ struct HistoryDetailView: View {
             VSplitView {
                 card {
                     ReadOnlyTextView(
-                        text: model.detail.map(HistoryModel.displayedText) ?? model.emptyDetailText,
+                        text: model.detail.map(ClipboardModel.displayedText)
+                            ?? model.emptyDetailText,
                         monospaced: true)
                 }
                 .frame(minHeight: 80)
                 ReadOnlyTextView(
                     text: model.detail.map {
-                        HistoryModel.infoLines(
+                        ClipboardModel.infoLines(
                             for: $0, imageSize: $0.preview == .image ? imageSize : nil
                         ).joined(separator: "\n")
                     }
@@ -54,7 +55,7 @@ struct HistoryDetailView: View {
             Button("Abbrechen", role: .cancel) {}
         } message: {
             Text(
-                "Der Text wird als normaler Eintrag im Verlauf gespeichert, auch im Suchindex, und künftig nicht mehr gesichert."
+                "Der Text wird als normaler Zwischenablage-Eintrag gespeichert, auch im Suchindex, und künftig nicht mehr gesichert."
             )
         }
     }
