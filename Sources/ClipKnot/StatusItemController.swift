@@ -12,6 +12,11 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let pasteboardAccess: any PasteboardAccessProvider
     private let clipboardItem = NSMenuItem()
     private let snippetsItem = NSMenuItem()
+    /// One item per search palette; shown while its module is on.
+    private var paletteItems: [PaletteMenuEntry: NSMenuItem] = [:]
+    private let paletteSeparator = NSMenuItem.separator()
+    private var palette: PaletteController?
+    private var hotKeys: HotKeyRegistry?
     private let newNoteItem = NSMenuItem()
     private let showNotesItem = NSMenuItem()
     private let pauseItem = NSMenuItem()
@@ -47,6 +52,17 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.addItem(clipboardItem)
         menu.addItem(snippetsItem)
         menu.addItem(.separator())
+
+        for entry in PaletteMenuEntry.allCases {
+            let item = NSMenuItem()
+            configure(item, entry.title, "magnifyingglass", #selector(openPalette(_:)))
+            item.representedObject = entry
+            item.isHidden = true
+            paletteItems[entry] = item
+            menu.addItem(item)
+        }
+        paletteSeparator.isHidden = true
+        menu.addItem(paletteSeparator)
 
         configure(newNoteItem, "Neue Notiz", "note.text.badge.plus", #selector(createNote))
         configure(showNotesItem, "Alle Notizen anzeigen", "note.text", #selector(showAllNotes))
@@ -91,6 +107,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         let notesOn = modules?.isEnabled(.notes) ?? true
         for item in [newNoteItem, showNotesItem, notesSeparator] { item.isHidden = !notesOn }
         snippetsItem.isHidden = !(modules?.isEnabled(.snippets) ?? true)
+        updatePaletteItems()
         let paused = control?.isPaused ?? false
         pauseItem.title = paused ? "Aufnahme fortsetzen" : "Aufnahme pausieren"
         pauseItem.image = Symbols.image(paused ? "play" : "pause", nil)
@@ -105,11 +122,38 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         updateIcon()
     }
 
+    /// Shows the palette items whose module is on, each with the shortcut that opens it.
+    private func updatePaletteItems() {
+        guard palette != nil else { return }
+        let offered = PaletteMenuEntry.available(isEnabled: { modules?.isEnabled($0) ?? true })
+        paletteSeparator.isHidden = offered.isEmpty
+        for (entry, item) in paletteItems {
+            item.isHidden = !offered.contains(entry)
+            let shortcut = entry.shortcutAction.flatMap { hotKeys?.configuration.shortcut(for: $0) }
+            item.keyEquivalent = shortcut?.menuKeyCharacter ?? ""
+            item.keyEquivalentModifierMask = shortcut.map(Self.menuModifiers) ?? []
+        }
+    }
+
+    private static func menuModifiers(_ shortcut: KeyShortcut) -> NSEvent.ModifierFlags {
+        var flags: NSEvent.ModifierFlags = []
+        if shortcut.modifiers.contains(.control) { flags.insert(.control) }
+        if shortcut.modifiers.contains(.option) { flags.insert(.option) }
+        if shortcut.modifiers.contains(.shift) { flags.insert(.shift) }
+        if shortcut.modifiers.contains(.command) { flags.insert(.command) }
+        return flags
+    }
+
     /// Enables the pause item once the database is open.
     func attach(control: CaptureControl) {
         self.control = control
         pauseItem.isEnabled = true
         updateIcon()
+    }
+
+    func attach(palette: PaletteController, hotKeys: HotKeyRegistry) {
+        self.palette = palette
+        self.hotKeys = hotKeys
     }
 
     func attach(modules: ModuleSwitches) {
@@ -137,6 +181,18 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     @objc private func openSnippets() {
         DispatchQueue.main.async { [mainWindow] in mainWindow.show(.snippets) }
+    }
+
+    @objc private func openPalette(_ sender: NSMenuItem) {
+        guard let entry = sender.representedObject as? PaletteMenuEntry else { return }
+        let mode: PaletteMode =
+            switch entry {
+            case .clipboard: .clipboard
+            case .snippets: .snippets
+            case .templates: .templates
+            case .queue: .queue
+            }
+        DispatchQueue.main.async { [palette] in palette?.show(mode: mode) }
     }
 
     @objc private func openSettings() {

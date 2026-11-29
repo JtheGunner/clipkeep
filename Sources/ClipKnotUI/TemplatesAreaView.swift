@@ -16,6 +16,7 @@ struct TemplatesAreaView: View {
         }
         .toolbar {
             ToolbarItemGroup {
+                HelpButton(text: HelpTexts.templatesHelp)
                 Button("Neues Template", systemImage: "plus") { model.startNew() }
                 Button("Löschen", systemImage: "trash") { confirmsDeletion = true }
                     .disabled(!model.canDelete)
@@ -39,6 +40,12 @@ struct TemplatesAreaView: View {
             empty: .templates
         ) { template in
             AreaListRowContent(leading: .symbol("doc.text"), title: template.name)
+        } menu: { template in
+            // The menu acts on the clicked row, which may not be the selected one.
+            EntryDeleteMenuButton {
+                model.select(template.id)
+                confirmsDeletion = true
+            }
         }
     }
 
@@ -48,23 +55,14 @@ struct TemplatesAreaView: View {
                 .font(AreaFont.detail)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            TextField("Name", text: $model.name)
-                .textFieldStyle(.roundedBorder)
-                .accessibilityLabel("Name")
-            TextEditor(text: $model.body)
-                .font(AreaFont.code)
-                .scrollContentBackground(.hidden)
-                .padding(4)
-                .areaCard()
-                .accessibilityLabel("Text")
+            InputField(text: $model.name, prompt: "Name")
+            InputTextArea(text: $model.body, accessibilityTitle: "Text")
             Text(HelpTexts.templateFields)
                 .font(AreaFont.detail)
                 .foregroundStyle(.secondary)
             HStack {
                 if let message = model.message {
-                    Text(message)
-                        .font(AreaFont.detail)
-                        .foregroundStyle(.red)
+                    ToneLabel(tone: .failure, text: message)
                 }
                 Spacer()
                 Button("Speichern") { model.save() }

@@ -45,27 +45,26 @@ struct AreaEmptyState: View, Equatable {
 }
 
 /// The list column shared by the areas with a list on the left and a detail on the right: one
-/// row layout, one spacing and one selection, so the notes, pasteboards and templates look alike.
-/// While there are no items the list shows its empty state.
-struct AreaList<Item, ID: Hashable, Accessory: View>: View {
+/// row layout (EntryRowLayout with the shared EntryRowMetrics), one selection and one row context
+/// menu, so the notes, pasteboards and templates look alike. While there are no items the list
+/// shows its empty state.
+struct AreaList<Item, ID: Hashable, Accessory: View, MenuItems: View>: View {
     let items: [Item]
     let id: KeyPath<Item, ID>
     @Binding var selection: ID?
     let empty: AreaEmptyState
     let content: (Item) -> AreaListRowContent
     let accessory: (Item) -> Accessory
+    let menu: (Item) -> MenuItems
 
-    static var rowSpacing: CGFloat { 8 }
+    /// Side of the colour dot of a note; it sits centred in the shared icon column.
     static var dotSize: CGFloat { 12 }
-    static var symbolWidth: CGFloat { 20 }
-    static var rowPadding: CGFloat { 2 }
-    /// Every row is as high as one with a title and a subtitle, so rows without a subtitle match.
-    static var minimumRowHeight: CGFloat { 34 }
 
     init(
         items: [Item], id: KeyPath<Item, ID>, selection: Binding<ID?>, empty: AreaEmptyState,
         content: @escaping (Item) -> AreaListRowContent,
-        @ViewBuilder accessory: @escaping (Item) -> Accessory
+        @ViewBuilder accessory: @escaping (Item) -> Accessory,
+        @ViewBuilder menu: @escaping (Item) -> MenuItems
     ) {
         self.items = items
         self.id = id
@@ -73,6 +72,7 @@ struct AreaList<Item, ID: Hashable, Accessory: View>: View {
         self.empty = empty
         self.content = content
         self.accessory = accessory
+        self.menu = menu
     }
 
     var body: some View {
@@ -80,6 +80,7 @@ struct AreaList<Item, ID: Hashable, Accessory: View>: View {
             ForEach(items, id: id) { item in
                 row(for: item)
                     .tag(item[keyPath: id])
+                    .contextMenu { menu(item) }
             }
         }
         .overlay {
@@ -89,22 +90,23 @@ struct AreaList<Item, ID: Hashable, Accessory: View>: View {
 
     private func row(for item: Item) -> some View {
         let row = content(item)
-        return HStack(spacing: Self.rowSpacing) {
+        return EntryRowLayout {
             leading(row.leading)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(row.title).lineLimit(1)
-                if let subtitle = row.subtitle {
-                    Text(subtitle)
-                        .font(AreaFont.detail)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+        } content: {
+            HStack(spacing: EntryRowMetrics.spacing) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(row.title).lineLimit(1)
+                    if let subtitle = row.subtitle {
+                        Text(subtitle)
+                            .font(AreaFont.detail)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
                 }
+                Spacer(minLength: 0)
+                accessory(item)
             }
-            Spacer(minLength: 0)
-            accessory(item)
         }
-        .padding(.vertical, Self.rowPadding)
-        .frame(minHeight: Self.minimumRowHeight, alignment: .leading)
     }
 
     @ViewBuilder private func leading(_ leading: AreaListLeading) -> some View {
@@ -114,7 +116,6 @@ struct AreaList<Item, ID: Hashable, Accessory: View>: View {
         case .symbol(let name):
             Image(systemName: name)
                 .foregroundStyle(.secondary)
-                .frame(width: Self.symbolWidth)
         case .dot(let color):
             Circle()
                 .fill(color)
@@ -127,10 +128,23 @@ struct AreaList<Item, ID: Hashable, Accessory: View>: View {
 extension AreaList where Accessory == EmptyView {
     init(
         items: [Item], id: KeyPath<Item, ID>, selection: Binding<ID?>, empty: AreaEmptyState,
-        content: @escaping (Item) -> AreaListRowContent
+        content: @escaping (Item) -> AreaListRowContent,
+        @ViewBuilder menu: @escaping (Item) -> MenuItems
     ) {
-        self.init(items: items, id: id, selection: selection, empty: empty, content: content) { _ in
-            EmptyView()
-        }
+        self.init(
+            items: items, id: id, selection: selection, empty: empty, content: content,
+            accessory: { _ in EmptyView() }, menu: menu)
+    }
+}
+
+extension AreaList where MenuItems == EmptyView {
+    init(
+        items: [Item], id: KeyPath<Item, ID>, selection: Binding<ID?>, empty: AreaEmptyState,
+        content: @escaping (Item) -> AreaListRowContent,
+        @ViewBuilder accessory: @escaping (Item) -> Accessory
+    ) {
+        self.init(
+            items: items, id: id, selection: selection, empty: empty, content: content,
+            accessory: accessory, menu: { _ in EmptyView() })
     }
 }

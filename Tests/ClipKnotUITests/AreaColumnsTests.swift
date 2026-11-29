@@ -50,23 +50,16 @@ struct PasteboardCountLabelTests {
 @Suite("Area list")
 struct AreaListTests {
     private struct Item { let id: Int64 }
-    private typealias PlainList = AreaList<Item, Int64, EmptyView>
+    private typealias PlainList = AreaList<Item, Int64, EmptyView, EmptyView>
 
-    @Test func rowMetricsAreSharedByEveryArea() {
-        #expect(PlainList.rowSpacing == 8)
-        #expect(PlainList.rowPadding == 2)
-        #expect(PlainList.dotSize == 12)
-        #expect(PlainList.symbolWidth == 20)
+    @Test func theDotFitsTheSharedIconColumn() {
+        #expect(PlainList.dotSize <= EntryRowMetrics.iconSide)
     }
 
     @Test func aRowHasNoSubtitleUnlessGiven() {
         let row = AreaListRowContent(title: "Title")
         #expect(row.subtitle == nil)
         #expect(row.leading == .none)
-    }
-
-    @Test func rowsHaveOneMinimumHeight() {
-        #expect(PlainList.minimumRowHeight == 34)
     }
 
     @Test func theNotesEmptyStateSaysWhetherLoadingFailed() {

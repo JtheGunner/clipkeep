@@ -45,6 +45,7 @@ public struct FilterEditorView: View {
                             }
                         }
                         .tag(entry)
+                        .contextMenu { rowMenu(for: entry) }
                     }
                 }
             }
@@ -52,9 +53,27 @@ public struct FilterEditorView: View {
         .searchable(text: $model.search, placement: .sidebar, prompt: "Filter suchen")
         .toolbar {
             ToolbarItemGroup {
+                HelpButton(text: HelpTexts.filters)
                 Button("Neuer Filter", systemImage: "plus") { model.startNew() }
                 Button("Importieren …", systemImage: "square.and.arrow.down") { importFile() }
                 Button("Exportieren …", systemImage: "square.and.arrow.up") { exportFile() }
+            }
+        }
+    }
+
+    /// The menu of a filter row, acting on the clicked filter: a built-in one can be copied, a
+    /// custom one deleted, as in the footer of the editor.
+    @ViewBuilder private func rowMenu(for entry: FilterListEntry) -> some View {
+        switch entry {
+        case .builtIn:
+            EntryMenuButton(title: "Als eigenen Filter kopieren", systemImage: "doc.on.doc") {
+                model.select(entry)
+                model.duplicate()
+            }
+        case .custom:
+            EntryDeleteMenuButton {
+                model.select(entry)
+                confirmsDeletion = true
             }
         }
     }
@@ -68,15 +87,15 @@ public struct FilterEditorView: View {
                     .font(AreaFont.detail)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                TextField("Name", text: $model.name)
+                InputField(text: $model.name, prompt: "Name")
                     .disabled(model.isReadOnly)
                 HStack {
-                    TextField("Gruppe", text: $model.group)
-                    TextField("Kürzel", text: $model.shortcut)
+                    InputField(text: $model.group, prompt: "Gruppe")
+                    InputField(text: $model.shortcut, prompt: "Kürzel")
                 }
                 .disabled(model.isReadOnly)
                 if let conflict = model.shortcutConflict {
-                    Text(conflict).font(AreaFont.detail).foregroundStyle(.red)
+                    ToneLabel(tone: .warning, text: conflict)
                 }
                 stepsEditor
                 previewPane
@@ -103,10 +122,10 @@ public struct FilterEditorView: View {
                     .labelsHidden()
                     .frame(width: 190)
                     if step.kind == FilterStepDraft.replaceKind {
-                        TextField("Suchen", text: $step.first)
-                        TextField("Ersetzen durch", text: $step.second)
+                        InputField(text: $step.first, prompt: "Suchen")
+                        InputField(text: $step.second, prompt: "Ersetzen durch")
                     } else if step.hasParameters {
-                        TextField("Text", text: $step.first)
+                        InputField(text: $step.first, prompt: "Text")
                     } else {
                         Spacer()
                     }
@@ -134,24 +153,27 @@ public struct FilterEditorView: View {
         return HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading) {
                 Text("Before").font(AreaFont.heading)
-                TextEditor(text: $model.sample)
-                    .font(AreaFont.code)
-                    .frame(minHeight: 120)
-                    .accessibilityLabel("Beispieltext vorher")
+                InputTextArea(
+                    text: $model.sample, accessibilityTitle: "Beispieltext vorher",
+                    minHeight: 120)
                 if result.isTruncated {
-                    Text("Die Vorschau nutzt nur die ersten 20 000 Zeichen.")
-                        .font(AreaFont.detail)
-                        .foregroundStyle(.secondary)
+                    ToneLabel(
+                        tone: .info, text: "Die Vorschau nutzt nur die ersten 20 000 Zeichen.")
                 }
             }
             VStack(alignment: .leading) {
                 Text("After").font(AreaFont.heading)
                 ScrollView {
-                    Text(result.error ?? result.text)
-                        .foregroundStyle(result.error == nil ? Color.primary : Color.red)
-                        .font(AreaFont.code)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if let error = result.error {
+                        ToneLabel(tone: .failure, text: error, font: AreaFont.code)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    } else {
+                        Text(result.text)
+                            .font(AreaFont.code)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
                 .frame(minHeight: 120)
                 .accessibilityLabel("Ergebnis nachher")
@@ -162,9 +184,7 @@ public struct FilterEditorView: View {
     private var footer: some View {
         HStack {
             if let message = model.message {
-                Text(message)
-                    .font(AreaFont.detail)
-                    .foregroundStyle(model.messageIsError ? Color.red : Color.secondary)
+                ToneLabel(tone: model.messageIsError ? .failure : .info, text: message)
             }
             Spacer()
             if model.isReadOnly {

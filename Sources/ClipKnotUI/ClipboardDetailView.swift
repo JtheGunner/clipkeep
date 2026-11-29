@@ -8,7 +8,7 @@ struct ClipboardDetailView: View {
     @State private var imageSize: PixelSize?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: AreaSpacing.section) {
             buttons
             if let detail = model.detail, detail.preview != .none {
                 EntryPreviewView(
@@ -17,7 +17,7 @@ struct ClipboardDetailView: View {
                     maxPixel: 1_600, onPixelSize: { imageSize = $0 }
                 )
                 .frame(height: 200)
-                .padding(.horizontal, 12)
+                .padding(.horizontal, AreaSpacing.inset)
             }
             VSplitView {
                 card {
@@ -27,19 +27,17 @@ struct ClipboardDetailView: View {
                         monospaced: true)
                 }
                 .frame(minHeight: 80)
-                ReadOnlyTextView(
-                    text: model.detail.map {
-                        ClipboardModel.infoLines(
-                            for: $0, imageSize: $0.preview == .image ? imageSize : nil
-                        ).joined(separator: "\n")
-                    }
-                        ?? "",
-                    monospaced: false
-                )
-                .frame(minHeight: 60, idealHeight: 150)
+                if let detail = model.detail {
+                    DetailInfoView(
+                        info: DetailInfo(
+                            entry: detail, imageSize: detail.preview == .image ? imageSize : nil)
+                    )
+                    .padding(.top, AreaSpacing.section)
+                    .frame(minHeight: 80, idealHeight: 180)
+                }
             }
         }
-        .padding(.top, 8)
+        .padding(.top, AreaSpacing.paneTop)
     }
 
     private var buttons: some View {
@@ -48,12 +46,12 @@ struct ClipboardDetailView: View {
                 model: model, state: model.detailActionState, handlers: handlers)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 12)
+        .padding(.horizontal, AreaSpacing.inset)
     }
 
     private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         content()
             .areaCard(.quaternary.opacity(0.5))
-            .padding(.horizontal, 12)
+            .padding(.horizontal, AreaSpacing.inset)
     }
 }
