@@ -23,50 +23,27 @@ enum Metrics {
     }
 
     enum Row {
-        static let entry: CGFloat = 44
-        static let session: CGFloat = 40
-        static let day: CGFloat = 28
         static let palette: CGFloat = 44
     }
 
     enum Control {
         /// Side of the box every sidebar icon sits in.
         static let icon: CGFloat = 20
-        /// Side of the box of a row's disclosure chevron.
-        static let disclosure: CGFloat = 12
         /// Height of the palette's search field.
         static let paletteField: CGFloat = 28
     }
 
     enum Pane {
-        static let outlineMinWidth: CGFloat = 272
-        static let outlineMaxWidth: CGFloat = 400
-        /// Moves a parent row (day, topic, "Alle Einträge") left of the cell's edge.
-        static let parentInset: CGFloat = -4
-        /// Gap between a child row's icon and its text; a little tighter than a parent's.
-        static let childIconGap: CGFloat = 6
         static let parentIconSize: CGFloat = 15
-        static let childIconSize: CGFloat = 13
-        static let listMinHeight: CGFloat = 120
-        /// The list pane with its header, so the header never reaches the toolbar.
-        static let listPaneMinHeight: CGFloat = 200
-        static let infoHeight: CGFloat = 152
-        static let infoMinHeight: CGFloat = 80
-        static let textMinHeight: CGFloat = 80
         static let sampleMinHeight: CGFloat = 180
     }
 
     enum Window {
-        static let history = NSSize(width: 1_100, height: 680)
-        static let historyMin = NSSize(width: 800, height: 480)
         static let importer = NSSize(width: 640, height: 520)
         static let importerMin = NSSize(width: 520, height: 400)
         static let settings = NSSize(width: 360, height: 220)
         static let paletteWidth: CGFloat = 640
     }
-
-    /// Inner margin of the read-only text views.
-    static let textInset = NSSize(width: Space.xs, height: Space.s)
 
     /// Inner margin of the text in a card.
     static let cardTextInset = NSSize(width: Space.m, height: Space.s)
@@ -163,13 +140,8 @@ enum Typography {
     static var sectionTitle: NSFont { NSFont.boldSystemFont(ofSize: size(13)) }
     static var detail: NSFont { NSFont.systemFont(ofSize: size(12)) }
     static var caption: NSFont { NSFont.systemFont(ofSize: size(11)) }
-    static var mono: NSFont { NSFont.monospacedSystemFont(ofSize: size(12), weight: .regular) }
     static var monoSmall: NSFont {
         NSFont.monospacedSystemFont(ofSize: size(11), weight: .regular)
-    }
-
-    static func title(weight: NSFont.Weight = .regular) -> NSFont {
-        .systemFont(ofSize: size(13), weight: weight)
     }
 }
 

@@ -1,0 +1,325 @@
+import AppKit
+import ClipKnotCore
+import Foundation
+
+/// Actions on the shown entry and on the sidebar: pin, star, delete, copy, export, secrets,
+/// snippets, pasteboards and topics.
+extension HistoryModel {
+    // MARK: - Button states
+
+    public var isSecretEntry: Bool { detail?.kind == ContentKind.secret.rawValue }
+    public var canCopy: Bool { detail != nil && !isSecretEntry }
+    public var hasParkedSecret: Bool { parkedSecret != nil && parkedSecret?.state != .lost }
+
+    var exportScope: ExportScope? {
+        switch selectedItem {
+        case .all: nil
+        case .day(let date): .day(date)
+        case .session(let id): .session(id)
+        case .topic(let id): .topic(id)
+        }
+    }
+
+    public var canExport: Bool { exportScope != nil && !isExporting }
+
+    // MARK: - Pin, star, delete
+
+    public func togglePinned() {
+        guard let detail else { return }
+        let pinned = !detail.isPinned
+        guard run({ try actions.setPinned(pinned, contentID: detail.contentID) }) else { return }
+        refreshRows(of: detail.contentID, isPinned: pinned, isStarred: detail.isStarred)
+    }
+
+    public func toggleStarred() {
+        guard let detail else { return }
+        let starred = !detail.isStarred
+        guard run({ try actions.setStarred(starred, contentID: detail.contentID) }) else { return }
+        refreshRows(of: detail.contentID, isPinned: detail.isPinned, isStarred: starred)
+    }
+
+    public func deleteSelected() {
+        guard let detail, run({ try actions.delete(contentID: detail.contentID) }) else { return }
+        // The entry may stand in the list more than once, one row per copy.
+        rowsRemoving(contentID: detail.contentID)
+        selectedRowID = nil
+        showNoDetail()
+        lastDeletedID = detail.contentID
+    }
+
+    public func undoDelete() {
+        guard let id = lastDeletedID, run({ try actions.restore(contentID: id) }) else { return }
+        lastDeletedID = nil
+        reloadRows()
+    }
+
+    /// Updates the rows and the detail in place, so the list keeps its place.
+    private func refreshRows(of contentID: Int64, isPinned: Bool, isStarred: Bool) {
+        replaceRows { entry in
+            entry.row.contentID == contentID
+                ? EntryRow(
+                    id: entry.id, row: entry.row.with(isPinned: isPinned, isStarred: isStarred))
+                : entry
+        }
+        showDetail(contentID: contentID)
+    }
+
+    func run(_ action: () throws -> Bool) -> Bool {
+        do {
+            return try action()
+        } catch {
+            Self.logger.error("Action failed: \(String(describing: error), privacy: .public)")
+            return false
+        }
+    }
+
+    // MARK: - Copy
+
+    /// Puts the shown entry back on the pasteboard. Returns false when nothing could be written.
+    @discardableResult
+    public func copySelected() -> Bool {
+        guard let detail, !isSecretEntry else { return false }
+        guard detail.kind == ContentKind.image.rawValue else {
+            // The formatting the text was copied with goes along; without it, the plain text.
+            let flavours = (try? services.loadFlavours(detail.contentID)) ?? [:]
+            return services.copyWriter.copy(detail.text, flavours: flavours)
+        }
+        // An image entry's text is only its label: the stored image goes on the pasteboard.
+        do {
+            guard let image = try services.loadImage(detail.contentID) else { return false }
+            return services.copyWriter.copyImage(image)
+        } catch {
+            return false
+        }
+    }
+
+    // MARK: - Export
+
+    /// Exports the selected day, session or topic into `directory`. The document is built and
+    /// written off the main thread; a large export would freeze the window.
+    public func export(to directory: URL) {
+        guard let scope = exportScope, !isExporting else { return }
+        isExporting = true
+        exportNote = "Export läuft …"
+        let exporter = exporter
+        Task { [weak self] in
+            let result = await Task.detached(priority: .userInitiated) {
+                Result<(MarkdownDocument, URL)?, Error> {
+                    guard let document = try exporter.export(scope) else { return nil }
+                    return (document, try MarkdownExporter.write(document, to: directory))
+                }
+            }.value
+            self?.finishExport(result)
+        }
+    }
+
+    func finishExport(_ result: Result<(MarkdownDocument, URL)?, Error>) {
+        isExporting = false
+        switch result {
+        case .success(nil):
+            exportNote = "Nichts zu exportieren."
+        case .success(let (document, url)?):
+            exportNote =
+                "Exportiert: \(url.lastPathComponent) (\(document.entryCount) Einträge"
+                + (document.withheldSecrets > 0
+                    ? ", \(document.withheldSecrets) Secrets nicht exportiert" : "") + ")"
+            onExported(url)
+        case .failure(let error):
+            Self.logger.error("Export failed: \(String(describing: error), privacy: .public)")
+            exportNote = "Export fehlgeschlagen: \(error.localizedDescription)"
+        }
+    }
+
+    // MARK: - Secrets
+
+    /// Copies the secret behind the shown placeholder to the clipboard, fetching it from
+    /// Bitwarden if it no longer sits in the Keychain.
+    public func fetchSecret() {
+        guard let parked = parkedSecret, !isWorkingOnSecret, let bitwarden = services.bitwarden
+        else { return }
+        let copyWriter = services.copyWriter
+        runSecretAction(working: "Secret wird abgerufen …") {
+            let value = try await bitwarden.retrieve(secretID: parked.id)
+            copyWriter.copySecret(value)
+            return "Secret in die Zwischenablage kopiert (wird nach 60 Sekunden entfernt)."
+        }
+    }
+
+    /// Turns the placeholder back into a normal entry; the caller has asked before.
+    public func markNotSecret() {
+        guard let parked = parkedSecret, !isWorkingOnSecret, let bitwarden = services.bitwarden
+        else { return }
+        let contentID = detail?.contentID
+        runSecretAction(working: "Wird zurückgestellt …") {
+            try await bitwarden.markNotSecret(id: parked.id)
+            return "Als normaler Eintrag gespeichert."
+        } then: { [weak self] in
+            // The placeholder text changed; reload what is shown.
+            self?.reloadRows()
+            if let contentID { self?.showDetail(contentID: contentID) }
+        }
+    }
+
+    private func runSecretAction(
+        working: String, _ action: @escaping @Sendable () async throws -> String,
+        then reload: (@MainActor () -> Void)? = nil
+    ) {
+        isWorkingOnSecret = true
+        secretNote = working
+        Task { [weak self] in
+            let message: String
+            do {
+                message = try await action()
+            } catch {
+                Self.logger.error(
+                    "Secret action failed: \(String(describing: error), privacy: .public)")
+                message = Self.secretFailureText(error)
+            }
+            self?.isWorkingOnSecret = false
+            reload?()
+            self?.secretNote = message
+        }
+    }
+
+    static func secretFailureText(_ error: Error) -> String {
+        if let error = error as? BitwardenError {
+            switch error {
+            case .locked, .loggedOut:
+                return "Bitwarden ist gesperrt: im Menü unter „Bitwarden“ entsperren."
+            case .notInstalled: return "Bitwarden-CLI („bw“) ist nicht installiert."
+            case .offline: return "Keine Verbindung zu Bitwarden."
+            case .busy: return "Eine Übertragung läuft gerade, bitte gleich nochmal versuchen."
+            default: return "Bitwarden hat nicht geantwortet."
+            }
+        }
+        if error as? ParkingError != nil {
+            return "Das Secret ist nicht mehr auffindbar."
+        }
+        return "Aktion fehlgeschlagen."
+    }
+
+    // MARK: - Snippets
+
+    /// Stores the shown entry as a snippet. Returns true when the language is not recognised and
+    /// the caller has to ask for one and call again with it. A single entry is small enough to
+    /// anonymise on the main thread.
+    @discardableResult
+    public func saveAsSnippet(language: SnippetLanguage? = nil) -> Bool {
+        guard let detail, let promoter = services.promoter else { return false }
+        do {
+            let outcome = try promoter.promote(contentID: detail.contentID, language: language)
+            if outcome == .needsLanguage { return true }
+            snippetNote = Self.snippetNoteText(outcome)
+        } catch {
+            Self.logger.error("Promotion failed: \(String(describing: error), privacy: .public)")
+            snippetNote = "Snippet konnte nicht gespeichert werden."
+        }
+        return false
+    }
+
+    static func snippetNoteText(_ outcome: PromotionOutcome) -> String {
+        switch outcome {
+        case .stored: "Als Snippet gespeichert."
+        case .needsLanguage: ""
+        case .unavailable: "Der Eintrag ist nicht mehr verfügbar."
+        case .tooLarge: "Der Eintrag ist zu gross für ein Snippet."
+        case .residualSecret:
+            "Nicht gespeichert: der Text enthält nach dem Anonymisieren noch ein mögliches Secret."
+        }
+    }
+
+    // MARK: - Pasteboards
+
+    /// Adds the shown entry to the pasteboard, or removes it when it is in it.
+    public func togglePasteboard(_ board: NamedPasteboard) {
+        guard let detail else { return }
+        do {
+            if pasteboardMemberships.contains(board.id) {
+                try pasteboards.remove(contentID: detail.contentID, from: board.id)
+            } else {
+                try pasteboards.add(contentID: detail.contentID, to: board.id)
+            }
+        } catch {
+            Self.logger.error("Pasteboard failed: \(String(describing: error), privacy: .public)")
+        }
+        pasteboardChanged()
+    }
+
+    /// Creates a pasteboard and adds the shown entry to it. Returns the reason when it fails,
+    /// so the sheet can show it.
+    public func createPasteboardForSelected(name: String) -> String? {
+        guard let detail else { return nil }
+        do {
+            let board = try pasteboards.create(name: name)
+            try pasteboards.add(contentID: detail.contentID, to: board.id)
+        } catch PasteboardError.nameTaken {
+            return "Ein Pasteboard mit diesem Namen gibt es schon."
+        } catch PasteboardError.emptyName {
+            return "Der Name darf nicht leer sein."
+        } catch {
+            Self.logger.error("Pasteboard failed: \(String(describing: error), privacy: .public)")
+            return "Das Pasteboard konnte nicht angelegt werden."
+        }
+        pasteboardChanged()
+        return nil
+    }
+
+    private func pasteboardChanged() {
+        reloadPasteboardChoices()
+        reloadPasteboardMemberships()
+        if pasteboardFilterID != nil { reloadRows() }
+    }
+
+    // MARK: - Topics
+
+    /// The topics a session or topic can move to. Nil, with a note, when there is none or they
+    /// cannot be read.
+    public func topicChoices(excluding excluded: [Int64]) -> [TopicSummary]? {
+        let choices: [TopicSummary]
+        do {
+            choices = try topics.topics(limit: 200).filter { !excluded.contains($0.id) }
+        } catch {
+            exportNote = "Themen konnten nicht geladen werden."
+            return nil
+        }
+        guard !choices.isEmpty else {
+            exportNote = "Es gibt kein anderes Thema."
+            return nil
+        }
+        return choices
+    }
+
+    /// The topic of a session, so the move dialog can leave it out.
+    public func topicID(ofSession sessionID: Int64) -> Int64? {
+        (try? topics.topic(ofSession: sessionID))?.topicID
+    }
+
+    public func renameTopic(_ id: Int64, to label: String) {
+        applyTopicChange { try topics.rename(topic: id, to: label) }
+    }
+
+    public func mergeTopic(_ id: Int64, into target: Int64) {
+        applyTopicChange { try topics.merge(topic: id, into: target) }
+    }
+
+    public func moveSession(_ id: Int64, toTopic target: Int64) {
+        applyTopicChange { try topics.assign(sessionID: id, toTopic: target) }
+    }
+
+    public func splitSession(_ id: Int64) {
+        applyTopicChange { try topics.splitOff(sessionID: id) != nil }
+    }
+
+    /// Runs a topic change and refreshes the sidebar; says so when nothing changed.
+    private func applyTopicChange(_ change: () throws -> Bool) {
+        do {
+            let changed = try change()
+            exportNote = changed ? "" : "Das Thema gibt es nicht mehr."
+            topicSessions = [:]
+            refreshKeepingView()
+        } catch {
+            Self.logger.error("Topic change failed: \(String(describing: error), privacy: .public)")
+            exportNote = "Änderung konnte nicht gespeichert werden."
+        }
+    }
+}

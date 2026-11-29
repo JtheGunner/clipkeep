@@ -79,7 +79,6 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let importItem = NSMenuItem()
     private let removeImportItem = NSMenuItem()
     private var importer: ImportWindowController?
-    private var history: HistoryWindowController?
     private let exceptionsItem = NSMenuItem()
     private var secrets: SecretParker?
     private var control: CaptureControl?
@@ -773,8 +772,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         mainWindow.show(mainWindow.state.selectedArea)
     }
 
-    func attach(history: HistoryWindowController) {
-        self.history = history
+    /// The history area can read the database once it is open.
+    func enableHistory() {
         historyItem.isEnabled = true
     }
 
@@ -793,7 +792,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     @objc private func openHistory() {
-        DispatchQueue.main.async { [history] in history?.show() }
+        DispatchQueue.main.async { [mainWindow] in mainWindow.show(.history) }
     }
 
     @objc private func openPalette() {
