@@ -34,7 +34,7 @@ struct PasteboardsAreaView: View {
             entries
         }
         .toolbar {
-            ToolbarItemGroup {
+            AreaToolbar {
                 Button("Neues Pasteboard", systemImage: "plus") { open(.create) }
                 Button("Umbenennen", systemImage: "pencil") {
                     if let board = selectedBoard { open(.rename(current: board.name)) }

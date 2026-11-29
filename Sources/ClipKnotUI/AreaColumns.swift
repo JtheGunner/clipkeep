@@ -146,7 +146,6 @@ private struct ResizeHandle: View {
 struct ToolbarSearchField: View {
     @Binding var text: String
     let prompt: String
-    var width: CGFloat = 240
     @FocusState private var isFocused: Bool
 
     var body: some View {
@@ -167,7 +166,7 @@ struct ToolbarSearchField: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
-        .frame(width: width)
+        .frame(minWidth: 120, idealWidth: 200, maxWidth: 200)
         .background(.quaternary.opacity(0.5), in: Capsule())
         .background {
             // ⌘F reaches the field like it does for the system search field.
