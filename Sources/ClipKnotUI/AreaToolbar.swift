@@ -119,8 +119,12 @@ extension AreaToolbar where Actions == EmptyView {
 }
 
 extension View {
-    /// Gives a toolbar picker the width every area uses.
+    /// Gives a toolbar picker the width every area uses, the same horizontal inset as the search
+    /// field, and truncates long titles with an ellipsis instead of running into the edge.
     func areaToolbarPicker() -> some View {
-        frame(maxWidth: AreaToolbar<EmptyView, EmptyView>.pickerWidth)
+        lineLimit(1)
+            .truncationMode(.tail)
+            .padding(.horizontal, InputMetrics.horizontalInset)
+            .frame(maxWidth: AreaToolbar<EmptyView, EmptyView>.pickerWidth)
     }
 }
