@@ -125,7 +125,9 @@ enum MarkupText {
                     case "par", "line": result.append("\n")
                     case "tab": result.append("\t")
                     case "uc":
-                        fallbackLength = Int(number).map { max($0, 0) } ?? 1
+                        // Clamped to the source length: a huge value must not overflow the
+                        // index arithmetic below.
+                        fallbackLength = min(max(Int(number) ?? 1, 0), characters.count)
                     case "u":
                         if let value = Int32(number) {
                             let code = value < 0 ? Int(value) + 65_536 : Int(value)

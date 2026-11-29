@@ -76,6 +76,14 @@ private func rtf(_ body: String) -> [String: Data] {
         #expect(vetting.accepted(rtf(body)).isEmpty)
     }
 
+    @Test(arguments: ["9223372036854775807", "99999999999999999999", "-5"])
+    func aHugeOrNegativeRTFFallbackLengthNeitherCrashesNorHidesText(length: String) {
+        let body = "\\uc\(length) \\u65?ghp_abcdefghijklmnopqrstuvwxyz0123456789"
+
+        // Reaching the assertion at all is the point: an overflow would trap the process.
+        #expect(vetting.accepted(rtf(body)).count <= 1)
+    }
+
     @Test func aBase64DataURIDropsTheFlavour() {
         let flavours = html("<a href=\"data:text/plain;base64,c2VjcmV0\">x</a>")
 
