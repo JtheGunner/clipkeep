@@ -25,9 +25,7 @@ struct SnippetsAreaView: View {
     @FocusState private var commentFocused: Bool
 
     var body: some View {
-        AreaColumns(area: "snippets", isEmpty: false) {
-            EmptyView()
-        } list: {
+        AreaColumns(area: "snippets") {
             table
         } detail: {
             detail

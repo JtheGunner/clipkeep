@@ -34,8 +34,23 @@ struct AreaColumns<Empty: View, ListColumn: View, Detail: View>: View {
     private var defaultsKey: String { Self.defaultsKey(area: area) }
 
     private var listWidth: CGFloat {
-        let stored = storedWidth ?? CGFloat(UserDefaults.standard.double(forKey: defaultsKey))
-        return Self.clamped(stored > 0 ? stored : Self.defaultWidth)
+        storedWidth.map(Self.clamped)
+            ?? Self.restoredWidth(area: area, defaults: .standard)
+    }
+
+    /// The list width remembered for an area, or the default when none is stored yet.
+    static func restoredWidth(area: String, defaults: UserDefaults) -> CGFloat {
+        let stored = CGFloat(defaults.double(forKey: defaultsKey(area: area)))
+        return clamped(stored > 0 ? stored : defaultWidth)
+    }
+
+    /// The width below which the columns cannot both keep their minimum. Narrower, the list keeps
+    /// its minimum and the detail takes what is left, so nothing overflows.
+    static var minimumTotalWidth: CGFloat { widthRange.lowerBound + minimumDetailWidth }
+
+    /// The width the detail gets next to a list of `listWidth` in `available` points.
+    static func detailWidth(available: CGFloat, listWidth: CGFloat) -> CGFloat {
+        max(0, available - min(listWidth, widestList(available: available)))
     }
 
     /// Keeps a width inside the allowed range, also when a stored value is damaged.
@@ -72,7 +87,7 @@ struct AreaColumns<Empty: View, ListColumn: View, Detail: View>: View {
                                     proxy.size.width - Self.minimumDetailWidth)))
                     divider(available: proxy.size.width)
                     detail
-                        .frame(minWidth: Self.minimumDetailWidth, maxWidth: .infinity)
+                        .frame(maxWidth: .infinity)
                 }
             }
         }
@@ -95,6 +110,15 @@ struct AreaColumns<Empty: View, ListColumn: View, Detail: View>: View {
                         }
                     })
             }
+    }
+}
+
+extension AreaColumns where Empty == EmptyView {
+    /// An area that always has entries to show and so needs no empty state.
+    init(
+        area: String, @ViewBuilder list: () -> ListColumn, @ViewBuilder detail: () -> Detail
+    ) {
+        self.init(area: area, isEmpty: false, empty: { EmptyView() }, list: list, detail: detail)
     }
 }
 
