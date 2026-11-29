@@ -64,8 +64,9 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     private(set) var mode: PaletteMode = .clipboard
     /// The modes in Tab order, which is also the order of the switcher segments.
     private static let modeOrder: [PaletteMode] = [.clipboard, .snippets, .templates, .queue]
-    /// The modes currently shown as switcher segments.
-    private var switcherModes: [PaletteMode] = []
+    /// What the switcher currently shows.
+    private var switcherState: PaletteSwitcher<PaletteMode> = PaletteSwitcher(
+        order: [], active: .clipboard, isAvailable: { _ in true })
     /// Whether a mode may be shown; the snippet and template modes follow their modules.
     var isModeAvailable: (PaletteMode) -> Bool = { _ in true }
     /// The user's custom filters, read each time the filter menu opens.
@@ -281,19 +282,22 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     }
 
     /// Shows one segment per available mode and highlights the active one.
-    private func refreshSwitcher() {
-        switcherModes = Self.modeOrder.filter(isModeAvailable)
-        switcher.segmentCount = switcherModes.count
-        for (index, available) in switcherModes.enumerated() {
+    func refreshSwitcher() {
+        switcherState = PaletteSwitcher(
+            order: Self.modeOrder, active: mode, isAvailable: isModeAvailable)
+        switcher.segmentCount = switcherState.segments.count
+        for (index, available) in switcherState.segments.enumerated() {
             switcher.setLabel(Self.title(for: available), forSegment: index)
         }
-        switcher.selectedSegment = switcherModes.firstIndex(of: mode) ?? -1
+        switcher.selectedSegment = switcherState.selectedIndex
     }
 
     @objc private func switcherClicked() {
-        guard switcherModes.indices.contains(switcher.selectedSegment) else { return }
-        let picked = switcherModes[switcher.selectedSegment]
-        if picked != mode { switchMode(to: picked) }
+        if let picked = switcherState.target(forClickedSegment: switcher.selectedSegment) {
+            switchMode(to: picked)
+        }
+        // A click on the active segment must keep it highlighted.
+        switcher.selectedSegment = switcherState.selectedIndex
         panel.makeFirstResponder(field)
     }
 

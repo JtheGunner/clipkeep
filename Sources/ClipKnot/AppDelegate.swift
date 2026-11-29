@@ -415,6 +415,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotKeys.refreshAvailability()
         notes?.setActive(modules?.isEnabled(.notes) ?? true)
         if palette?.isVisible == true, let palette, !isAvailable(palette.mode) { palette.hide() }
+        palette?.refreshSwitcher()
     }
 
     /// Opens the stored sticky notes and enables the menu items and the shortcut for new ones.
