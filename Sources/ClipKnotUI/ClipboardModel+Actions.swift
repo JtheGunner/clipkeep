@@ -287,6 +287,46 @@ extension ClipboardModel {
         }
     }
 
+    // MARK: - Notes
+
+    /// The note text of an entry as RTF, in the look of a typed note.
+    static func noteRTF(from text: String) -> Data? {
+        let attributed = NSAttributedString(
+            string: text, attributes: NoteTextEditing.baseAttributes)
+        return try? attributed.data(
+            from: NSRange(location: 0, length: attributed.length),
+            documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf])
+    }
+
+    /// Stores the shown text entry as a new, closed note and says so in the header. Images and
+    /// secret placeholders are refused: they have no text, or none that may be kept in clear.
+    /// Returns whether a note was created.
+    @discardableResult
+    public func saveAsNote() -> Bool {
+        guard let detail, let notes = services.notes, notesEnabled, canCopy,
+            detail.kind != ContentKind.image.rawValue
+        else { return false }
+        guard let rtf = Self.noteRTF(from: detail.text) else {
+            noteNote = "Notiz konnte nicht gespeichert werden."
+            return false
+        }
+        do {
+            let note = try notes.create(color: .yellow, rtf: rtf)
+            try notes.setOpen(id: note.id, false)
+        } catch NoteError.tooLarge {
+            noteNote = "Der Eintrag ist zu gross für eine Notiz."
+            return false
+        } catch {
+            Self.logger.error(
+                "Saving a note failed: \(String(describing: error), privacy: .public)")
+            noteNote = "Notiz konnte nicht gespeichert werden."
+            return false
+        }
+        noteNote = "Als Notiz gespeichert."
+        onNoteCreated()
+        return true
+    }
+
     // MARK: - Pasteboards
 
     /// Adds the shown entry to the pasteboard, or removes it when it is in it.

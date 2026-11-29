@@ -72,6 +72,7 @@ public final class ClipboardModel {
     var exportNote = ""
     var secretNote = ""
     var snippetNote = ""
+    var noteNote = ""
     var imageNote = ""
 
     /// Called with the exported file, so the app can show it in the Finder.
@@ -116,8 +117,10 @@ public final class ClipboardModel {
 
     /// What the header above the entries says: the selection, then the notes of the last actions.
     public var header: String {
-        [baseHeader, exportNote, secretNote, snippetNote, imageNote].filter { !$0.isEmpty }
-            .joined(separator: "\n")
+        [baseHeader, exportNote, secretNote, snippetNote, noteNote, imageNote].filter {
+            !$0.isEmpty
+        }
+        .joined(separator: "\n")
     }
 
     public var sidebarRows: [SidebarRow] {
@@ -148,6 +151,12 @@ public final class ClipboardModel {
             if !pasteboardsEnabled, pasteboardFilterID != nil { setPasteboardFilter(id: nil) }
         }
     }
+
+    /// Whether the Notes module is on. While it is off, "Als Notiz speichern" is hidden.
+    public var notesEnabled = true
+
+    /// Called after an entry became a note, so the notes area shows it.
+    @ObservationIgnored public var onNoteCreated: () -> Void = {}
 
     public var pasteboardFilter: NamedPasteboard? {
         pasteboardChoices.first { $0.id == pasteboardFilterID }
@@ -572,6 +581,7 @@ public final class ClipboardModel {
         detailSession = nil
         parkedSecret = nil
         snippetNote = ""
+        noteNote = ""
         imageNote = ""
         pasteboardMemberships = []
     }
@@ -580,6 +590,7 @@ public final class ClipboardModel {
         lastDeletedID = nil
         secretNote = ""
         snippetNote = ""
+        noteNote = ""
         imageNote = ""
         do {
             guard let loaded = try browser.detail(contentID: contentID) else {
