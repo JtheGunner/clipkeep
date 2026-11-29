@@ -343,7 +343,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Tells the main window that its areas can read and write.
     private func databaseOpened(_ database: Database) {
-        mainWindowCoordinator.services.markReady(AppServices(database: database))
+        let services = AppServices(database: database)
+        mainWindowCoordinator.services.markReady(services)
+        notes?.attach(area: services.notes)
     }
 
     private func captureFailed(_ error: Error) {

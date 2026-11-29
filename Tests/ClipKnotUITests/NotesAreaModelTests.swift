@@ -1,0 +1,163 @@
+import AppKit
+import ClipKnotCore
+import Foundation
+import Testing
+
+@testable import ClipKnotUI
+
+@MainActor
+@Suite struct NotesAreaModelTests {
+    @MainActor private struct Fixture {
+        let store: NoteStore
+        let model: NotesAreaModel
+
+        init() throws {
+            let path = FileManager.default.temporaryDirectory
+                .appendingPathComponent("NotesAreaModelTests-\(UUID().uuidString).db").path
+            let database = try Database(path: path, key: Data(repeating: 7, count: 32))
+            try Schema.migrator.migrate(database)
+            store = NoteStore(database: database)
+            model = NotesAreaModel(store: store)
+        }
+
+        @discardableResult
+        func add(_ text: String, isOpen: Bool = false) throws -> Note {
+            let rtf = try NSAttributedString(string: text).data(
+                from: NSRange(location: 0, length: (text as NSString).length),
+                documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf])
+            let note = try store.create(rtf: rtf)
+            if !isOpen { try store.setOpen(id: note.id, false) }
+            return note
+        }
+    }
+
+    @Test func listsEveryStoredNoteHiddenOnesIncluded() throws {
+        let fixture = try Fixture()
+        try fixture.add("offen", isOpen: true)
+        try fixture.add("versteckt")
+        fixture.model.reload()
+        #expect(fixture.model.notes.count == 2)
+    }
+
+    @Test func titlesUseTheFirstLine() throws {
+        let fixture = try Fixture()
+        let note = try fixture.add("\n  Einkaufsliste \nMilch")
+        #expect(NotesAreaModel.title(of: note) == "Einkaufsliste")
+        #expect(NotesAreaModel.title(of: try fixture.store.create()) == "Leere Notiz")
+        let long = try fixture.add(String(repeating: "x", count: 100))
+        #expect(NotesAreaModel.title(of: long).count == 60)
+    }
+
+    @Test func selectingANoteGivesItAnEditor() throws {
+        let fixture = try Fixture()
+        let note = try fixture.add("eins")
+        fixture.model.reload()
+        fixture.model.select(note.id)
+        #expect(fixture.model.selectedID == note.id)
+        #expect(fixture.model.editor?.note.id == note.id)
+    }
+
+    @Test func aNoteOpenAsPanelHasNoEditorHere() throws {
+        let fixture = try Fixture()
+        let note = try fixture.add("im Fenster", isOpen: true)
+        fixture.model.reload()
+        fixture.model.openPanelIDs = [note.id]
+        fixture.model.select(note.id)
+        #expect(fixture.model.selectedIsOpenInPanel)
+        #expect(fixture.model.editor == nil)
+    }
+
+    @Test func whenAPanelClosesTheEditorComesBack() throws {
+        let fixture = try Fixture()
+        let note = try fixture.add("wechselt", isOpen: true)
+        fixture.model.reload()
+        fixture.model.openPanelIDs = [note.id]
+        fixture.model.select(note.id)
+        fixture.model.openPanelIDs = []
+        #expect(fixture.model.editor?.note.id == note.id)
+    }
+
+    @Test func showingThePanelAsksTheApp() throws {
+        let fixture = try Fixture()
+        let note = try fixture.add("im Fenster", isOpen: true)
+        var shown: Int64?
+        fixture.model.showPanel = { shown = $0 }
+        fixture.model.reload()
+        fixture.model.select(note.id)
+        fixture.model.showSelectedPanel()
+        #expect(shown == note.id)
+    }
+
+    @Test func creatingANoteSelectsItAndDoesNotOpenAPanel() throws {
+        let fixture = try Fixture()
+        try fixture.add("alt")
+        fixture.model.reload()
+        fixture.model.createNote()
+        #expect(fixture.model.notes.count == 2)
+        let created = try #require(fixture.model.selected)
+        #expect(!created.isOpen)
+        #expect(fixture.model.editor?.note.id == created.id)
+    }
+
+    @Test func deletingTheSelectedNoteRemovesItFromTheList() throws {
+        let fixture = try Fixture()
+        let note = try fixture.add("weg")
+        fixture.model.reload()
+        fixture.model.select(note.id)
+        #expect(fixture.model.editor?.delete() == true)
+        #expect(fixture.model.notes.isEmpty)
+        #expect(fixture.model.selectedID == nil)
+        #expect(fixture.model.editor == nil)
+    }
+
+    @Test func movingTheSelectionWritesThePendingEdit() throws {
+        let fixture = try Fixture()
+        let first = try fixture.add("eins")
+        let second = try fixture.add("zwei")
+        fixture.model.reload()
+        fixture.model.select(first.id)
+        let view = NoteTextView(frame: NSRect(x: 0, y: 0, width: 200, height: 100))
+        view.isRichText = true
+        let editor = try #require(fixture.model.editor)
+        editor.textView = view
+        view.textStorage?.setAttributedString(
+            NSAttributedString(string: "geändert", attributes: NoteTextEditing.baseAttributes))
+        editor.contentChanged()
+        fixture.model.select(second.id)
+        let stored = try #require(fixture.store.all().first { $0.id == first.id })
+        #expect(NSAttributedString(rtf: stored.rtf, documentAttributes: nil)?.string == "geändert")
+    }
+
+    @Test func aSelectionThatNoLongerExistsIsDroppedOnReload() throws {
+        let fixture = try Fixture()
+        let note = try fixture.add("kurz")
+        fixture.model.reload()
+        fixture.model.select(note.id)
+        try fixture.store.delete(id: note.id)
+        fixture.model.reload()
+        #expect(fixture.model.selectedID == nil)
+        #expect(fixture.model.editor == nil)
+    }
+
+    @Test func switchingAwayAndBackShowsTheEditedTextAndColour() throws {
+        let fixture = try Fixture()
+        let first = try fixture.add("alt")
+        let second = try fixture.add("zwei")
+        fixture.model.reload()
+        fixture.model.select(first.id)
+        let view = NoteTextView(frame: NSRect(x: 0, y: 0, width: 200, height: 100))
+        view.isRichText = true
+        let editor = try #require(fixture.model.editor)
+        editor.textView = view
+        view.textStorage?.setAttributedString(
+            NSAttributedString(string: "neu", attributes: NoteTextEditing.baseAttributes))
+        editor.contentChanged()
+        editor.setColor(.purple)
+        fixture.model.select(second.id)
+        fixture.model.select(first.id)
+        let reopened = try #require(fixture.model.editor)
+        #expect(reopened.loadedText().string == "neu")
+        #expect(reopened.color == .purple)
+        #expect(NotesAreaModel.title(of: try #require(fixture.model.selected)) == "neu")
+    }
+}

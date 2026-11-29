@@ -206,7 +206,10 @@ Needs the `bw` CLI and a test vault; never use your main vault.
 - [ ] The colour menu offers five colours and the note changes colour at once.
 - [ ] Quit and relaunch: every open note comes back with its text (formatting, ticks, table), position, size and colour.
 - [ ] Move a note to a second display, unplug it and relaunch: the note appears on the main screen.
-- [ ] The close button hides a note; after a relaunch it stays hidden, and «Alle Notizen anzeigen» brings it back.
+- [ ] The close button hides a note; after a relaunch it stays hidden. «Alle Notizen anzeigen» opens the main window on Notizen (⌘3 does too), where the hidden note is listed with its first line and age.
+- [ ] In the notes area, selecting a hidden note shows it on its coloured paper with the same toolbar (bold, italic, list, checklist, table, colour, trash); edits are saved after a moment, also when switching to another note, closing the window or quitting.
+- [ ] A note that is open as a floating panel shows a window symbol in the list; selecting it says "Als Fenster geöffnet" with a button that brings the panel to the front. After closing the panel, the note becomes editable in the area.
+- [ ] The plus button in the area adds an empty note (it does not open a panel); the trash button deletes it without asking while it is empty.
 - [ ] The trash button asks before deleting a note with text and deletes an empty one without asking; the note does not return after a relaunch.
 - [ ] Copying text out of a note creates a normal history entry; creating, editing and closing a note never creates one.
 - [ ] Notes do not show up in the palette, the history window, the export or after the maintenance pass; the database file stays unreadable as plain text.

@@ -1,5 +1,6 @@
 import AppKit
 import ClipKnotCore
+import ClipKnotUI
 import os
 
 /// Owns the sticky note windows: opens the stored notes at launch, creates new ones and brings
@@ -10,7 +11,10 @@ final class NotesController {
         subsystem: AppInfo.bundleIdentifier, category: "notes")
 
     private let store: NoteStore
-    private var panels: [Int64: NotePanelController] = [:]
+    private var panels: [Int64: NotePanelController] = [:] {
+        didSet { area?.openPanelIDs = Set(panels.keys) }
+    }
+    private weak var area: NotesAreaModel?
 
     init(store: NoteStore) {
         self.store = store
@@ -43,30 +47,18 @@ final class NotesController {
         }
     }
 
-    /// Shows every stored note, including hidden ones, and returns how many there are.
-    @discardableResult
-    func showAll() -> Int {
-        do {
-            try store.openAll()
-            let notes = try store.all()
-            for note in notes {
-                if let panel = panels[note.id] {
-                    panel.show()
-                } else {
-                    open(note)
-                }
-            }
-            return notes.count
-        } catch {
-            Self.logger.error(
-                "Showing notes failed: \(String(describing: error), privacy: .public)")
-            return 0
-        }
+    /// Connects the notes area, which lists every stored note, to the panels: the area shows
+    /// which notes are open as panels and can bring one to the front.
+    func attach(area: NotesAreaModel) {
+        self.area = area
+        area.showPanel = { [weak self] id in self?.panels[id]?.focus() }
+        area.openPanelIDs = Set(panels.keys)
     }
 
     /// Writes pending edits of all open notes; called when the app quits.
     func flush() {
         for panel in panels.values { panel.flush() }
+        area?.flush()
     }
 
     @discardableResult
