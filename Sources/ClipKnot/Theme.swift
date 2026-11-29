@@ -1,5 +1,6 @@
 import AppKit
 import ClipKnotCore
+import ClipKnotUI
 
 /// Layout constants shared by all windows. Spacing sits on a 4-pt grid so every window lines up the
 /// same way.
@@ -24,11 +25,6 @@ enum Metrics {
 
     enum Row {
         static let palette: CGFloat = 44
-    }
-
-    enum Control {
-        /// Side of the box every sidebar icon sits in.
-        static let icon: CGFloat = 20
     }
 
     /// The palette's search field, proportioned after the Spotlight search field: a rounded,
@@ -58,7 +54,7 @@ enum Metrics {
     enum Pane {
         static let parentIconSize: CGFloat = 15
         /// Side of the colour swatch or image thumbnail in an entry row.
-        static let listPreview: CGFloat = 32
+        static let listPreview: CGFloat = EntryRowMetrics.iconSide
     }
 
     enum Window {
@@ -171,8 +167,8 @@ enum Symbols {
         icon.setAccessibilityLabel(typeName)
         icon.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
-            icon.widthAnchor.constraint(equalToConstant: Metrics.Control.icon),
-            icon.heightAnchor.constraint(equalToConstant: Metrics.Control.icon),
+            icon.widthAnchor.constraint(equalToConstant: Metrics.Pane.listPreview),
+            icon.heightAnchor.constraint(equalToConstant: Metrics.Pane.listPreview),
         ])
         return icon
     }

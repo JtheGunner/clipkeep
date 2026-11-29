@@ -193,7 +193,8 @@ public enum SuggestionEvaluator {
     ) throws {
         try database.write { connection in
             let ids = try connection.query(
-                "SELECT id FROM contents WHERE hash = ?", [.text(ContentHashing.exactHash(text))]
+                "SELECT id FROM contents WHERE hash = ?",
+                [.text(ContentHashing.canonicalHash(text))]
             ) { $0.int(0) }
             // A paste of something never copied cannot happen in the app; ignore it.
             guard let id = ids.first else { return }
