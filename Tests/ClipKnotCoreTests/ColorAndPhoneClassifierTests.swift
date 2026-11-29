@@ -26,14 +26,16 @@ import Testing
         "+41 79 123 45 67", "+41791234567", "+49 30 123456", "+49 (0)30 123456",
         "+1 (555) 123-4567", "+1-555-123-4567", "+44 20 7946 0958", "0041 79 123 45 67",
         "079 123 45 67", "044 123 45 67", "030 123456", "030/123456", "0171-1234567",
-        "(030) 123456", "+41.79.123.45.67",
+        "(030) 123456", "+41.79.123.45.67", "0799115566", "0791234567", "0441234567",
+        "03012345678",
     ])
     func recognizesPhoneNumbers(sample: String) {
         #expect(ContentClassifier.classify(sample) == .phone)
     }
 
     @Test(arguments: [
-        "1234567890", "0791234567", "123456", "2024-01-15", "01.02.2024", "01/02/2024",
+        "1234567890", "123456", "012345678", "0123456789012", "00", "2024-01-15", "01.02.2024",
+        "01/02/2024",
         "1.2.3", "10.0.0.5", "127.0.0.1", "123 456 789", "1,234,567.50", "1'234'567",
         "a1b2c3d", "da39a3ee5e6b4b0d3255bfef95601890afd80709",
         "0123456789abcdef0123456789abcdef", "20240115123456", "+41", "+4179", "+41 79",
@@ -45,9 +47,9 @@ import Testing
         #expect(ContentClassifier.classify(sample) != .phone, "\(sample)")
     }
 
-    @Test func plainDigitRunsStayNumbers() {
+    @Test func digitRunsWithoutALeadingZeroStayNumbers() {
         #expect(ContentClassifier.classify("1234567890") == .number)
-        #expect(ContentClassifier.classify("0791234567") == .number)
+        #expect(ContentClassifier.classify("012345678") == .number)
     }
 
     @Test func longDigitRunsAreFastToReject() {

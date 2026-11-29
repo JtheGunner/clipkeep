@@ -2,7 +2,7 @@ import Foundation
 
 /// Why a combination cannot be assigned.
 public enum ShortcutProblem: Error, Equatable, Sendable {
-    /// Without Control, Command or a second modifier the shortcut would fire while typing.
+    /// Without Control, Option or Command the shortcut would fire while typing.
     case needsModifier
     /// The system uses this combination itself.
     case reservedBySystem
@@ -13,7 +13,7 @@ public enum ShortcutProblem: Error, Equatable, Sendable {
     public var message: String {
         switch self {
         case .needsModifier:
-            "Der Kurzbefehl braucht ⌃ oder ⌘ (oder ⌥ zusammen mit ⇧)."
+            "Der Kurzbefehl braucht ⌃, ⌥ oder ⌘."
         case .reservedBySystem:
             "Diesen Kurzbefehl nutzt macOS selbst."
         case .alreadyAssigned(let action):
@@ -79,8 +79,8 @@ public struct ShortcutConfiguration: Equatable, Sendable {
     private static func intrinsicProblem(of shortcut: KeyShortcut) -> ShortcutProblem? {
         let modifiers = shortcut.modifiers
         let isSafeToType =
-            modifiers.contains(.control) || modifiers.contains(.command)
-            || (modifiers.contains(.option) && modifiers.contains(.shift))
+            modifiers.contains(.control) || modifiers.contains(.option)
+            || modifiers.contains(.command)
         guard isSafeToType else { return .needsModifier }
         return reserved.contains(shortcut) ? .reservedBySystem : nil
     }

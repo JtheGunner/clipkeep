@@ -21,6 +21,8 @@ public enum ContentClassifier {
         "gradle", "ansible", "systemctl", "journalctl", "unzip", "apt", "apt-get", "yum", "dnf",
         "pacman", "rsync", "nano", "vim", "defaults", "launchctl", "diskutil", "xcodebuild", "psql",
         "mysql", "redis-cli", "uv", "pipx", "deno", "bun", "dotnet", "ruby", "grep",
+        "ansible-playbook", "ansible-vault", "ansible-galaxy", "ssh-keygen", "ssh-keyscan",
+        "ssh-copy-id", "ssh-add",
     ])
 
     private static let hexColor = regex(
@@ -34,6 +36,9 @@ public enum ContentClassifier {
         #"^(?:\+|00)[1-9](?:[ .\-/]?(?:\(\d{1,4}\)|\d))+$"#)
     private static let nationalPhone = regex(
         #"^(?:0\d{1,4}|\(0\d{1,4}\))(?:[ /\-]?\d)+$"#)
+    /// A national number written without separators ("0799115566"): a leading zero and nine to
+    /// eleven more digits. Shorter or longer digit runs stay numbers.
+    private static let compactNationalPhone = regex(#"^0[1-9]\d{8,10}$"#)
     private static let number = regex(
         #"^[+\-]?(?:\d{1,3}(?:[,' ]\d{3})+|\d+)(?:[.,]\d+)?$"#)
     private static let email = regex(#"^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$"#)
@@ -42,6 +47,8 @@ public enum ContentClassifier {
     private static let envAssignments = regex(#"^(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)+"#)
     private static let promptPrefix = regex(
         #"^(?:[^\s@]{1,64}@[^\s:]{1,255}:[^\s$#%]{0,1024}[$#%]|[$%])\s+"#)
+    private static let hyphenatedTool = regex(#"^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$"#)
+    private static let flagSignal = regex(#"\s-{1,2}[A-Za-z]"#)
     private static let shellSignal = regex(#"(?:\s-{1,2}[A-Za-z]|[|&;<>$~=]|\./|\s/|^\S+$)"#)
     private static let stackFrames = [
         // Java and JavaScript frames name a dotted or slashed symbol and a location; the segment
@@ -99,8 +106,9 @@ public enum ContentClassifier {
     }
 
     /// A phone number is international ("+41 79 123 45 67", "0041 …") or national with a leading
-    /// zero and at least one separator ("079 123 45 67", "030/123456"). Plain digit runs stay
-    /// numbers, and dates and dotted versions are not phone numbers.
+    /// zero and at least one separator ("079 123 45 67", "030/123456"), or written without
+    /// separators with ten to twelve digits ("0799115566"). Other digit runs stay numbers, and
+    /// dates and dotted versions are not phone numbers.
     private static func isPhoneNumber(_ text: String) -> Bool {
         guard text.count <= 32, !matches(dottedDate, text) else { return false }
         let digits = text.filter(\.isASCII).filter(\.isNumber)
@@ -108,6 +116,7 @@ public enum ContentClassifier {
             let significant = text.hasPrefix("+") ? digits.count : digits.count - 2
             return (8...15).contains(significant)
         }
+        if matches(compactNationalPhone, text) { return true }
         guard matches(nationalPhone, text), text.contains(where: { " /-".contains($0) }) else {
             return false
         }
@@ -147,7 +156,11 @@ public enum ContentClassifier {
         line = replacing(envAssignments, in: line)
 
         let word = String(line.prefix(while: { !$0.isWhitespace }))
-        guard commands.contains(word) else { return false }
+        // A hyphenated tool name that is not on the list ("ssh-keygen -lf key", "ansible-playbook
+        // site.yml --check") is a command when a flag follows: prose rarely does that.
+        if !commands.contains(word) {
+            return matches(hyphenatedTool, word) && matches(flagSignal, line)
+        }
         if ambiguousCommands.contains(word) { return matches(shellSignal, line) }
         // "git is a tool." is prose; a command has arguments or stands alone without a period.
         return !line.hasSuffix(".") || line.contains(" -")

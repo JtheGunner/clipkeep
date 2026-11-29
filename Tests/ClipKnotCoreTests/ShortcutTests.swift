@@ -47,14 +47,25 @@ import Testing
     @Test func aShortcutWithoutASafeModifierIsRejected() {
         let plain = KeyShortcut(keyCode: 9, modifiers: [])
         let shiftOnly = KeyShortcut(keyCode: 9, modifiers: .shift)
-        let optionOnly = KeyShortcut(keyCode: 9, modifiers: .option)
-        for shortcut in [plain, shiftOnly, optionOnly] {
+        for shortcut in [plain, shiftOnly] {
             #expect(
                 ShortcutConfiguration.standard.problem(assigning: shortcut, to: .newNote)
                     == .needsModifier)
         }
         let optionShift = KeyShortcut(keyCode: 9, modifiers: [.option, .shift])
         #expect(ShortcutConfiguration.standard.problem(assigning: optionShift, to: .newNote) == nil)
+    }
+
+    @Test func optionAloneWithALetterIsAllowed() throws {
+        let optionV = KeyShortcut(keyCode: 9, modifiers: .option)
+        #expect(ShortcutConfiguration.standard.problem(assigning: optionV, to: .openPalette) == nil)
+        let configuration = try ShortcutConfiguration.standard.assigning(
+            optionV, to: .openPalette)
+        #expect(configuration.shortcut(for: .openPalette) == optionV)
+    }
+
+    @Test func theMessageNamesControlOptionAndCommand() {
+        #expect(ShortcutProblem.needsModifier.message == "Der Kurzbefehl braucht ⌃, ⌥ oder ⌘.")
     }
 
     @Test func systemCombinationsAreRejected() {
