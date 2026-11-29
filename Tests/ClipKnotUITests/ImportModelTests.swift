@@ -170,4 +170,26 @@ import Testing
         #expect(ImportModel.entryCountText(1) == "1 Eintrag")
         #expect(ImportModel.entryCountText(2) == "2 Einträge")
     }
+
+    @Test func leavingWhileTheFileIsStillReadForgetsItsText() async throws {
+        let fixture = try Fixture()
+        let url = try fixture.file("spaet.txt", document)
+        fixture.model.load(url)
+        fixture.model.reset()
+        await fixture.model.currentTask?.value
+        #expect(fixture.model.phase == .idle)
+        #expect(fixture.model.fileName.isEmpty)
+        #expect(fixture.model.sample.isEmpty)
+        fixture.model.startImport()
+        #expect(fixture.model.phase == .idle)
+    }
+
+    @Test func aFileReadThatFinishesAfterChoosingAnotherOneIsDropped() async throws {
+        let fixture = try Fixture()
+        fixture.model.load(try fixture.file("erste.txt", "erster Block hier"))
+        fixture.model.reset()
+        await fixture.load(try fixture.file("zweite.txt", document))
+        #expect(fixture.model.fileName == "zweite.txt")
+        #expect(fixture.model.summary.contains("3 Einträge erkannt"))
+    }
 }

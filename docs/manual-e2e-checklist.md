@@ -184,7 +184,7 @@ Needs the Accessibility permission, like section 5b. Uses a web form or a text e
 - [ ] The preview names the time distribution: with date headings in the file the entries sit on those days, without them every block is a session of its own.
 - [ ] Cancelling mid-import keeps the entries imported so far.
 - [ ] Imported secrets are parked, and the result reports any that could not be parked.
-- [ ] Leaving the Import area (another sidebar item) forgets the chosen file; coming back shows the start again. "Schliessen" does the same. A running import is not stopped by switching areas.
+- [ ] Leaving the Import area (another sidebar item) forgets the chosen file; coming back shows the start again. "Schliessen" does the same. A running import is not stopped by switching areas; its result stays on screen until "Schliessen".
 - [ ] Under "Importe" each imported file is listed with its entry count and date. The trash button asks first, then deletes only the entries that came from that import; "Rückgängig" next to the result restores them. An empty list says there are no imported entries.
 
 ## 8. Bitwarden (real vault)

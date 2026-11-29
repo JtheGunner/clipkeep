@@ -54,6 +54,8 @@ public final class ImportModel {
     private var text = ""
     private var fileDate = Date()
     private var previewGeneration = 0
+    /// Tells a read that finished late whether the file is still the one chosen.
+    private var loadGeneration = 0
     private var previewCancel: CancelFlag?
     private var importCancel: CancelFlag?
     /// The running read, preview or import; tests wait for it.
@@ -83,17 +85,21 @@ public final class ImportModel {
         sample = ""
         text = ""
         phase = .reading
+        loadGeneration += 1
+        let generation = loadGeneration
         currentTask = Task { [weak self] in
             let result = await Task.detached(priority: .userInitiated) {
                 let isScoped = url.startAccessingSecurityScopedResource()
                 defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
                 return Result { try TextImporter.read(url) }
             }.value
-            self?.didRead(result)
+            self?.didRead(result, generation: generation)
         }
     }
 
-    private func didRead(_ result: Result<String, Error>) {
+    private func didRead(_ result: Result<String, Error>, generation: Int) {
+        // The area was left or another file chosen while this one was read; drop the text.
+        guard generation == loadGeneration, phase == .reading else { return }
         switch result {
         case .success(let loaded):
             text = loaded
@@ -117,6 +123,7 @@ public final class ImportModel {
         guard phase != .importing else { return }
         forgetText()
         previewGeneration += 1
+        loadGeneration += 1
         phase = .idle
         fileName = ""
         summary = ""
