@@ -89,11 +89,22 @@ ln -s /Applications/ClipKnot.app/Contents/Helpers/clipknot /usr/local/bin/clipkn
 | 📋 | `clipknot copy <id> [--filter NAME]` | Put an entry on the system clipboard (prints `copied`) |
 | 🪄 | `clipknot filters` | List the filter names, one per line |
 
-Add `--json` to any command to get the reply as JSON on standard output (dates are seconds since 1970). `search` prints one line per entry: `id`, kind, date (ISO 8601, UTC) and preview, separated by tabs.
+`search` prints one line per entry: `id`, kind, date (ISO 8601, UTC) and preview, separated by tabs.
+
+Add `--json` to any command to get the reply as one line of JSON on standard output, with sorted keys and dates in ISO 8601 UTC. A failure also prints a JSON object, in addition to its message on standard error.
+
+| Command | JSON on standard output |
+|---|---|
+| `search` | `{"entries":[{"copiedAt":"2026-11-29T12:00:00Z","id":1,"kind":"text","preview":"…"}]}` |
+| `get` | `{"text":"…"}` |
+| `add` | `{"duplicate":false,"id":7}` or `{"reason":"secret","stored":false}` |
+| `copy` | `{"copied":true}` |
+| `filters` | `{"filters":["lowercase","trim"]}` |
+| any failure | `{"error":"secret","message":"…"}` (`error` is one of `interfaceOff`, `notFound`, `secret`, `invalidArgument`, `tooLarge`) |
 
 ```sh
 clipknot search "kubectl rollout" --limit 5
-clipknot search deploy --kind command --json | jq -r '.entries._0[0].id'
+clipknot search deploy --kind command --json | jq -r '.entries[0].id'
 clipknot get 1234 > snippet.txt
 clipknot get 1234 --filter lowercase
 pbpaste | clipknot add --stdin
@@ -103,7 +114,7 @@ clipknot copy 1234
 | Exit code | Meaning |
 |---|---|
 | `0` | Success (also for `add` replies such as `duplicate` or `not stored`) |
-| `1` | The app answered with an error, for example an unknown id, a secret or an unknown filter |
+| `1` | The request failed: the app answered with an error (for example an unknown id, a secret or an unknown filter), did not answer in time, or sent a reply that could not be read |
 | `2` | Usage error: unknown command or option, missing or invalid argument |
 | `3` | The interface is switched off or ClipKnot is not running |
 
@@ -215,7 +226,7 @@ The two key errors show a short menu line ("Aufzeichnung inaktiv: Schlüssel pas
 ## 🔒 Privacy
 
 - **Local only.** ClipKnot makes no network connections and uses no AI model.
-- **Scripting interface, off by default.** While "Skript-Schnittstelle aktivieren" is on, every program that runs under your macOS user account can read the non-secret clipboard history and add entries through the socket. Secrets are never handed out, only their placeholder. On a terminal, control characters in the output are written as escapes such as `\x1B`, so a copied entry cannot drive your terminal. The socket is a local file (directory mode 0700, socket 0600) and is removed when the switch goes off or the app quits; the interface makes no network connection.
+- **Scripting interface, off by default.** While "Skript-Schnittstelle aktivieren" is on, every program that runs under your macOS user account can read the non-secret clipboard history and add entries through the socket. Secrets are never handed out: entries marked as secret or flagged by the secret detector cannot be read or copied, and search leaves flagged entries out. In plain output, control characters are written as escapes such as `\x1B` (on a terminal, also in `get` text), so a copied entry cannot drive your terminal; JSON output uses the standard JSON string escapes. The socket is a local file (directory mode 0700, socket 0600) and is removed when the switch goes off or the app quits; the interface makes no network connection.
 - **Encrypted clipboard history.** The database is SQLCipher-encrypted at `~/Library/Application Support/ClipKnot/clipknot.db`. Its key is stored in the macOS Keychain.
 - **Secrets are parked.** Passwords, tokens and keys that ClipKnot recognises are stored in the Keychain; the database only holds a placeholder and a fingerprint for duplicate detection.
 - **Optional Bitwarden transfer.** If the `bw` command-line client is installed, a parked secret can be handed to your Bitwarden vault. If it is missing and Homebrew is available, the Bitwarden section of the Settings area offers to install it.
