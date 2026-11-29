@@ -49,6 +49,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     private let pasteControl: PasteControl
     private let suggestions: PasteSuggestions?
     private let loadImage: (Int64) throws -> PasteboardImage?
+    private let loadFlavours: (Int64) throws -> [String: Data]
     private let notice = NoticeHUD()
     /// The app that was in front when the palette opened; Return pastes into it.
     private var pasteTarget: PasteTarget?
@@ -65,6 +66,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         deleteSnippet: @escaping (Int64) throws -> Void,
         pasteControl: PasteControl, suggestions: PasteSuggestions? = nil,
         loadImage: @escaping (Int64) throws -> PasteboardImage? = { _ in nil },
+        loadFlavours: @escaping (Int64) throws -> [String: Data] = { _ in [:] },
         pasteCoordinator: PasteCoordinator = PasteCoordinator(
             writer: OwnCopyWriter(), system: SystemPaste())
     ) {
@@ -77,6 +79,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         self.pasteControl = pasteControl
         self.suggestions = suggestions
         self.loadImage = loadImage
+        self.loadFlavours = loadFlavours
         self.pasteCoordinator = pasteCoordinator
         panel = PalettePanel(
             contentRect: NSRect(x: 0, y: 0, width: Self.width, height: 400),
@@ -326,7 +329,9 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         let isTemplate = mode == .templates
         hide()
         guard isTemplate else {
-            paste(.text(text), into: target, restorePrevious: restorePrevious, loggedID: loggedID)
+            paste(
+                pastedContent(of: row, text: text, filter: filter), into: target,
+                restorePrevious: restorePrevious, loggedID: loggedID)
             return
         }
         // The palette is gone; the form opens on the next turn of the run loop. Cancelling the
@@ -343,6 +348,23 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
             self?.paste(
                 .text(TemplateParser.render(row.text, values: values)), into: target,
                 restorePrevious: restorePrevious)
+        }
+    }
+
+    /// The text of a history row with the formatting it was copied with. Rows of the other modes
+    /// carry ids of snippets, templates or queue places, which must never be looked up as
+    /// entries, and a filter changes the text, so formatting would no longer match it.
+    private func pastedContent(of row: PaletteRow, text: String, filter: TextFilter?)
+        -> PasteContent
+    {
+        guard mode == .history, filter == nil else { return .text(text) }
+        do {
+            let flavours = try loadFlavours(row.contentID)
+            return flavours.isEmpty ? .text(text) : .richText(text, flavours)
+        } catch {
+            Self.logger.error(
+                "Reading the formatting failed: \(String(describing: error), privacy: .public)")
+            return .text(text)
         }
     }
 

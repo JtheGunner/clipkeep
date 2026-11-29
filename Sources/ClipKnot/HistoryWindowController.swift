@@ -109,6 +109,7 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSOutlineViewDa
     private let actions: ItemActions
     private let copyWriter: OwnCopyWriter
     private let loadImage: (Int64) throws -> PasteboardImage?
+    private let loadFlavours: (Int64) throws -> [String: Data]
     private let topics: TopicService
     private let secrets: SecretParker
     private let bitwarden: BitwardenSync
@@ -176,9 +177,11 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSOutlineViewDa
         exporter: MarkdownExporter, topics: TopicService, secrets: SecretParker,
         bitwarden: BitwardenSync, promoter: SnippetPromoter, pasteboards: PasteboardStore,
         loadImage: @escaping (Int64) throws -> PasteboardImage? = { _ in nil },
+        loadFlavours: @escaping (Int64) throws -> [String: Data] = { _ in [:] },
         copyWriter: OwnCopyWriter = OwnCopyWriter()
     ) {
         self.loadImage = loadImage
+        self.loadFlavours = loadFlavours
         self.promoter = promoter
         self.pasteboards = pasteboards
         self.topics = topics
@@ -1442,6 +1445,10 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSOutlineViewDa
     private func info(for entry: EntryDetail) -> [String] {
         let format = HistoryFormat()
         var lines = ["\(entry.occurrenceCount)× kopiert"]
+        if !entry.flavourTypes.isEmpty {
+            let names = entry.flavourTypes.map { $0 == RichFlavour.rtf ? "RTF" : "HTML" }
+            lines.append("Enthält Formatierung (\(names.joined(separator: ", "))).")
+        }
         if entry.kind == ContentKind.secret.rawValue {
             lines.append("Gesichertes Secret: der Wert liegt im Schlüsselbund, nicht hier.")
         }
@@ -1638,7 +1645,8 @@ final class HistoryWindowController: NSObject, NSWindowDelegate, NSOutlineViewDa
     @objc private func copyClicked() {
         guard let detail else { return }
         guard detail.kind == ContentKind.image.rawValue else {
-            copyWriter.copy(detail.text)
+            // The formatting the text was copied with goes along; without it, the plain text.
+            copyWriter.copy(detail.text, flavours: (try? loadFlavours(detail.contentID)) ?? [:])
             return
         }
         // An image entry's text is only its label: the stored image goes on the pasteboard.
