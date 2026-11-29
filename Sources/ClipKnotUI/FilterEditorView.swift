@@ -95,7 +95,7 @@ public struct FilterEditorView: View {
                 }
                 .disabled(model.isReadOnly)
                 if let conflict = model.shortcutConflict {
-                    Text(conflict).font(AreaFont.detail).foregroundStyle(.red)
+                    ToneLabel(tone: .warning, text: conflict)
                 }
                 stepsEditor
                 previewPane
@@ -157,19 +157,23 @@ public struct FilterEditorView: View {
                     text: $model.sample, accessibilityTitle: "Beispieltext vorher",
                     minHeight: 120)
                 if result.isTruncated {
-                    Text("Die Vorschau nutzt nur die ersten 20 000 Zeichen.")
-                        .font(AreaFont.detail)
-                        .foregroundStyle(.secondary)
+                    ToneLabel(
+                        tone: .info, text: "Die Vorschau nutzt nur die ersten 20 000 Zeichen.")
                 }
             }
             VStack(alignment: .leading) {
                 Text("After").font(AreaFont.heading)
                 ScrollView {
-                    Text(result.error ?? result.text)
-                        .foregroundStyle(result.error == nil ? Color.primary : Color.red)
-                        .font(AreaFont.code)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if let error = result.error {
+                        ToneLabel(tone: .failure, text: error, font: AreaFont.code)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    } else {
+                        Text(result.text)
+                            .font(AreaFont.code)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
                 .frame(minHeight: 120)
                 .accessibilityLabel("Ergebnis nachher")
@@ -180,9 +184,7 @@ public struct FilterEditorView: View {
     private var footer: some View {
         HStack {
             if let message = model.message {
-                Text(message)
-                    .font(AreaFont.detail)
-                    .foregroundStyle(model.messageIsError ? Color.red : Color.secondary)
+                ToneLabel(tone: model.messageIsError ? .failure : .info, text: message)
             }
             Spacer()
             if model.isReadOnly {

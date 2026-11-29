@@ -65,7 +65,7 @@ struct ClipboardEntryRowView: View {
         EntryRowLayout {
             if row.preview == .none {
                 Image(systemName: row.symbolName)
-                    .foregroundStyle(.tint)
+                    .foregroundStyle(AreaTone.color(for: row.contentKind))
                     .help(row.typeName)
             } else {
                 EntryPreviewView(
@@ -78,11 +78,21 @@ struct ClipboardEntryRowView: View {
         } content: {
             VStack(alignment: .leading, spacing: 1) {
                 Text(row.title).lineLimit(1).truncationMode(.tail)
-                Text(ClipboardModel.subtitle(of: row, imageSize: imageSize))
-                    .font(AreaFont.detail)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
+                HStack(spacing: 4) {
+                    if row.isPinned {
+                        Image(systemName: AreaTone.pinned.symbolName)
+                            .foregroundStyle(AreaTone.pinned.color)
+                            .accessibilityLabel("angeheftet")
+                    }
+                    if row.isSecret {
+                        ToneLabel(tone: .secret, text: "Secret")
+                    }
+                    Text(ClipboardModel.subtitle(of: row, imageSize: imageSize))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+                .font(AreaFont.detail)
             }
         }
     }

@@ -37,6 +37,8 @@ public struct ClipboardRow: Sendable, Equatable {
     public let preview: EntryPreview
     /// True for the placeholder of a secret that was kept out of the history.
     public var isSecret: Bool { kind == ContentKind.secret.rawValue }
+    /// The entry's type; an unknown kind reads as plain text.
+    public var contentKind: ContentKind { ContentKind(rawValue: kind) ?? .text }
     /// The German name of the entry's type, for tooltips and accessibility.
     public var typeName: String { PaletteRow.typeName(kind) }
     /// The SF Symbol that stands for the entry's type.

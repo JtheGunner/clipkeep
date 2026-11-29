@@ -46,7 +46,7 @@ struct SettingsPrivacySections: View {
                     .disabled(newRule.isEmpty)
             }
             if let ruleMessage = model.ruleMessage {
-                Text(ruleMessage).font(AreaFont.note).foregroundStyle(.red)
+                ToneLabel(tone: .failure, text: ruleMessage, font: AreaFont.note)
             }
             Text(
                 "Kopien, auf die eine Regel passt, werden nicht gespeichert (geprüft werden die ersten 20 000 Zeichen)."

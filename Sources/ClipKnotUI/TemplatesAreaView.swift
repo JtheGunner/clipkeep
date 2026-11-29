@@ -72,9 +72,7 @@ struct TemplatesAreaView: View {
                 .foregroundStyle(.secondary)
             HStack {
                 if let message = model.message {
-                    Text(message)
-                        .font(AreaFont.detail)
-                        .foregroundStyle(.red)
+                    ToneLabel(tone: .failure, text: message)
                 }
                 Spacer()
                 Button("Speichern") { model.save() }

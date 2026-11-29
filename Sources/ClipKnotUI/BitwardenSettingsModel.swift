@@ -18,7 +18,8 @@ public final class BitwardenSettingsModel {
     public private(set) var canInstall = false
     public private(set) var isInstalling = false
     public private(set) var work: BitwardenWork?
-    private var isUnlocked = false
+    /// True while the vault is unlocked; the section shows that state as a success.
+    public private(set) var isUnlocked = false
     private var canUnlock = false
     /// The running status read or action; tests wait for it.
     var currentTask: Task<Void, Never>?

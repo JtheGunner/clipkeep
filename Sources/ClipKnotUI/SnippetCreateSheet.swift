@@ -18,9 +18,7 @@ struct SnippetCreateSheet: View {
             Text("Snippet hinzufügen").font(AreaFont.heading)
             Text("Text").font(AreaFont.detail).foregroundStyle(.secondary)
             InputTextArea(text: $text, accessibilityTitle: "Text", minHeight: 180)
-            if let status = SnippetValidator.check(text, language: language).statusText {
-                Text(status).font(AreaFont.detail).foregroundStyle(.secondary)
-            }
+            SyntaxStatusView(check: SnippetValidator.check(text, language: language))
             Picker(
                 "Sprache",
                 selection: Binding(
@@ -39,7 +37,7 @@ struct SnippetCreateSheet: View {
             Text("Kommentar").font(AreaFont.detail).foregroundStyle(.secondary)
             InputField(text: $comment, prompt: "Kommentar hinzufügen")
             if let problem {
-                Text(problem).font(AreaFont.detail).foregroundStyle(.red)
+                ToneLabel(tone: .failure, text: problem)
             }
             HStack {
                 Spacer()
