@@ -22,7 +22,7 @@ extension HelpTexts {
         "Snippets sind gesammelte Shell-, SQL- und YAML-Texte. Secrets sind darin durch Platzhalter ersetzt; Texte, die sich nur in Werten wie Pfaden oder Zahlen unterscheiden, bilden ein Snippet mit mehreren Varianten. Mit ⌃⌥S öffnest du die Palette auf den Snippets. Über das Plus legst du ein Snippet von Hand an."
 
     static let notes =
-        "Notizen sind Texte, die du in ClipKnot festhältst. Lege oben mit dem Plus oder mit ⌃⌥K eine an. Die gewählte Notiz lässt sich als schwebende Notiz in einem eigenen Fenster lösen."
+        "Notizen sind Texte, die du in ClipKnot festhältst. Lege oben mit dem Plus oder mit ⌃⌥K eine an. Über das Fenster-Symbol rechts in der Zeile lässt sich eine Notiz als schwebende Notiz in einem eigenen Fenster lösen."
 
     static let importFile =
         "Der Import liest eine Textdatei mit gesammelten Einträgen und legt sie in der Zwischenablage-Historie ab. Wähle die Datei, stelle ein, woran die Einträge getrennt werden, prüfe die Vorschau und importiere. Unten stehen die bisherigen Importe; einen Import kannst du wieder löschen."

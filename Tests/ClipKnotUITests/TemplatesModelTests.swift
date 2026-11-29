@@ -21,7 +21,6 @@ import Testing
         #expect(model.editingID == nil)
         #expect(model.name.isEmpty)
         #expect(model.body.isEmpty)
-        #expect(!model.canDelete)
         #expect(model.message == nil)
     }
 
@@ -33,7 +32,6 @@ import Testing
         model.save()
         #expect(model.templates.map(\.name) == ["Gruss"])
         #expect(model.editingID == model.templates.first?.id)
-        #expect(model.canDelete)
         #expect(model.message == nil)
     }
 
@@ -60,7 +58,6 @@ import Testing
         model.select(nil)
         #expect(model.editingID == nil)
         #expect(model.name.isEmpty)
-        #expect(!model.canDelete)
     }
 
     @Test func invalidInputShowsAGermanMessageAndKeepsTheDraft() throws {
@@ -97,11 +94,38 @@ import Testing
         let model = TemplatesModel(store: store)
         model.reload()
         model.select(template.id)
-        model.delete()
+        model.delete(id: template.id)
         #expect(model.templates.isEmpty)
         #expect(try store.get(id: template.id) == nil)
         #expect(model.editingID == nil)
         #expect(model.name.isEmpty)
+    }
+
+    @Test func deletingAnotherRowKeepsTheUnsavedEditsOfTheSelectedOne() throws {
+        let store = try Self.makeStore()
+        let selected = try store.add(name: "A", body: "eins")
+        let other = try store.add(name: "B", body: "zwei")
+        let model = TemplatesModel(store: store)
+        model.reload()
+        model.select(selected.id)
+        model.name = "A neu"
+        model.body = "ungespeichert"
+        model.delete(id: other.id)
+        #expect(model.templates.map(\.id) == [selected.id])
+        #expect(model.editingID == selected.id)
+        #expect(model.name == "A neu")
+        #expect(model.body == "ungespeichert")
+        #expect(try store.get(id: other.id) == nil)
+    }
+
+    @Test func deletingAnUnknownTemplateKeepsTheDraftAndDoesNotFail() throws {
+        let model = TemplatesModel(store: try Self.makeStore())
+        model.reload()
+        model.name = "Entwurf"
+        model.body = "Text"
+        model.delete(id: 9999)
+        #expect(model.name == "Entwurf")
+        #expect(model.body == "Text")
     }
 
     @Test func savingATemplateDeletedElsewhereReportsItAndKeepsTheDraft() throws {

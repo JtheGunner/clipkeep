@@ -4,7 +4,8 @@ import SwiftUI
 /// The templates area: the stored templates on the left, the selected one on the right.
 struct TemplatesAreaView: View {
     @Bindable var model: TemplatesModel
-    @State private var confirmsDeletion = false
+    /// The template the open confirmation is about; nil while no deletion is asked.
+    @State private var pendingDeletion: Template?
 
     var body: some View {
         AreaColumns(area: "templates", isEmpty: false) {
@@ -18,17 +19,18 @@ struct TemplatesAreaView: View {
             ToolbarItemGroup {
                 HelpButton(text: HelpTexts.templatesHelp)
                 Button("Neues Template", systemImage: "plus") { model.startNew() }
-                Button("Löschen", systemImage: "trash") { confirmsDeletion = true }
-                    .disabled(!model.canDelete)
             }
         }
         .confirmationDialog(
-            "Template löschen?", isPresented: $confirmsDeletion, titleVisibility: .visible
-        ) {
-            Button("Löschen", role: .destructive) { model.delete() }
+            "Template löschen?",
+            isPresented: Binding(
+                get: { pendingDeletion != nil }, set: { if !$0 { pendingDeletion = nil } }),
+            titleVisibility: .visible, presenting: pendingDeletion
+        ) { template in
+            Button("Löschen", role: .destructive) { model.delete(id: template.id) }
             Button("Abbrechen", role: .cancel) {}
-        } message: {
-            Text("„\(model.name)“ wird unwiderruflich gelöscht.")
+        } message: { template in
+            Text("„\(template.name)“ wird unwiderruflich gelöscht.")
         }
         .task { model.reload() }
     }
@@ -37,16 +39,25 @@ struct TemplatesAreaView: View {
         AreaList(
             items: model.templates, id: \.id,
             selection: Binding(get: { model.editingID }, set: { model.select($0) }),
+            onDelete: askToDeleteSelected,
             empty: .templates
         ) { template in
             AreaListRowContent(leading: .symbol("doc.text"), title: template.name)
+        } rowActions: { template in
+            EntryRowButton(title: "Löschen …", systemImage: "trash", role: .destructive) {
+                pendingDeletion = template
+            }
         } menu: { template in
-            // The menu acts on the clicked row, which may not be the selected one.
+            // Asks about the clicked row without selecting it, which would drop unsaved edits.
             EntryDeleteMenuButton {
-                model.select(template.id)
-                confirmsDeletion = true
+                pendingDeletion = template
             }
         }
+    }
+
+    /// The Delete key: asks about the selected template, if there is one.
+    private func askToDeleteSelected() {
+        pendingDeletion = model.templates.first { $0.id == model.editingID }
     }
 
     private var editor: some View {

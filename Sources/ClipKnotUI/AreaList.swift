@@ -46,32 +46,43 @@ struct AreaEmptyState: View, Equatable {
 
 /// The list column shared by the areas with a list on the left and a detail on the right: one
 /// row layout (EntryRowLayout with the shared EntryRowMetrics), one selection and one row context
-/// menu, so the notes, pasteboards and templates look alike. While there are no items the list
+/// menu, so the notes, pasteboards and templates look alike. A row can carry a status accessory
+/// and action buttons (EntryRowButton) at its trailing edge. While there are no items the list
 /// shows its empty state.
-struct AreaList<Item, ID: Hashable, Accessory: View, MenuItems: View>: View {
+struct AreaList<
+    Item, ID: Hashable, Accessory: View, RowActions: View, MenuItems: View
+>: View {
     let items: [Item]
     let id: KeyPath<Item, ID>
     @Binding var selection: ID?
+    let onDelete: (() -> Void)?
     let empty: AreaEmptyState
     let content: (Item) -> AreaListRowContent
     let accessory: (Item) -> Accessory
+    let rowActions: (Item) -> RowActions
     let menu: (Item) -> MenuItems
 
     /// Side of the colour dot of a note; it sits centred in the shared icon column.
     static var dotSize: CGFloat { 12 }
 
+    /// onDelete runs for the Delete key on the selected row; leave it nil for lists whose
+    /// rows cannot be deleted.
     init(
-        items: [Item], id: KeyPath<Item, ID>, selection: Binding<ID?>, empty: AreaEmptyState,
+        items: [Item], id: KeyPath<Item, ID>, selection: Binding<ID?>,
+        onDelete: (() -> Void)? = nil, empty: AreaEmptyState,
         content: @escaping (Item) -> AreaListRowContent,
         @ViewBuilder accessory: @escaping (Item) -> Accessory,
+        @ViewBuilder rowActions: @escaping (Item) -> RowActions,
         @ViewBuilder menu: @escaping (Item) -> MenuItems
     ) {
         self.items = items
         self.id = id
         self._selection = selection
+        self.onDelete = onDelete
         self.empty = empty
         self.content = content
         self.accessory = accessory
+        self.rowActions = rowActions
         self.menu = menu
     }
 
@@ -83,6 +94,7 @@ struct AreaList<Item, ID: Hashable, Accessory: View, MenuItems: View>: View {
                     .contextMenu { menu(item) }
             }
         }
+        .onDeleteCommand(perform: onDelete)
         .overlay {
             if items.isEmpty { empty }
         }
@@ -105,6 +117,10 @@ struct AreaList<Item, ID: Hashable, Accessory: View, MenuItems: View>: View {
                 }
                 Spacer(minLength: 0)
                 accessory(item)
+                // The buttons keep their size; a long title is cut short instead.
+                HStack(spacing: 4) { rowActions(item) }
+                    .fixedSize()
+                    .layoutPriority(1)
             }
         }
     }
@@ -127,24 +143,15 @@ struct AreaList<Item, ID: Hashable, Accessory: View, MenuItems: View>: View {
 
 extension AreaList where Accessory == EmptyView {
     init(
-        items: [Item], id: KeyPath<Item, ID>, selection: Binding<ID?>, empty: AreaEmptyState,
+        items: [Item], id: KeyPath<Item, ID>, selection: Binding<ID?>,
+        onDelete: (() -> Void)? = nil, empty: AreaEmptyState,
         content: @escaping (Item) -> AreaListRowContent,
+        @ViewBuilder rowActions: @escaping (Item) -> RowActions,
         @ViewBuilder menu: @escaping (Item) -> MenuItems
     ) {
         self.init(
-            items: items, id: id, selection: selection, empty: empty, content: content,
-            accessory: { _ in EmptyView() }, menu: menu)
-    }
-}
-
-extension AreaList where MenuItems == EmptyView {
-    init(
-        items: [Item], id: KeyPath<Item, ID>, selection: Binding<ID?>, empty: AreaEmptyState,
-        content: @escaping (Item) -> AreaListRowContent,
-        @ViewBuilder accessory: @escaping (Item) -> Accessory
-    ) {
-        self.init(
-            items: items, id: id, selection: selection, empty: empty, content: content,
-            accessory: accessory, menu: { _ in EmptyView() })
+            items: items, id: id, selection: selection, onDelete: onDelete, empty: empty,
+            content: content, accessory: { _ in EmptyView() }, rowActions: rowActions,
+            menu: menu)
     }
 }

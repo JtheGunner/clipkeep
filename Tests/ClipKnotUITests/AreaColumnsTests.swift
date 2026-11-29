@@ -78,7 +78,7 @@ struct PasteboardCountLabelTests {
 @Suite("Area list")
 struct AreaListTests {
     private struct Item { let id: Int64 }
-    private typealias PlainList = AreaList<Item, Int64, EmptyView, EmptyView>
+    private typealias PlainList = AreaList<Item, Int64, EmptyView, EmptyView, EmptyView>
 
     @Test func theDotFitsTheSharedIconColumn() {
         #expect(PlainList.dotSize <= EntryRowMetrics.iconSide)

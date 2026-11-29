@@ -82,7 +82,7 @@ import Testing
         let fixture = try Fixture()
         let (id, _) = try fixture.board("Alpha")
         fixture.model.reload()
-        #expect(fixture.model.renameSelected(to: "Omega"))
+        #expect(fixture.model.rename(id: id, to: "Omega"))
         #expect(fixture.model.boards.map(\.name) == ["Omega"])
         #expect(fixture.model.selectedID == id)
     }
@@ -91,7 +91,7 @@ import Testing
         let fixture = try Fixture()
         let (_, contentID) = try fixture.board("Alpha", entry: "eins")
         fixture.model.reload()
-        fixture.model.deleteSelected()
+        fixture.model.delete(id: try #require(fixture.model.selectedID))
         #expect(fixture.model.boards.isEmpty)
         #expect(fixture.model.selectedID == nil)
         #expect(fixture.model.entries.isEmpty)
@@ -104,8 +104,39 @@ import Testing
         _ = try fixture.board("Alpha")
         let (second, _) = try fixture.board("Beta")
         fixture.model.reload()
-        fixture.model.deleteSelected()
+        fixture.model.delete(id: try #require(fixture.model.selectedID))
         #expect(fixture.model.selectedID == second)
+    }
+
+    @Test func renamingAnotherRowKeepsTheSelection() throws {
+        let fixture = try Fixture()
+        let (first, _) = try fixture.board("Alpha")
+        let (second, _) = try fixture.board("Beta")
+        fixture.model.reload()
+        #expect(fixture.model.selectedID == first)
+        #expect(fixture.model.rename(id: second, to: "Gamma"))
+        #expect(fixture.model.boards.map(\.name) == ["Alpha", "Gamma"])
+        #expect(fixture.model.selectedID == first)
+    }
+
+    @Test func renamingToATakenNameIsRefusedWithAMessage() throws {
+        let fixture = try Fixture()
+        let (first, _) = try fixture.board("Alpha")
+        _ = try fixture.board("Beta")
+        fixture.model.reload()
+        #expect(!fixture.model.rename(id: first, to: "Beta"))
+        #expect(fixture.model.problem == "Ein Pasteboard „Beta“ gibt es schon.")
+    }
+
+    @Test func deletingAnotherRowKeepsTheSelectionAndItsEntries() throws {
+        let fixture = try Fixture()
+        let (first, _) = try fixture.board("Alpha", entry: "eins")
+        let (second, _) = try fixture.board("Beta")
+        fixture.model.reload()
+        fixture.model.delete(id: second)
+        #expect(fixture.model.boards.map(\.id) == [first])
+        #expect(fixture.model.selectedID == first)
+        #expect(fixture.model.entries.map(\.text) == ["eins"])
     }
 
     @Test func aShortcutCanBeSetAndCleared() throws {

@@ -4,6 +4,16 @@ import Foundation
 import Observation
 import os
 
+/// What the row of a note offers as its one action.
+public enum NoteRowAction: Equatable, Sendable {
+    /// Open the note as a floating panel.
+    case detach
+    /// The note is a panel already: bring its window to the front.
+    case bringForward
+    /// The app cannot open a panel.
+    case unavailable
+}
+
 /// The state of the notes area: every stored note, the selected one and its editor. A note that
 /// is open as a floating panel is edited there; the area only points to it, so one note never
 /// has two editors.
@@ -96,6 +106,25 @@ public final class NotesAreaModel {
         guard canDetachSelected, let selectedID else { return }
         editor?.flush()
         detachPanel?(selectedID)
+    }
+
+    /// What the row action of a note does, read by the row button and the context menu.
+    public func rowAction(for id: Int64) -> NoteRowAction {
+        if openPanelIDs.contains(id) { return .bringForward }
+        return detachPanel == nil ? .unavailable : .detach
+    }
+
+    /// Runs the row action of a note. The note is selected first, so the action acts on the
+    /// clicked row and not on the one selected before.
+    public func performRowAction(for id: Int64) {
+        let action = rowAction(for: id)
+        guard action != .unavailable else { return }
+        select(id)
+        switch action {
+        case .detach: detachSelectedAsPanel()
+        case .bringForward: showSelectedPanel()
+        case .unavailable: break
+        }
     }
 
     public func showSelectedPanel() {
