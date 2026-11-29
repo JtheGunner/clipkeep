@@ -13,8 +13,13 @@ public struct MainWindowView: View {
     public var body: some View {
         NavigationSplitView {
             List(services.availableAreas, selection: $state.selectedArea) { area in
-                Label(area.title, systemImage: area.symbolName)
-                    .tag(area)
+                Label {
+                    Text(area.title)
+                } icon: {
+                    AreaIconTile(area: area)
+                }
+                .padding(.vertical, 3)
+                .tag(area)
             }
             .navigationSplitViewColumnWidth(min: 160, ideal: 200, max: 280)
         } detail: {
