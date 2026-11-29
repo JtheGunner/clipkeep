@@ -3,6 +3,9 @@ import SwiftUI
 
 /// The sidebar of the clipboard history area: "Alle Einträge", then the days or topics with their sessions.
 struct ClipboardSidebarView: View {
+    /// Side of the icon box of a two-line sidebar row.
+    private static let iconSide: CGFloat = 20
+
     @Bindable var model: ClipboardModel
     let onRenameTopic: (TopicSummary) -> Void
     let onMergeTopic: (TopicSummary) -> Void
@@ -45,10 +48,10 @@ struct ClipboardSidebarView: View {
         case .topic(let topic, let isExpanded):
             HStack(spacing: 4) {
                 chevron(isExpanded) { model.toggleTopic(topic.id) }
-                Label {
-                    twoLines(topic.label, format.topicSubtitle(topic), semibold: true)
-                } icon: {
+                EntryRowLayout(iconSide: Self.iconSide, minHeight: 0) {
                     Image(systemName: "tag")
+                } content: {
+                    twoLines(topic.label, format.topicSubtitle(topic), semibold: true)
                 }
             }
             .contextMenu {
@@ -56,10 +59,10 @@ struct ClipboardSidebarView: View {
                 Button("Mit anderem Thema zusammenführen …") { onMergeTopic(topic) }
             }
         case .session(let session):
-            Label {
-                twoLines(format.sessionTitle(session), format.sessionSubtitle(session))
-            } icon: {
+            EntryRowLayout(iconSide: Self.iconSide, minHeight: 0) {
                 Image(systemName: "text.bubble")
+            } content: {
+                twoLines(format.sessionTitle(session), format.sessionSubtitle(session))
             }
             .padding(.leading, 18)
             .contextMenu {

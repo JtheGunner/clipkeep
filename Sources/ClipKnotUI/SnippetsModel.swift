@@ -78,12 +78,23 @@ public final class SnippetsModel {
         return shown.isEmpty ? "Kein Snippet passt zu den Filtern." : ""
     }
 
+    /// The syntax check of the displayed variant of the selected snippet.
+    public var syntaxCheck: SnippetCheck {
+        guard let snippet = selected else { return .notChecked }
+        return SnippetValidator.check(displayedText, language: snippet.language)
+    }
+
     /// The info line for the selected snippet, led by the syntax check of the displayed variant.
     public var infoLine: String {
-        guard let snippet = selected else { return "" }
+        ([syntaxCheck.statusText].compactMap { $0 } + detailParts).joined(separator: " · ")
+    }
+
+    /// The info line without the syntax check, which the view shows apart with colour and icon.
+    public var detailLine: String { detailParts.joined(separator: " · ") }
+
+    private var detailParts: [String] {
+        guard let snippet = selected else { return [] }
         var parts: [String] = []
-        let check = SnippetValidator.check(displayedText, language: snippet.language)
-        if let status = check.statusText { parts.append(status) }
         parts.append(Self.languageName(snippet.language))
         if snippet.variantCount > 1 { parts.append("\(snippet.variantCount) Varianten") }
         if let topic = topicByID[snippet.id] { parts.append("Thema: \(topic)") }
@@ -91,7 +102,7 @@ public final class SnippetsModel {
         parts.append("zuletzt genutzt \(Self.absoluteDates.string(from: snippet.lastCopiedAt))")
         parts.append(Self.originName(snippet.origin))
         if let app = snippet.appName { parts.append("aus \(app)") }
-        return parts.joined(separator: " · ")
+        return parts
     }
 
     public func variantTitle(at index: Int) -> String {

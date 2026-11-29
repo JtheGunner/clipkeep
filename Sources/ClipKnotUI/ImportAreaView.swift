@@ -44,6 +44,7 @@ struct ImportSections: View {
     private var fileSection: some View {
         Section("Textdatei importieren") {
             HStack {
+                HelpButton(text: HelpTexts.importFile)
                 Text(
                     model.phase == .idle
                         ? "Eine Textdatei mit gesammelten Einträgen wählen." : model.fileName

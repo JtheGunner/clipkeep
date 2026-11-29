@@ -10,13 +10,18 @@ public final class MainWindowCoordinator {
 
     /// Opens the window, or brings the existing one forward. Set by whoever owns the window.
     public var presentWindow: (() -> Void)?
+    /// Closes the window if one is open. Set by whoever owns the window.
+    public var dismissWindow: (() -> Void)?
 
     public init(state: MainWindowState, services: AppServicesModel = AppServicesModel()) {
         self.state = state
         self.services = services
     }
 
-    /// Selects `area` first, so the window never flashes the previous area, then presents it.
+    /// The title a freshly made window starts with, before SwiftUI delivers the navigation title.
+    public var windowTitle: String { state.selectedArea.title }
+
+    /// Selects`area` first, so the window never flashes the previous area, then presents it.
     public func show(_ area: AppArea) {
         state.selectedArea = area
         presentWindow?()

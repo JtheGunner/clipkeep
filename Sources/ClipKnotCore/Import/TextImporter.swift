@@ -149,7 +149,8 @@ public struct TextImporter: Sendable {
                     secrets += 1
                     secretBytes += entry.utf8.count
                 }
-            } else if try !seen.insert(ContentHashing.exactHash(entry)).inserted || isStored(entry)
+            } else if try !seen.insert(ContentHashing.canonicalHash(entry)).inserted
+                || isStored(entry)
             {
                 stored += 1
             }
@@ -252,7 +253,7 @@ public struct TextImporter: Sendable {
     }
 
     private func isStored(_ text: String) throws -> Bool {
-        let hash = ContentHashing.exactHash(text)
+        let hash = ContentHashing.canonicalHash(text)
         return try database.read { connection in
             try !connection.query("SELECT 1 FROM contents WHERE hash = ?", [.text(hash)]) { _ in 1 }
                 .isEmpty

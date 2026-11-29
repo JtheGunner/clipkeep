@@ -34,4 +34,20 @@ import Testing
         coordinator.show(.pasteboards)
         #expect(areaWhenPresented == .pasteboards)
     }
+
+    @Test(arguments: [
+        (AppArea.clipboard, "Zwischenablage"),
+        (.snippets, "Snippets"),
+        (.templates, "Templates"),
+        (.pasteboards, "Pasteboards"),
+        (.notes, "Notizen"),
+        (.settings, "Einstellungen"),
+    ])
+    func windowTitleIsAvailableBeforeTheWindowRenders(area: AppArea, title: String) {
+        let coordinator = Self.makeCoordinator()
+        var titleWhenPresented: String?
+        coordinator.presentWindow = { titleWhenPresented = coordinator.windowTitle }
+        coordinator.show(area)
+        #expect(titleWhenPresented == title)
+    }
 }

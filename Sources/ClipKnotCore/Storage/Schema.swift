@@ -1,9 +1,9 @@
 public enum Schema {
-    public static let latestVersion = 21
+    public static let latestVersion = 22
     public static let migrations = [
         version1, version2, version3, version4, version5, version6, version7, version8, version9,
         version10, version11, version12, version13, version14, version15, version16, version17,
-        version18, version19, version20, version21,
+        version18, version19, version20, version21, version22,
     ]
     public static let migrator = Migrator(migrations: migrations)
 
@@ -538,4 +538,10 @@ public enum Schema {
             )
             """
         ])
+
+    /// Entries and snippet variants are identified by `ContentHashing.canonicalHash` (line endings
+    /// and Unicode composition unified) instead of the exact bytes. Existing rows are rehashed and
+    /// the ones that now collide are merged (see `CanonicalHashMigration`).
+    private static let version22 = Migration(
+        version: 22, statements: [], step: CanonicalHashMigration.run)
 }

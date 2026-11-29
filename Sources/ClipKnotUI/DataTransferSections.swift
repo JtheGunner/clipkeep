@@ -46,10 +46,11 @@ struct DataTransferSections: View {
                     ProgressView().controlSize(.small)
                 }
                 if !model.note.isEmpty {
-                    Text(model.note)
-                        .font(AreaFont.note)
-                        .foregroundStyle(model.noteIsError ? .red : .secondary)
-                        .textSelection(.enabled)
+                    ToneLabel(
+                        tone: model.noteIsError ? .failure : .info, text: model.note,
+                        font: AreaFont.note
+                    )
+                    .textSelection(.enabled)
                 }
             }
             .fileImporter(isPresented: $choosesBackup, allowedContentTypes: [.data]) {
