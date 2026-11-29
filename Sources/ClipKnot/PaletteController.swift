@@ -59,6 +59,8 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     private var appearanceObserver: NSObjectProtocol?
     private var rows: [PaletteRow] = []
     private(set) var mode: PaletteMode = .history
+    /// The user's custom filters, read each time the filter menu opens.
+    var customFilters: () -> [CustomFilter] = { [] }
 
     init(
         history: any PaletteSource, snippets: any PaletteSource, templates: any PaletteSource,
@@ -310,7 +312,8 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
         table.scrollRowToVisible(next)
     }
 
-    private func chooseSelected(filter: TextFilter? = nil) {
+    /// Pastes the selected row, run through `filter` when given (a built-in or a custom one).
+    private func chooseSelected(filter: ((String) -> String)? = nil) {
         let index = table.selectedRow
         guard rows.indices.contains(index) else { return }
         let row = rows[index]
@@ -325,7 +328,7 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
             paste(.image(image), into: target, restorePrevious: restorePrevious, loggedID: loggedID)
             return
         }
-        let text = filter?.apply(to: row.text) ?? row.text
+        let text = filter?(row.text) ?? row.text
         let isTemplate = mode == .templates
         hide()
         guard isTemplate else {
@@ -354,7 +357,9 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     /// The text of a history row with the formatting it was copied with. Rows of the other modes
     /// carry ids of snippets, templates or queue places, which must never be looked up as
     /// entries, and a filter changes the text, so formatting would no longer match it.
-    private func pastedContent(of row: PaletteRow, text: String, filter: TextFilter?)
+    private func pastedContent(
+        of row: PaletteRow, text: String, filter: ((String) -> String)?
+    )
         -> PasteContent
     {
         guard mode == .history, filter == nil else { return .text(text) }
@@ -421,6 +426,18 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
             item.representedObject = filter.rawValue
             menu.addItem(item)
         }
+        let custom = customFilters().sorted {
+            $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+        }
+        if !custom.isEmpty { menu.addItem(.separator()) }
+        for filter in custom {
+            let title = filter.shortcut.map { "\(filter.name)  (\($0))" } ?? filter.name
+            let item = NSMenuItem(
+                title: title, action: #selector(customFilterPicked(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = filter.id.uuidString
+            menu.addItem(item)
+        }
         let row = table.rect(ofRow: table.selectedRow)
         menu.popUp(positioning: nil, at: NSPoint(x: row.minX, y: row.maxY), in: table)
     }
@@ -428,7 +445,14 @@ final class PaletteController: NSObject, NSSearchFieldDelegate, NSTableViewDataS
     @objc private func filterPicked(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String, let filter = TextFilter(rawValue: raw)
         else { return }
-        chooseSelected(filter: filter)
+        chooseSelected(filter: { filter.apply(to: $0) })
+    }
+
+    @objc private func customFilterPicked(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let id = UUID(uuidString: raw),
+            let filter = customFilters().first(where: { $0.id == id })
+        else { return }
+        chooseSelected(filter: { filter.apply(to: $0) })
     }
 
     /// The front app, unless it is ClipKnot itself: pasting there would land in its own window.

@@ -1,0 +1,202 @@
+import AppKit
+import ClipKnotCore
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// The filter editor: the filters in groups with a search on the left; the selected filter, its
+/// steps and the before/after preview on the right.
+public struct FilterEditorView: View {
+    @Bindable private var model: FilterEditorModel
+    @State private var confirmsDeletion = false
+
+    public init(model: FilterEditorModel) {
+        self.model = model
+    }
+
+    public var body: some View {
+        NavigationSplitView {
+            list
+                .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 320)
+        } detail: {
+            editor
+        }
+        .frame(minWidth: 820, minHeight: 560)
+        .onAppear { model.reload() }
+        .confirmationDialog("Filter löschen?", isPresented: $confirmsDeletion) {
+            Button("Löschen", role: .destructive) { model.delete() }
+            Button("Abbrechen", role: .cancel) {}
+        }
+    }
+
+    // MARK: - List
+
+    private var list: some View {
+        List(
+            selection: Binding(get: { model.selection }, set: { model.select($0) })
+        ) {
+            ForEach(model.sections, id: \.name) { section in
+                Section(section.name) {
+                    ForEach(section.entries) { entry in
+                        HStack {
+                            Text(model.title(of: entry))
+                            Spacer()
+                            if let shortcut = model.shortcut(of: entry) {
+                                Text(shortcut).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        .tag(entry)
+                    }
+                }
+            }
+        }
+        .searchable(text: $model.search, placement: .sidebar, prompt: "Filter suchen")
+        .toolbar {
+            ToolbarItemGroup {
+                Button("Neuer Filter", systemImage: "plus") { model.startNew() }
+                Button("Importieren …", systemImage: "square.and.arrow.down") { importFile() }
+                Button("Exportieren …", systemImage: "square.and.arrow.up") { exportFile() }
+            }
+        }
+    }
+
+    // MARK: - Editor
+
+    private var editor: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                TextField("Name", text: $model.name)
+                    .disabled(model.isReadOnly)
+                HStack {
+                    TextField("Gruppe", text: $model.group)
+                    TextField("Kürzel", text: $model.shortcut)
+                }
+                .disabled(model.isReadOnly)
+                if let conflict = model.shortcutConflict {
+                    Text(conflict).font(.caption).foregroundStyle(.red)
+                }
+                stepsEditor
+                previewPane
+                footer
+            }
+            .padding(16)
+        }
+    }
+
+    private var stepsEditor: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Schritte (von oben nach unten)").font(.headline)
+            ForEach($model.steps) { $step in
+                HStack {
+                    Picker("Schritt", selection: $step.kind) {
+                        ForEach(TextFilter.allCases, id: \.rawValue) {
+                            Text($0.title).tag($0.rawValue)
+                        }
+                        Divider()
+                        Text("Präfix").tag(FilterStepDraft.prefixKind)
+                        Text("Suffix").tag(FilterStepDraft.suffixKind)
+                        Text("Ersetzen").tag(FilterStepDraft.replaceKind)
+                    }
+                    .labelsHidden()
+                    .frame(width: 190)
+                    if step.kind == FilterStepDraft.replaceKind {
+                        TextField("Suchen", text: $step.first)
+                        TextField("Ersetzen durch", text: $step.second)
+                    } else if step.hasParameters {
+                        TextField("Text", text: $step.first)
+                    } else {
+                        Spacer()
+                    }
+                    Button("Nach oben", systemImage: "arrow.up") {
+                        model.moveStep(id: step.id, by: -1)
+                    }
+                    Button("Nach unten", systemImage: "arrow.down") {
+                        model.moveStep(id: step.id, by: 1)
+                    }
+                    Button("Schritt entfernen", systemImage: "minus.circle") {
+                        model.removeStep(id: step.id)
+                    }
+                }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+                .disabled(model.isReadOnly)
+            }
+            Button("Schritt hinzufügen", systemImage: "plus") { model.addStep() }
+                .disabled(model.isReadOnly)
+        }
+    }
+
+    private var previewPane: some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading) {
+                Text("Before").font(.headline)
+                TextEditor(text: $model.sample)
+                    .font(.system(.body, design: .monospaced))
+                    .frame(minHeight: 120)
+                    .accessibilityLabel("Beispieltext vorher")
+            }
+            VStack(alignment: .leading) {
+                Text("After").font(.headline)
+                ScrollView {
+                    Text(model.preview)
+                        .font(.system(.body, design: .monospaced))
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(minHeight: 120)
+                .accessibilityLabel("Ergebnis nachher")
+            }
+        }
+    }
+
+    private var footer: some View {
+        HStack {
+            if let message = model.message {
+                Text(message)
+                    .font(.caption)
+                    .foregroundStyle(model.messageIsError ? Color.red : Color.secondary)
+            }
+            Spacer()
+            if model.isReadOnly {
+                Button("Als eigenen Filter kopieren") { model.duplicate() }
+            } else {
+                Button("Löschen", role: .destructive) { confirmsDeletion = true }
+                    .disabled(!model.canDelete)
+                Button("Speichern") { model.save() }
+                    .keyboardShortcut("s", modifiers: .command)
+                    .buttonStyle(.borderedProminent)
+            }
+        }
+    }
+
+    // MARK: - Files
+
+    private func exportFile() {
+        guard let data = model.exportData() else { return }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.json]
+        panel.nameFieldStringValue = "clipknot-filter.json"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try data.write(to: url, options: .atomic)
+        } catch {
+            model.reportFileProblem("Die Datei konnte nicht geschrieben werden.")
+        }
+    }
+
+    private func importFile() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+            guard size <= CustomFilterLibrary.maximumImportBytes else {
+                model.reportFileProblem("Import abgewiesen: Die Datei ist zu gross.")
+                return
+            }
+            model.importData(try Data(contentsOf: url))
+        } catch {
+            model.reportFileProblem("Die Datei konnte nicht gelesen werden.")
+        }
+    }
+}
