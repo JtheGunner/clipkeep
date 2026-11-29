@@ -44,6 +44,7 @@ final class NotePanelController: NSObject, NSWindowDelegate {
     func focus() {
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
+        editor.focusText()
     }
 
     /// Writes any pending change at once; used when the app quits.

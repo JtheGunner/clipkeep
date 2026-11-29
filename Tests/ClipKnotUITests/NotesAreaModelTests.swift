@@ -138,4 +138,26 @@ import Testing
         #expect(fixture.model.selectedID == nil)
         #expect(fixture.model.editor == nil)
     }
+
+    @Test func switchingAwayAndBackShowsTheEditedTextAndColour() throws {
+        let fixture = try Fixture()
+        let first = try fixture.add("alt")
+        let second = try fixture.add("zwei")
+        fixture.model.reload()
+        fixture.model.select(first.id)
+        let view = NoteTextView(frame: NSRect(x: 0, y: 0, width: 200, height: 100))
+        view.isRichText = true
+        let editor = try #require(fixture.model.editor)
+        editor.textView = view
+        view.textStorage?.setAttributedString(
+            NSAttributedString(string: "neu", attributes: NoteTextEditing.baseAttributes))
+        editor.contentChanged()
+        editor.setColor(.purple)
+        fixture.model.select(second.id)
+        fixture.model.select(first.id)
+        let reopened = try #require(fixture.model.editor)
+        #expect(reopened.loadedText().string == "neu")
+        #expect(reopened.color == .purple)
+        #expect(NotesAreaModel.title(of: try #require(fixture.model.selected)) == "neu")
+    }
 }

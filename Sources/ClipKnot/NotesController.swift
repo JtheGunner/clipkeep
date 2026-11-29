@@ -58,6 +58,7 @@ final class NotesController {
     /// Writes pending edits of all open notes; called when the app quits.
     func flush() {
         for panel in panels.values { panel.flush() }
+        area?.flush()
     }
 
     @discardableResult

@@ -64,6 +64,12 @@ public final class NoteEditorModel {
         return NSAttributedString(string: "")
     }
 
+    /// Puts the caret into the text, so typing starts at once.
+    public func focusText() {
+        guard let textView, let window = textView.window else { return }
+        window.makeFirstResponder(textView)
+    }
+
     // MARK: - Saving
 
     func contentChanged() {

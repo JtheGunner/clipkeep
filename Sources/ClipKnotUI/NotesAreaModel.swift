@@ -57,9 +57,11 @@ public final class NotesAreaModel {
     }
 
     public func select(_ id: Int64?) {
-        editor?.flush()
-        selectedID = id.flatMap { id in notes.contains { $0.id == id } ? id : nil }
-        rebuildEditor()
+        let target = id.flatMap { id in notes.contains { $0.id == id } ? id : nil }
+        selectedID = target
+        // Reloading writes the old editor's pending edits and reads the stored notes again, so
+        // the new editor starts from what is stored, not from a stale list entry.
+        reload()
     }
 
     /// Writes the pending edits of the open editor; used when the window closes or the app quits.
