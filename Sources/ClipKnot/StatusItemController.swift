@@ -68,6 +68,12 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let paletteItem = NSMenuItem()
     private var palette: PaletteController?
     private let snippetPaletteItem = NSMenuItem()
+    private let pastePreviousItem = NSMenuItem()
+    private let pasteWithLastFilterItem = NSMenuItem()
+    private let shortcutsItem = NSMenuItem()
+    private var hotKeys: HotKeyRegistry?
+    private var quickPaste: QuickPasteController?
+    private var shortcutsWindow: ShortcutsWindowController?
     private let snippetExplorerItem = NSMenuItem()
     private let newNoteItem = NSMenuItem()
     private let showNotesItem = NSMenuItem()
@@ -119,6 +125,20 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         paletteItem.action = #selector(openPalette)
         paletteItem.isEnabled = false
         menu.addItem(paletteItem)
+
+        pastePreviousItem.title = "Vorheriges Element einfügen"
+        pastePreviousItem.target = self
+        pastePreviousItem.action = #selector(pastePrevious)
+        pastePreviousItem.isEnabled = false
+        pastePreviousItem.image = Symbols.image("arrow.uturn.backward", nil)
+        menu.addItem(pastePreviousItem)
+
+        pasteWithLastFilterItem.title = "Aktuellen Eintrag mit letztem Filter einfügen"
+        pasteWithLastFilterItem.target = self
+        pasteWithLastFilterItem.action = #selector(pasteWithLastFilter)
+        pasteWithLastFilterItem.isEnabled = false
+        pasteWithLastFilterItem.image = Symbols.image("line.3.horizontal.decrease", nil)
+        menu.addItem(pasteWithLastFilterItem)
 
         historyItem.title = "Verlauf öffnen …"
         historyItem.target = self
@@ -246,6 +266,13 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         appearanceItem.isEnabled = false
         menu.addItem(appearanceItem)
 
+        shortcutsItem.title = "Kurzbefehle …"
+        shortcutsItem.image = Symbols.image("keyboard", nil)
+        shortcutsItem.target = self
+        shortcutsItem.action = #selector(openShortcuts)
+        shortcutsItem.isEnabled = false
+        menu.addItem(shortcutsItem)
+
         launchAtLoginItem.title = "Beim Anmelden starten"
         launchAtLoginItem.target = self
         launchAtLoginItem.action = #selector(toggleLaunchAtLogin)
@@ -362,12 +389,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     /// Enables the queue items once the palette and its shortcut exist.
-    func attach(queueController: PasteQueueController, hotKeyRegistered: Bool) {
+    func attach(queueController: PasteQueueController) {
         self.queueController = queueController
-        pasteNextItem.title =
-            hotKeyRegistered
-            ? "Nächsten Eintrag einfügen (⌃⌥N)"
-            : "Nächsten Eintrag einfügen (Kurzbefehl ⌃⌥N ist belegt)"
         queueItem.isEnabled = true
         sequenceModeItem.isEnabled = true
         refreshQueue()
@@ -392,6 +415,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
+        refreshShortcutTitles()
         refreshQueue()
         refreshBitwarden()
         refreshExceptions()
@@ -704,25 +728,15 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         alert.runModal()
     }
 
-    func attach(
-        palette: PaletteController, hotKeyRegistered: Bool, snippetHotKeyRegistered: Bool
-    ) {
+    func attach(palette: PaletteController) {
         self.palette = palette
-        paletteItem.title =
-            hotKeyRegistered
-            ? "Suchpalette öffnen (⌃⌥V)" : "Suchpalette öffnen (Kurzbefehl ⌃⌥V ist belegt)"
         paletteItem.isEnabled = true
-        snippetPaletteItem.title =
-            snippetHotKeyRegistered
-            ? "Snippet-Suche öffnen (⌃⌥S)" : "Snippet-Suche öffnen (Kurzbefehl ⌃⌥S ist belegt)"
         snippetPaletteItem.isEnabled = true
         templatePaletteItem.isEnabled = true
     }
 
-    func attach(notes: NotesController, hotKeyRegistered: Bool) {
+    func attach(notes: NotesController) {
         self.notes = notes
-        newNoteItem.title =
-            hotKeyRegistered ? "Neue Notiz (⌃⌥K)" : "Neue Notiz (Kurzbefehl ⌃⌥K ist belegt)"
         newNoteItem.isEnabled = true
         showNotesItem.isEnabled = true
     }
@@ -761,6 +775,51 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     func attach(appearance: AppearanceWindowController) {
         appearanceWindow = appearance
         appearanceItem.isEnabled = true
+    }
+
+    /// Enables the shortcut settings and the two quick-paste items.
+    func attach(
+        hotKeys: HotKeyRegistry, shortcutsWindow: ShortcutsWindowController,
+        quickPaste: QuickPasteController
+    ) {
+        self.hotKeys = hotKeys
+        self.shortcutsWindow = shortcutsWindow
+        self.quickPaste = quickPaste
+        shortcutsItem.isEnabled = true
+        pastePreviousItem.isEnabled = true
+        pasteWithLastFilterItem.isEnabled = true
+    }
+
+    /// Each item shows its current combination, or says another app holds it.
+    private func refreshShortcutTitles() {
+        guard let hotKeys else { return }
+        let titles: [(NSMenuItem, ShortcutAction)] = [
+            (paletteItem, .openPalette), (snippetPaletteItem, .openSnippetPalette),
+            (pasteNextItem, .pasteNextQueued), (newNoteItem, .newNote),
+            (pastePreviousItem, .pastePreviousItem),
+            (pasteWithLastFilterItem, .pasteWithLastFilter),
+        ]
+        for (item, action) in titles {
+            item.title = hotKeys.menuTitle(
+                Self.shortcutBaseTitles[action] ?? action.title, for: action)
+        }
+    }
+
+    private static let shortcutBaseTitles: [ShortcutAction: String] = [
+        .pasteNextQueued: "Nächsten Eintrag einfügen"
+    ]
+
+    @objc private func pastePrevious() {
+        // The menu is still closing; the app that was in front gets the paste afterwards.
+        DispatchQueue.main.async { [quickPaste] in quickPaste?.pastePrevious() }
+    }
+
+    @objc private func pasteWithLastFilter() {
+        DispatchQueue.main.async { [quickPaste] in quickPaste?.pasteWithLastFilter() }
+    }
+
+    @objc private func openShortcuts() {
+        DispatchQueue.main.async { [shortcutsWindow] in shortcutsWindow?.show() }
     }
 
     @objc private func openAppearance() {
