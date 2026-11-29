@@ -46,6 +46,8 @@ Record the macOS version, the app version and the date next to each run.
 - [ ] After quitting and starting again the window opens on the same area, with the same size and position.
 - [ ] ⌘Q and "Beenden" in the menu bar menu quit the app.
 
+- [ ] Title on a cold window: close the main window (red button), then open it from the menu bar menu with "Zwischenablage öffnen" (title "Zwischenablage"), "Snippets öffnen" ("Snippets"), "Alle Notizen anzeigen" ("Notizen") and "Einstellungen" ("Einstellungen"). The title is right at once, never "Untitled". For Templates and Pasteboards, select the area in the sidebar, close the window and reopen it from the Dock icon: it reopens on that area with its title. Import is a section of the Settings area, so it shows "Einstellungen". Switching areas in the sidebar still changes the title.
+
 ## 1c. Templates area
 
 - [ ] The Templates area opens from the sidebar (⌘5); there is no separate templates window any more.

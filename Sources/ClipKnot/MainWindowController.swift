@@ -25,7 +25,7 @@ final class MainWindowController: NSObject {
         self.window = window
         // SwiftUI delivers the title only after its first render; without this a freshly made
         // window would show "Untitled" for that moment. Later changes still come from SwiftUI.
-        window.title = coordinator.state.selectedArea.title
+        window.title = coordinator.windowTitle
         // A window parked in the Dock is not brought back by ordering it front.
         if window.isMiniaturized { window.deminiaturize(nil) }
         window.makeKeyAndOrderFront(nil)
