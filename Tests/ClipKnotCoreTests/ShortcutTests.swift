@@ -114,7 +114,8 @@ import Testing
         let temp = try TemporaryDatabase()
         defer { temp.remove() }
         let (shortcuts, settings) = try store(temp)
-        let json = #"{"futureAction":{"keyCode":1,"modifiers":4096},"newNote":{"keyCode":11,"modifiers":6144}}"#
+        let json =
+            #"{"futureAction":{"keyCode":1,"modifiers":4096},"newNote":{"keyCode":11,"modifiers":6144}}"#
         try settings.set(json, for: ShortcutStore.key)
 
         let loaded = try shortcuts.load()
@@ -139,7 +140,8 @@ import Testing
         defer { temp.remove() }
         let (shortcuts, settings) = try store(temp)
         // Both on Control+Option+V.
-        let json = #"{"openPalette":{"keyCode":9,"modifiers":6144},"newNote":{"keyCode":9,"modifiers":6144}}"#
+        let json =
+            #"{"openPalette":{"keyCode":9,"modifiers":6144},"newNote":{"keyCode":9,"modifiers":6144}}"#
         try settings.set(json, for: ShortcutStore.key)
 
         #expect(throws: CaptureControlError.self) { try shortcuts.load() }

@@ -1,5 +1,4 @@
 import AppKit
-import Carbon.HIToolbox
 import ClipKnotCore
 import ClipKnotUI
 import os
@@ -19,11 +18,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var history: HistoryWindowController?
     private var snippetExplorer: SnippetExplorerWindowController?
     private var importer: ImportWindowController?
-    private var paletteHotKey: GlobalHotKey?
-    private var snippetHotKey: GlobalHotKey?
+    private let hotKeys = HotKeyRegistry()
+    private var quickPaste: QuickPasteController?
     private var notes: NotesController?
-    private var noteHotKey: GlobalHotKey?
-    private var queueHotKey: GlobalHotKey?
     private var queueController: PasteQueueController?
     /// Lives as long as the app: copies are appended to it while sequence mode is on.
     private let pasteQueue = PasteQueue()
@@ -197,6 +194,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let loadImage: @Sendable (Int64) throws -> PasteboardImage? = {
                     try imageStore.image(contentID: $0)
                 }
+                let settings = SettingsStore(database: database)
                 let flavourStore = FlavourStore(database: database)
                 let loadFlavours: @Sendable (Int64) throws -> [String: Data] = {
                     try flavourStore.flavours(contentID: $0)
@@ -210,6 +208,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     search: PaletteSearch(database: database),
                     loadImage: loadImage, loadFlavours: loadFlavours,
                     suggestions: PasteSuggestions(database: database, control: pasteControl),
+                    shortcuts: ShortcutStore(settings: settings),
+                    lastFilter: LastFilterStore.loadOrEmpty(settings: settings) { error in
+                        Self.logger.error(
+                            "Reading the last filter failed: \(String(describing: error), privacy: .public)"
+                        )
+                    },
+                    quickPasteSource: QuickPasteSource(database: database),
                     snippets: snippetStore,
                     templates: TemplateStore(database: database),
                     snippetPromoter: snippetPromoter,
@@ -267,6 +272,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         secrets: SecretParker, search: PaletteSearch,
         loadImage: @escaping (Int64) throws -> PasteboardImage?,
         loadFlavours: @escaping (Int64) throws -> [String: Data], suggestions: PasteSuggestions,
+        shortcuts: ShortcutStore, lastFilter: LastFilterStore, quickPasteSource: QuickPasteSource,
         snippets: SnippetStore,
         templates: TemplateStore,
         snippetPromoter: SnippetPromoter,
@@ -296,34 +302,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             templates: TemplatePaletteSearch(store: templates), queue: pasteQueue,
             deleteSnippet: { id in _ = try snippets.delete(id: id) },
             pasteControl: pasteControl,
-            suggestions: suggestions,
+            suggestions: suggestions, lastFilter: lastFilter,
             loadImage: loadImage, loadFlavours: loadFlavours)
         self.palette = palette
-        // Control + Option + V.
-        paletteHotKey = GlobalHotKey(
-            identifier: 1, keyCode: kVK_ANSI_V, modifiers: controlKey | optionKey,
-            action: { [weak palette] in palette?.toggle(mode: .history) })
-        // Control + Option + S. Registered on its own, so a taken shortcut leaves the first alone.
-        snippetHotKey = GlobalHotKey(
-            identifier: 2, keyCode: kVK_ANSI_S, modifiers: controlKey | optionKey,
-            action: { [weak palette] in palette?.toggle(mode: .snippets) })
-        if snippetHotKey == nil {
-            Self.logger.error("The snippet hotkey Control+Option+S could not be registered")
-        }
+        hotKeys.load(store: shortcuts)
+        hotKeys.bind(.openPalette) { [weak palette] in palette?.toggle(mode: .history) }
+        hotKeys.bind(.openSnippetPalette) { [weak palette] in palette?.toggle(mode: .snippets) }
         let queueController = PasteQueueController(queue: pasteQueue, pasteControl: pasteControl)
         self.queueController = queueController
-        // Control + Option + N.
-        queueHotKey = GlobalHotKey(
-            identifier: 3, keyCode: kVK_ANSI_N, modifiers: controlKey | optionKey,
-            action: { [weak queueController] in queueController?.pasteNext() })
-        if queueHotKey == nil {
-            Self.logger.error("The queue hotkey Control+Option+N could not be registered")
+        hotKeys.bind(.pasteNextQueued) { [weak queueController] in queueController?.pasteNext() }
+        let quickPaste = QuickPasteController(
+            source: quickPasteSource, lastFilter: lastFilter,
+            pasteControl: pasteControl, loadImage: loadImage, loadFlavours: loadFlavours)
+        self.quickPaste = quickPaste
+        hotKeys.bind(.pastePreviousItem) { [weak quickPaste] in quickPaste?.pastePrevious() }
+        hotKeys.bind(.pasteWithLastFilter) { [weak quickPaste] in quickPaste?.pasteWithLastFilter()
         }
+        statusItemController?.attach(queueController: queueController)
+        statusItemController?.attach(palette: palette)
         statusItemController?.attach(
-            queueController: queueController, hotKeyRegistered: queueHotKey != nil)
-        statusItemController?.attach(
-            palette: palette, hotKeyRegistered: paletteHotKey != nil,
-            snippetHotKeyRegistered: snippetHotKey != nil)
+            hotKeys: hotKeys, shortcutsWindow: ShortcutsWindowController(registry: hotKeys),
+            quickPaste: quickPaste)
         let explorer = SnippetExplorerWindowController(store: snippets)
         snippetExplorer = explorer
         statusItemController?.attach(snippetExplorer: explorer)
@@ -334,15 +333,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let notes = NotesController(store: store)
         self.notes = notes
         notes.restore()
-        // Control + Option + K (N is the paste queue). The identifier is far from the others so branches that add
-        // hotkeys do not collide.
-        noteHotKey = GlobalHotKey(
-            identifier: 79, keyCode: kVK_ANSI_K, modifiers: controlKey | optionKey,
-            action: { [weak notes] in notes?.newNote() })
-        if noteHotKey == nil {
-            Self.logger.error("The note hotkey Control+Option+K could not be registered")
-        }
-        statusItemController?.attach(notes: notes, hotKeyRegistered: noteHotKey != nil)
+        hotKeys.bind(.newNote) { [weak notes] in notes?.newNote() }
+        statusItemController?.attach(notes: notes)
     }
 
     /// Tells the main window that its areas can read and write.
