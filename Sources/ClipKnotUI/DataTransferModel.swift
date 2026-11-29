@@ -19,9 +19,13 @@ public final class DataTransferModel {
     /// Called with the written file or folder after a successful export.
     public var onExported: (URL) -> Void = { _ in }
 
-    public init(database: Database) {
-        exporter = DataExporter(database: database)
-        importer = BackupImporter(database: database)
+    /// - Parameter isException: whether the user declared a text "not a secret"; such a text is
+    ///   exported and imported although the detector flags it.
+    public init(
+        database: Database, isException: @escaping @Sendable (String) -> Bool = { _ in false }
+    ) {
+        exporter = DataExporter(database: database, isException: isException)
+        importer = BackupImporter(database: database, isException: isException)
     }
 
     /// Exports all data in `variant` into `directory`.

@@ -33,7 +33,16 @@ public final class AppServices: Sendable {
         modules = settingsServices.modules
         clipboard = ClipboardModel(database: database, services: clipboardServices)
         clipboard.onExported = { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
-        transfer = DataTransferModel(database: database)
+        clipboard.pasteboardsEnabled = settingsServices.modules.isEnabled(.pasteboards)
+        let modules = settingsServices.modules
+        let clipboardModel = clipboard
+        modules.observe {
+            Task { @MainActor in clipboardModel.pasteboardsEnabled = modules.isEnabled(.pasteboards)
+            }
+        }
+        let secrets = settingsServices.secrets
+        transfer = DataTransferModel(
+            database: database, isException: { secrets?.isException($0) ?? false })
         transfer.onExported = { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
     }
 }

@@ -233,4 +233,29 @@ import Testing
             contentsOf: result.url.appendingPathComponent("clipboard.csv"), encoding: .utf8)
         #expect(clipboard.contains("Hello, \"\"world\"\""))
     }
+
+    @Test func aTextDeclaredNotASecretIsExportedAndImported() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let flagged = "gh" + "p_" + "aB3dE5fG7hJ9kL1mN2pQ4rS6tU8vW0xYzAB"
+        let store = ContentStore(database: fixture.database, sessions: nil)
+        let recorded = try store.record(text: flagged)
+        let boards = PasteboardStore(database: fixture.database)
+        let board = try boards.create(name: "Keys")
+        try boards.add(contentID: recorded.contentID, to: board.id)
+
+        let isException: @Sendable (String) -> Bool = { $0 == flagged }
+        let exporter = DataExporter(database: fixture.database, isException: isException)
+        let result = try exporter.export(.backup, to: fixture.output)
+        #expect(result.withheldSecrets == 0)
+
+        let target = try fixture.emptyTarget()
+        let report = try BackupImporter(database: target, isException: isException)
+            .run(BackupImporter.read(result.url))
+        #expect(report.clipboardEntries == 1)
+        #expect(report.pasteboards == 1)
+        let again = try DataExporter(database: target, isException: isException)
+            .document(includesBinary: false)
+        #expect(again.pasteboards.first?.entries.count == 1)
+    }
 }

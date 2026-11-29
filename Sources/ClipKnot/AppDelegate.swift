@@ -233,7 +233,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     imageText: imageTextIndexer, imageTextWorker: imageTextWorker,
                     clipboardRetention: clipboardRetention,
                     bitwarden: bitwarden, secrets: parker,
-                    search: PaletteSearch(database: database),
+                    search: PaletteSearch(
+                        database: database, pasteboardsEnabled: { modules.isEnabled(.pasteboards) }),
                     loadImage: loadImage, loadFlavours: loadFlavours,
                     suggestions: PasteSuggestions(database: database, control: pasteControl),
                     shortcuts: ShortcutStore(settings: settings),

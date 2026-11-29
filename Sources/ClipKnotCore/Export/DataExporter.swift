@@ -44,10 +44,17 @@ public struct ExportResult: Sendable, Equatable {
 public struct DataExporter: Sendable {
     private let database: Database
     private let detector: SecretDetector
+    private let isException: @Sendable (String) -> Bool
 
-    public init(database: Database, detector: SecretDetector = SecretDetector()) {
+    /// - Parameter isException: whether the user declared a text "not a secret"; the detector's
+    ///   verdict does not hold back such a text.
+    public init(
+        database: Database, detector: SecretDetector = SecretDetector(),
+        isException: @escaping @Sendable (String) -> Bool = { _ in false }
+    ) {
         self.database = database
         self.detector = detector
+        self.isException = isException
     }
 
     /// Collects the data. `includesBinary` adds images and formatted notes (the backup).
@@ -105,7 +112,10 @@ public struct DataExporter: Sendable {
     // MARK: - Reading
 
     private func flagged(_ texts: String?...) -> Bool {
-        texts.contains { $0.map { detector.containsSecret(in: $0) } ?? false }
+        texts.contains { text in
+            guard let text, detector.containsSecret(in: text) else { return false }
+            return !isException(text)
+        }
     }
 
     private func readClipboard(

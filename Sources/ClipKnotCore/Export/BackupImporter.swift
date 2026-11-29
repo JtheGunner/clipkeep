@@ -34,10 +34,21 @@ public struct BackupImporter: Sendable {
 
     private let database: Database
     private let detector: SecretDetector
+    private let isException: @Sendable (String) -> Bool
 
-    public init(database: Database, detector: SecretDetector = SecretDetector()) {
+    /// - Parameter isException: whether the user declared a text "not a secret"; such a text is
+    ///   imported although the detector flags it.
+    public init(
+        database: Database, detector: SecretDetector = SecretDetector(),
+        isException: @escaping @Sendable (String) -> Bool = { _ in false }
+    ) {
         self.database = database
         self.detector = detector
+        self.isException = isException
+    }
+
+    private func isSecret(_ text: String) -> Bool {
+        detector.containsSecret(in: text) && !isException(text)
     }
 
     /// Reads and decodes a backup file.
@@ -77,7 +88,7 @@ public struct BackupImporter: Sendable {
         defer { if changed { _ = try? SessionService(database: database).rebuild() } }
         for entry in entries {
             let image = entry.imageData.flatMap { PasteboardImage(detecting: $0) }
-            if image == nil, detector.containsSecret(in: entry.text) {
+            if image == nil, isSecret(entry.text) {
                 report.skipped += 1
                 continue
             }
@@ -147,7 +158,7 @@ public struct BackupImporter: Sendable {
             }
             var storedID: Int64?
             var added = false
-            for variant in snippet.variants where !detector.containsSecret(in: variant.text) {
+            for variant in snippet.variants where !isSecret(variant.text) {
                 let origin = SnippetOrigin(rawValue: variant.origin) ?? .manual
                 let outcome = try store.add(
                     text: variant.text, language: language, origin: origin,

@@ -193,10 +193,16 @@ public struct PaletteSearch: PaletteSource {
 
     private let search: SearchService
     private let pasteboards: PasteboardStore
+    private let pasteboardsEnabled: @Sendable () -> Bool
 
-    public init(database: Database) {
+    /// - Parameter pasteboardsEnabled: asked on every search; while it says no, `@Name` and
+    ///   pasteboard shortcuts are ordinary search text.
+    public init(
+        database: Database, pasteboardsEnabled: @escaping @Sendable () -> Bool = { true }
+    ) {
         search = SearchService(database: database)
         pasteboards = PasteboardStore(database: database)
+        self.pasteboardsEnabled = pasteboardsEnabled
     }
 
     /// Placeholders of parked secrets are left out: copying them would only paste their label.
@@ -205,7 +211,9 @@ public struct PaletteSearch: PaletteSource {
         var filter = SearchFilter(
             excludedKind: ContentKind.secret.rawValue, pinnedFirst: true, limit: Self.rowLimit)
         var shortcutRow: PaletteRow?
-        if let scoped = try pasteboards.pasteboardPrefix(in: text) {
+        if !pasteboardsEnabled() {
+            // The Pasteboards module is off: nothing to scope to or to look up by shortcut.
+        } else if let scoped = try pasteboards.pasteboardPrefix(in: text) {
             filter.pasteboardID = scoped.pasteboard.id
             text = scoped.rest
         } else if let entry = try pasteboards.entry(forShortcut: text),
