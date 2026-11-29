@@ -32,7 +32,7 @@ struct AreaColumns<Empty: View, ListColumn: View, Detail: View>: View {
     private var defaultsKey: String { "areaColumns.\(area).listWidth" }
 
     private var listWidth: CGFloat {
-        let stored = storedWidth ?? UserDefaults.standard.double(forKey: defaultsKey)
+        let stored = storedWidth ?? CGFloat(UserDefaults.standard.double(forKey: defaultsKey))
         return Self.clamped(stored > 0 ? stored : Self.defaultWidth)
     }
 
