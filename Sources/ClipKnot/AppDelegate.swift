@@ -52,7 +52,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.mainMenu = menuController.makeMainMenu()
         statusItemController = StatusItemController(
             launchAtLogin: LaunchAtLoginController(service: SystemLoginItemService()),
-            systemContext: systemContext
+            systemContext: systemContext,
+            mainWindow: mainWindowCoordinator
         )
         startCapture()
     }

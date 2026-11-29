@@ -1,13 +1,16 @@
 import AppKit
 import ClipKnotCore
+import ClipKnotUI
 import os
 
-/// Owns the menu bar icon and its menu. The app has no Dock icon and no window.
+/// Owns the menu bar icon and its menu.
 @MainActor
 final class StatusItemController: NSObject, NSMenuDelegate {
     private nonisolated static let logger = Logger(
         subsystem: AppInfo.bundleIdentifier, category: "menu")
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    private let mainWindow: MainWindowCoordinator
+    private let openMainWindowItem = NSMenuItem()
     private let launchAtLogin: LaunchAtLoginController
     private let launchAtLoginItem = NSMenuItem()
     private let appearanceItem = NSMenuItem()
@@ -86,8 +89,10 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     init(
         launchAtLogin: LaunchAtLoginController, systemContext: SystemContext,
+        mainWindow: MainWindowCoordinator,
         pasteboardAccess: any PasteboardAccessProvider = SystemPasteboardAccessProvider()
     ) {
+        self.mainWindow = mainWindow
         self.launchAtLogin = launchAtLogin
         self.systemContext = systemContext
         self.pasteboardAccess = pasteboardAccess
@@ -100,6 +105,12 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         let menu = NSMenu()
         menu.delegate = self
         menu.autoenablesItems = false
+
+        openMainWindowItem.title = "ClipKnot öffnen"
+        openMainWindowItem.target = self
+        openMainWindowItem.action = #selector(openMainWindow)
+        menu.addItem(openMainWindowItem)
+        menu.addItem(.separator())
 
         paletteItem.title = "Suchpalette öffnen"
         paletteItem.target = self
@@ -728,6 +739,11 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     @objc private func openAppearance() {
         DispatchQueue.main.async { [appearanceWindow] in appearanceWindow?.show() }
+    }
+
+    /// Opens the main window on the area it showed last.
+    @objc private func openMainWindow() {
+        mainWindow.show(mainWindow.state.selectedArea)
     }
 
     func attach(history: HistoryWindowController) {

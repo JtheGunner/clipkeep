@@ -20,7 +20,8 @@ Record the macOS version, the app version and the date next to each run.
 
 ## 1. First launch and permissions
 
-- [ ] The menu bar icon appears and the app has no Dock icon.
+- [ ] The menu bar icon and the Dock icon appear, and no window opens at launch (also not when the app is started at login).
+- [ ] The app has its own menu bar (ClipKnot, Bearbeiten, Darstellung, Fenster) while it is active.
 - [ ] The menu bar icon is the ClipKnot logo and reads well in a light and a dark menu bar (it is a template image, so macOS tints it).
 - [ ] `build/ClipKnot.app` shows the ClipKnot icon in Finder and Launchpad, and in the dialogs and notifications the app shows.
 - [ ] The first launch of a fresh install shows no Keychain prompt, because the app created the key itself. After a rebuild with a different signature the prompt appears once; "Always allow" stops it for that build.
@@ -29,6 +30,16 @@ Record the macOS version, the app version and the date next to each run.
 - [ ] "Fenstertitel: Bedienungshilfen erlauben …" shows the system prompt on the first click and opens Settings on later clicks. Afterwards the entry reads "Fenstertitel: erlaubt".
 - [ ] "Browser-Adressen: Automation erlauben …" asks for each running browser; "nicht erlaubt – öffnen …" opens the Automation pane after a denial.
 - [ ] Denying every optional permission still records copies (without window title or address).
+
+## 1b. Main window
+
+- [ ] "ClipKnot öffnen" in the menu bar menu opens the main window with a sidebar (Verlauf, Snippets, Notizen, Pasteboards, Templates, Import, Einstellungen) and a placeholder for the selected area.
+- [ ] The window title shows the selected area's name; the sidebar can be hidden and shown with the toolbar button and with Darstellung → Seitenleiste ein- oder ausblenden.
+- [ ] ⌘1 to ⌘7 select the areas in sidebar order; ⌘, selects Einstellungen.
+- [ ] Closing the window (red button, ⌘W) keeps the app running: the menu bar icon stays and a new copy is still recorded.
+- [ ] A click on the Dock icon opens the window when it is closed and brings it forward when it is open; there is never a second main window.
+- [ ] After quitting and starting again the window opens on the same area, with the same size and position.
+- [ ] ⌘Q and "ClipKnot beenden" in the menu bar menu quit the app.
 
 ## 2. Clipboard access (macOS 15.4 and later)
 

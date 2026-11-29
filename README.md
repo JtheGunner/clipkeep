@@ -190,7 +190,8 @@ The code is split into a testable library and thin app targets:
 | | Target | Role |
 |---|---|---|
 | 📦 | `ClipKnotCore` | Capture, storage, sessions, topics, ranking, search, import, export, evaluation |
-| 🖥️ | `ClipKnot` | AppKit menu-bar app (`LSUIElement`) |
+| 🧩 | `ClipKnotUI` | SwiftUI main window: navigation model and views |
+| 🖥️ | `ClipKnot` | macOS app: menu-bar item, Dock icon, main window host |
 | 📏 | `clipknot-eval` | Command-line evaluation harness |
 
 ---
