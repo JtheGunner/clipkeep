@@ -105,6 +105,7 @@ struct PasteboardsAreaView: View {
                         leading: .symbol("rectangle.stack"), title: board.name,
                         subtitle: PasteboardsModel.countLabel(board.entryCount))
                 }
+                .disabledCustomizationBehavior(.visibility)
                 .customizationID("title")
                 TableColumn("") { board in
                     AreaRowActionsCell {
@@ -135,7 +136,7 @@ struct PasteboardsAreaView: View {
                 description: Text("Füge Einträge in der Zwischenablage über „Pasteboard“ hinzu."))
         } else {
             List(model.entries, id: \.contentID) { entry in
-                EntryRowLayout {
+                EntryRowLayout(minHeight: EntryRowMetrics.singleLineRowHeight) {
                     entryIcon(entry)
                 } content: {
                     Text(PasteboardsModel.title(of: entry.text)).lineLimit(1)

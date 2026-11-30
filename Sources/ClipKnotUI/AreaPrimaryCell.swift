@@ -56,7 +56,7 @@ struct AreaPrimaryCell: View {
     let title: String
     var subtitle: String?
     var titleStyle: AreaTextCell.Style = .primary
-    var style: AreaTableStyle = .roomy
+    @Environment(\.areaTableStyle) private var style
 
     /// Whether a subtitle gets its own line: not for nothing and not for blank text.
     static func hasSubtitle(_ subtitle: String?) -> Bool {

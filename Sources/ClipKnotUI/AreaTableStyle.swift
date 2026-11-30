@@ -34,7 +34,23 @@ struct AreaTableStyle: Equatable {
         rowHeight(hasSubtitle: hasSubtitle) - Self.tablePadding
     }
 
+    /// The shortest a table gets, so a few rows stay visible above a detail; never taller than
+    /// the smallest list the area split allows.
+    static let minTableHeight: CGFloat = 140
+
     func rowHeight(hasSubtitle: Bool) -> CGFloat {
         hasSubtitle ? rowHeightWithSubtitle : rowHeight
+    }
+}
+
+private struct AreaTableStyleKey: EnvironmentKey {
+    static let defaultValue = AreaTableStyle.roomy
+}
+
+extension EnvironmentValues {
+    /// The style of the area table the view is in; `AreaTable` sets it, `AreaPrimaryCell` reads it.
+    var areaTableStyle: AreaTableStyle {
+        get { self[AreaTableStyleKey.self] }
+        set { self[AreaTableStyleKey.self] = newValue }
     }
 }

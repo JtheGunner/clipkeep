@@ -61,6 +61,7 @@ struct NotesAreaView: View {
                         leading: .dot(Color(nsColor: note.color.paperColor)),
                         title: NotesAreaModel.title(of: note))
                 }
+                .disabledCustomizationBehavior(.visibility)
                 .customizationID("title")
                 TableColumn("Geändert") { AreaDateCell(date: $0.updatedAt) }
                     .width(.relativeDate)

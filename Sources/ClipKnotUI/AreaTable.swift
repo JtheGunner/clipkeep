@@ -41,7 +41,7 @@ where
     typealias Sort = AreaTableSort<Row, Key>
 
     /// The shortest the table gets, so a few rows stay visible above a detail.
-    static var minHeight: CGFloat { 160 }
+    static var minHeight: CGFloat { AreaTableStyle.minTableHeight }
 
     let rows: [Row]
     let style: AreaTableStyle
@@ -88,6 +88,7 @@ where
             columns: columns
         )
         .tableStyle(.inset(alternatesRowBackgrounds: style.alternatesRowBackgrounds))
+        .environment(\.areaTableStyle, style)
         .contextMenu(forSelectionType: Row.ID.self) { ids in
             // The menu acts on the row that was clicked, which may not be the selected one; over
             // empty space there is no menu.

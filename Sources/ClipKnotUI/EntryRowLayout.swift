@@ -8,6 +8,9 @@ public enum EntryRowMetrics {
     /// Smallest height of an entry row: as tall as the two-line row of the roomy tables, so the
     /// lists and the tables look alike. A list adds its own padding around it, like a table does.
     public static let rowHeight: CGFloat = AreaTableStyle.roomy.cellMinHeight(hasSubtitle: true)
+    /// Smallest height of a row with one line of text, like the rows of the single-line tables.
+    public static let singleLineRowHeight: CGFloat = AreaTableStyle.roomy.cellMinHeight(
+        hasSubtitle: false)
     /// Gap between the leading square and the text block.
     public static let spacing: CGFloat = 8
 }

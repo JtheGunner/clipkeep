@@ -136,6 +136,7 @@ struct SnippetsAreaView: View {
                         titleStyle: .code)
                 }
                 .width(min: 200, ideal: 340)
+                .disabledCustomizationBehavior(.visibility)
                 .customizationID("title")
                 TableColumn("Varianten") { snippet in
                     if snippet.variantCount > 1 {

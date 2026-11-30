@@ -19,4 +19,8 @@ struct EntryRowMetricsTests {
     @Test func theListRowsUseTheSharedIconColumn() {
         #expect(ClipboardEntryRowView.previewSide == EntryRowMetrics.iconSide)
     }
+
+    @Test func aOneLineRowIsShorterThanATwoLineRow() {
+        #expect(EntryRowMetrics.singleLineRowHeight < EntryRowMetrics.rowHeight)
+    }
 }

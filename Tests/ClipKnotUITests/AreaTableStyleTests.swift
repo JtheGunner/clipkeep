@@ -1,3 +1,4 @@
+import SwiftUI
 import Testing
 
 @testable import ClipKnotUI
@@ -32,5 +33,13 @@ struct AreaTableStyleTests {
         #expect(AreaTableStyle.tablePadding == 8)
         #expect(AreaTableStyle.roomy.cellMinHeight(hasSubtitle: true) == 44)
         #expect(AreaTableStyle.roomy.cellMinHeight(hasSubtitle: false) == 30)
+    }
+
+    @Test func theEnvironmentStyleDefaultsToRoomy() {
+        #expect(EnvironmentValues().areaTableStyle == .roomy)
+    }
+
+    @Test func aTableFitsTheSmallestListOfTheSplit() {
+        #expect(AreaTableStyle.minTableHeight <= SplitLayout.listAboveDetail.range.lowerBound)
     }
 }
