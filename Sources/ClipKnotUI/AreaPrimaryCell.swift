@@ -1,5 +1,16 @@
 import SwiftUI
 
+/// What stands in front of the title of a row of an area table.
+enum AreaListLeading: Equatable {
+    case none
+    /// A symbol of the system symbol set.
+    case symbol(String)
+    /// A small coloured dot, like the paper colour of a note.
+    case dot(Color)
+    /// A rounded square with a short text in it, like the language code of a snippet.
+    case tile(String)
+}
+
 /// What stands in front of the title, drawn in a square of the given side so every row's text
 /// starts at the same place.
 struct AreaLeadingView: View {

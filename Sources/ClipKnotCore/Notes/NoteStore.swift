@@ -1,6 +1,6 @@
 import Foundation
 
-public struct Note: Sendable, Equatable {
+public struct Note: Sendable, Equatable, Identifiable {
     public let id: Int64
     public var color: NoteColor
     /// The note content as RTF data.

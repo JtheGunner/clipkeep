@@ -106,17 +106,8 @@ struct PasteboardCountLabelTests {
 @MainActor
 @Suite("Area list")
 struct AreaListTests {
-    private struct Item { let id: Int64 }
-    private typealias PlainList = AreaList<Item, Int64, EmptyView, EmptyView, EmptyView>
-
-    @Test func theDotFitsTheSharedIconColumn() {
-        #expect(PlainList.dotSize <= EntryRowMetrics.iconSide)
-    }
-
-    @Test func aRowHasNoSubtitleUnlessGiven() {
-        let row = AreaListRowContent(title: "Title")
-        #expect(row.subtitle == nil)
-        #expect(row.leading == .none)
+    @Test func theDotFitsTheLeadingSquare() {
+        #expect(AreaLeadingView.dotSize <= AreaTableStyle.roomy.leadingSide)
     }
 
     @Test func theNotesEmptyStateSaysWhetherLoadingFailed() {

@@ -14,6 +14,8 @@ enum AreaColumnWidth {
     case absoluteDate
     /// A count written with a times sign ("3×").
     case total
+    /// The icon buttons at the end of a row; fixed, so they do not move between rows.
+    case actions
 
     var bounds: (min: CGFloat, ideal: CGFloat, max: CGFloat?) {
         switch self {
@@ -23,6 +25,7 @@ enum AreaColumnWidth {
         case .relativeDate: (90, 120, nil)
         case .absoluteDate: (90, 130, nil)
         case .total: (64, 80, nil)
+        case .actions: (64, 64, 64)
         }
     }
 }
@@ -115,5 +118,16 @@ struct AreaSymbolCell: View {
 
     var body: some View {
         Image(systemName: systemImage).foregroundStyle(tone?.color ?? Color.secondary)
+    }
+}
+
+/// The icon buttons of a row, at the end of the table: the same `EntryRowButton`s the lists
+/// showed, in a column of fixed width.
+struct AreaRowActionsCell<Actions: View>: View {
+    @ViewBuilder let actions: Actions
+
+    var body: some View {
+        HStack(spacing: 4) { actions }
+            .frame(maxWidth: .infinity, alignment: .trailing)
     }
 }
