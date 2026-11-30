@@ -4,9 +4,10 @@ import SwiftUI
 /// the same place: the type icon, colour swatch and image thumbnail all fill one square column.
 public enum EntryRowMetrics {
     /// Side of the leading square that holds a type icon, colour swatch or image thumbnail.
-    public static let iconSide: CGFloat = 32
-    /// Smallest height of an entry row: the icon column.
-    public static let rowHeight: CGFloat = iconSide
+    public static let iconSide: CGFloat = AreaTableStyle.roomy.leadingSide
+    /// Smallest height of an entry row: as tall as the two-line row of the roomy tables, so the
+    /// lists and the tables look alike. A list adds its own padding around it, like a table does.
+    public static let rowHeight: CGFloat = AreaTableStyle.roomy.cellMinHeight(hasSubtitle: true)
     /// Gap between the leading square and the text block.
     public static let spacing: CGFloat = 8
 }

@@ -4,9 +4,15 @@ import Testing
 
 @Suite("Entry row metrics")
 struct EntryRowMetricsTests {
-    @Test func iconColumnAndRowHeightFitAnImageThumbnail() {
+    @Test func iconColumnFitsAnImageThumbnail() {
         #expect(EntryRowMetrics.iconSide == 32)
-        #expect(EntryRowMetrics.rowHeight == EntryRowMetrics.iconSide)
+        #expect(EntryRowMetrics.rowHeight >= EntryRowMetrics.iconSide)
+    }
+
+    @Test func theRowMetricsFollowTheRoomyTableStyle() {
+        let style = AreaTableStyle.roomy
+        #expect(EntryRowMetrics.iconSide == style.leadingSide)
+        #expect(EntryRowMetrics.rowHeight == style.cellMinHeight(hasSubtitle: true))
     }
 
     @MainActor
