@@ -69,6 +69,6 @@ struct AreaPrimaryCell: View {
                 }
             }
         }
-        .frame(minHeight: style.rowHeight(hasSubtitle: hasSubtitle), alignment: .leading)
+        .frame(minHeight: style.cellMinHeight(hasSubtitle: hasSubtitle), alignment: .leading)
     }
 }

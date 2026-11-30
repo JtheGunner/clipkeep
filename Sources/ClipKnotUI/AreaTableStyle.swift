@@ -25,6 +25,15 @@ struct AreaTableStyle: Equatable {
         rowHeight: 28, rowHeightWithSubtitle: 40, cellSpacing: 8, leadingSide: 20,
         alternatesRowBackgrounds: false)
 
+    /// What a `Table` adds above and below the content of a row, measured in the sandbox: the
+    /// height of a row is its content plus this, so the cell asks for the rest.
+    static let tablePadding: CGFloat = 8
+
+    /// The minimum height the first cell asks for, so the whole row ends up as tall as the style says.
+    func cellMinHeight(hasSubtitle: Bool) -> CGFloat {
+        rowHeight(hasSubtitle: hasSubtitle) - Self.tablePadding
+    }
+
     func rowHeight(hasSubtitle: Bool) -> CGFloat {
         hasSubtitle ? rowHeightWithSubtitle : rowHeight
     }

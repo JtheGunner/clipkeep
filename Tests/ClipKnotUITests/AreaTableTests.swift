@@ -36,6 +36,13 @@ struct AreaTableTests {
         #expect(store.load(.sort, as: Sort.self) == nil)
     }
 
+    @Test func aTableWithoutSortableColumnsKeepsAStableComparator() {
+        typealias NoSort = AreaTableSort<Snippet, AreaNoSortKey>
+        let store = AreaTableStore(area: "notes", defaults: freshDefaults())
+        store.save(NoSort(key: .none), as: .sort)
+        #expect(store.load(.sort, as: NoSort.self) == NoSort(key: .none))
+    }
+
     @Test func comparatorsOfDifferentColumnsDiffer() {
         #expect(Sort(key: .title) != Sort(key: .language))
         #expect(Sort(key: .title, order: .forward) != Sort(key: .title, order: .reverse))

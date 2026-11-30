@@ -26,4 +26,11 @@ struct AreaTableStyleTests {
     @Test func compactRowIs28() {
         #expect(AreaTableStyle.compact.rowHeight == 28)
     }
+
+    @Test func theCellLeavesRoomForThePaddingTheTableAddsAroundIt() {
+        // The table adds 8 pt around a cell, so 44 + 8 is the 52 pt of a two-line row.
+        #expect(AreaTableStyle.tablePadding == 8)
+        #expect(AreaTableStyle.roomy.cellMinHeight(hasSubtitle: true) == 44)
+        #expect(AreaTableStyle.roomy.cellMinHeight(hasSubtitle: false) == 30)
+    }
 }

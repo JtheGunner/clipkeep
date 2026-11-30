@@ -474,6 +474,15 @@ public final class SnippetsModel {
         }
     }
 
+    /// The short code on the tile in front of a snippet.
+    public static func languageCode(_ language: SnippetLanguage) -> String {
+        switch language {
+        case .shell: "SH"
+        case .sql: "SQL"
+        case .yaml: "YML"
+        }
+    }
+
     public static func languageName(_ language: SnippetLanguage) -> String {
         switch language {
         case .shell: "Shell"

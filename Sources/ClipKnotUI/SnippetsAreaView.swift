@@ -116,7 +116,7 @@ struct SnippetsAreaView: View {
 
     private var table: some View {
         AreaTable(
-            area: "snippets", rows: model.shown,
+            area: "snippets", style: .roomy, rows: model.shown,
             selection: Binding(get: { model.selectedID }, set: { model.select($0) }),
             defaultSort: SnippetSort(key: .lastUsed, order: .reverse),
             empty: AreaEmptyState(
@@ -130,8 +130,12 @@ struct SnippetsAreaView: View {
             menu: rowMenu,
             columns: {
                 TableColumn("Snippet", sortUsing: SnippetSort(key: .title)) {
-                    AreaTextCell(text: PaletteRow(snippet: $0).title, style: .code)
+                    AreaPrimaryCell(
+                        leading: .tile(SnippetsModel.languageCode($0.language)),
+                        title: PaletteRow(snippet: $0).title, subtitle: model.topic(of: $0),
+                        titleStyle: .code)
                 }
+                .width(min: 200, ideal: 340)
                 .customizationID("title")
                 TableColumn("Varianten") { snippet in
                     if snippet.variantCount > 1 {
@@ -152,6 +156,8 @@ struct SnippetsAreaView: View {
                     AreaTextCell(text: model.topic(of: $0) ?? "–")
                 }
                 .width(.name)
+                // The topic is the secondary line of the first column; the column stays for sorting.
+                .defaultVisibility(.hidden)
                 .customizationID("topic")
                 TableColumn(
                     "Zuletzt genutzt", sortUsing: SnippetSort(key: .lastUsed, order: .reverse)

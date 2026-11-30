@@ -1,3 +1,4 @@
+import ClipKnotCore
 import Testing
 
 @testable import ClipKnotUI
@@ -17,5 +18,11 @@ struct AreaPrimaryCellTests {
     @Test func tilesWithDifferentTextDiffer() {
         #expect(AreaListLeading.tile("SQL") != AreaListLeading.tile("YML"))
         #expect(AreaListLeading.tile("SQL") == AreaListLeading.tile("SQL"))
+    }
+
+    @MainActor @Test func snippetLanguagesHaveShortTileCodes() {
+        #expect(SnippetsModel.languageCode(.shell) == "SH")
+        #expect(SnippetsModel.languageCode(.sql) == "SQL")
+        #expect(SnippetsModel.languageCode(.yaml) == "YML")
     }
 }
