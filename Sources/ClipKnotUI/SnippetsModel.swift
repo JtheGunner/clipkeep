@@ -101,8 +101,8 @@ public final class SnippetsModel {
         parts.append(Self.languageName(snippet.language))
         if snippet.variantCount > 1 { parts.append("\(snippet.variantCount) Varianten") }
         if let topic = topicByID[snippet.id] { parts.append("Thema: \(topic)") }
-        parts.append("angelegt \(Self.absoluteDates.string(from: snippet.createdAt))")
-        parts.append("zuletzt genutzt \(Self.absoluteDates.string(from: snippet.lastCopiedAt))")
+        parts.append("angelegt \(AreaDateFormat.absolute(snippet.createdAt))")
+        parts.append("zuletzt genutzt \(AreaDateFormat.absolute(snippet.lastCopiedAt))")
         parts.append(Self.originName(snippet.origin))
         if let app = snippet.appName { parts.append("aus \(app)") }
         return parts
@@ -113,7 +113,7 @@ public final class SnippetsModel {
         let variant = variants[index]
         return SnippetExplorer.variantMenuTitle(
             position: index + 1, text: variant.text, copyCount: variant.copyCount,
-            age: Self.relativeDates.localizedString(for: variant.lastCopiedAt, relativeTo: Date()))
+            age: AreaDateFormat.relative(variant.lastCopiedAt))
     }
 
     public func guessLanguage(_ text: String) -> SnippetLanguage { creator.guessLanguage(text) }
@@ -465,27 +465,6 @@ public final class SnippetsModel {
         }
         if !variants.indices.contains(variantIndex) { variantIndex = 0 }
     }
-
-    private static let relativeDates: RelativeDateTimeFormatter = {
-        let formatter = RelativeDateTimeFormatter()
-        formatter.locale = Locale(identifier: "de_DE")
-        formatter.unitsStyle = .short
-        return formatter
-    }()
-
-    private static let absoluteDates: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "de_DE")
-        formatter.dateStyle = .medium
-        formatter.timeStyle = .short
-        return formatter
-    }()
-
-    public static func relativeDate(_ date: Date) -> String {
-        relativeDates.localizedString(for: date, relativeTo: Date())
-    }
-
-    public static func absoluteDate(_ date: Date) -> String { absoluteDates.string(from: date) }
 
     public static func originName(_ origin: SnippetOrigin) -> String {
         switch origin {
