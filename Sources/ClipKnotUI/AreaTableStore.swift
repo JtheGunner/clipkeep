@@ -9,7 +9,10 @@ struct AreaTableStore {
     var defaults: UserDefaults = .standard
 
     enum Setting: String {
-        case sort, columns
+        case sort
+        /// The raw value is not "columns": the layouts stored under that name carry the widths of
+        /// the old column presets and would keep the first column from filling the table.
+        case columns = "columnLayout"
     }
 
     private func key(_ setting: Setting) -> String { "areaTable.\(area).\(setting.rawValue)" }

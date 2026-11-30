@@ -43,6 +43,14 @@ struct AreaTableTests {
         #expect(store.load(.sort, as: NoSort.self) == NoSort(key: .none))
     }
 
+    @Test func aColumnLayoutStoredBeforeTheWidthsChangedIsIgnored() throws {
+        let defaults = freshDefaults()
+        let old = try JSONEncoder().encode(TableColumnCustomization<Snippet>())
+        defaults.set(old, forKey: "areaTable.snippets.columns")
+        let store = AreaTableStore(area: "snippets", defaults: defaults)
+        #expect(store.load(.columns, as: TableColumnCustomization<Snippet>.self) == nil)
+    }
+
     @Test func comparatorsOfDifferentColumnsDiffer() {
         #expect(Sort(key: .title) != Sort(key: .language))
         #expect(Sort(key: .title, order: .forward) != Sort(key: .title, order: .reverse))
@@ -63,5 +71,12 @@ struct AreaTableTests {
         let bounds = AreaColumnWidth.actions.bounds
         #expect(bounds.min == bounds.ideal)
         #expect(bounds.max == bounds.ideal)
+    }
+
+    @Test func everyWidthPresetHasAMaximumSoOnlyTheFirstColumnGrows() {
+        let presets: [AreaColumnWidth] = [
+            .symbolCount, .shortLabel, .name, .relativeDate, .absoluteDate, .total, .actions,
+        ]
+        for preset in presets { #expect(preset.bounds.max != nil) }
     }
 }

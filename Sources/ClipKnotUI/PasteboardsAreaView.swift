@@ -107,6 +107,9 @@ struct PasteboardsAreaView: View {
                 }
                 .disabledCustomizationBehavior(.visibility)
                 .customizationID("title")
+                TableColumn("Angelegt") { AreaDateCell(date: $0.createdAt, style: .absolute) }
+                    .width(.absoluteDate)
+                    .customizationID("created")
                 TableColumn("") { board in
                     AreaRowActionsCell {
                         EntryRowButton(title: "Umbenennen …", systemImage: "pencil") {

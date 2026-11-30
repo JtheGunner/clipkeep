@@ -317,12 +317,11 @@ public final class ClipboardModel {
     var trimmedQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     func reloadRows() {
-        let format = ClipboardFormat(calendar: calendar)
         entriesExhausted = true
         searchRowLimit = Self.searchLimit
         do {
             let hits = try searchHits(limit: searchRowLimit)
-            setRows(hits.map { ClipboardRow(hit: $0, format: format) })
+            setRows(hits.map { ClipboardRow(hit: $0) })
             entriesExhausted = hits.count < searchRowLimit
         } catch {
             Self.logger.error("Entries failed: \(String(describing: error), privacy: .public)")
@@ -363,11 +362,10 @@ public final class ClipboardModel {
             let hits = try searchHits(limit: limit)
             searchRowLimit = limit
             entriesExhausted = hits.count < limit
-            let format = ClipboardFormat()
             guard hits.count > rows.count else { return }
             let start = rows.count
             rows += hits[start...].enumerated().map {
-                EntryRow(id: start + $0.offset, row: ClipboardRow(hit: $0.element, format: format))
+                EntryRow(id: start + $0.offset, row: ClipboardRow(hit: $0.element))
             }
         } catch {
             entriesExhausted = true

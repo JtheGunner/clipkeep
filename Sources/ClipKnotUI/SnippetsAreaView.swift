@@ -167,16 +167,16 @@ struct SnippetsAreaView: View {
                 }
                 .width(.relativeDate)
                 .customizationID("lastUsed")
-                TableColumn("Angelegt", sortUsing: SnippetSort(key: .created, order: .reverse)) {
-                    AreaDateCell(date: $0.createdAt, style: .absolute)
-                }
-                .width(.absoluteDate)
-                .customizationID("created")
                 TableColumn("Häufigkeit", sortUsing: SnippetSort(key: .count, order: .reverse)) {
                     AreaCountCell(count: $0.copyCount)
                 }
                 .width(.total)
                 .customizationID("count")
+                TableColumn("Angelegt", sortUsing: SnippetSort(key: .created, order: .reverse)) {
+                    AreaDateCell(date: $0.createdAt, style: .absolute)
+                }
+                .width(.absoluteDate)
+                .customizationID("created")
             })
     }
 

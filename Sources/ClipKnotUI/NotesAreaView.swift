@@ -66,6 +66,9 @@ struct NotesAreaView: View {
                 TableColumn("Geändert") { AreaDateCell(date: $0.updatedAt) }
                     .width(.relativeDate)
                     .customizationID("updated")
+                TableColumn("Angelegt") { AreaDateCell(date: $0.createdAt, style: .absolute) }
+                    .width(.absoluteDate)
+                    .customizationID("created")
                 TableColumn("") { note in
                     AreaRowActionsCell { rowAction(for: note) }
                 }

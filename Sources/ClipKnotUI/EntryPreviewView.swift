@@ -76,23 +76,28 @@ struct ClipboardEntryRowView: View {
                 .help(row.typeName)
             }
         } content: {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(row.title).lineLimit(1).truncationMode(.tail)
-                HStack(spacing: 4) {
-                    if row.isPinned {
-                        Image(systemName: AreaTone.pinned.symbolName)
-                            .foregroundStyle(AreaTone.pinned.color)
-                            .accessibilityLabel("angeheftet")
+            HStack(spacing: EntryRowMetrics.spacing) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(row.title).lineLimit(1).truncationMode(.tail)
+                    HStack(spacing: 4) {
+                        if row.isPinned {
+                            Image(systemName: AreaTone.pinned.symbolName)
+                                .foregroundStyle(AreaTone.pinned.color)
+                                .accessibilityLabel("angeheftet")
+                        }
+                        if row.isSecret {
+                            ToneLabel(tone: .secret, text: "Secret")
+                        }
+                        Text(ClipboardModel.subtitle(of: row, imageSize: imageSize))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
                     }
-                    if row.isSecret {
-                        ToneLabel(tone: .secret, text: "Secret")
-                    }
-                    Text(ClipboardModel.subtitle(of: row, imageSize: imageSize))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
+                    .font(AreaFont.detail)
                 }
-                .font(AreaFont.detail)
+                Spacer(minLength: 0)
+                AreaDateCell(date: row.copiedAt, style: .absolute)
+                    .frame(width: AreaColumnWidth.absoluteDate.bounds.ideal, alignment: .leading)
             }
         }
     }

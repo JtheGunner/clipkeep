@@ -1,6 +1,8 @@
 import SwiftUI
 
 /// The column widths the areas share, so the same kind of attribute is as wide in every table.
+/// Every preset has a maximum: only the first column of a table grows with the window, the others
+/// stay as wide as their content needs.
 enum AreaColumnWidth {
     /// A number with a symbol, such as the variants count.
     case symbolCount
@@ -19,12 +21,12 @@ enum AreaColumnWidth {
 
     var bounds: (min: CGFloat, ideal: CGFloat, max: CGFloat?) {
         switch self {
-        case .symbolCount: (56, 64, 90)
-        case .shortLabel: (56, 70, 100)
-        case .name: (70, 110, nil)
-        case .relativeDate: (90, 120, nil)
-        case .absoluteDate: (90, 130, nil)
-        case .total: (64, 80, nil)
+        case .symbolCount: (56, 64, 64)
+        case .shortLabel: (56, 70, 80)
+        case .name: (70, 110, 160)
+        case .relativeDate: (112, 120, 130)
+        case .absoluteDate: (110, 136, 150)
+        case .total: (80, 84, 92)
         case .actions: (64, 64, 64)
         }
     }
