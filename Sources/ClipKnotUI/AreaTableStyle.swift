@@ -1,0 +1,31 @@
+import SwiftUI
+
+/// The metrics of an area table. A view picks a preset and keeps to its columns; the row height,
+/// the spacing and the selection come from the style, so every list looks alike.
+///
+/// - `roomy`: the default for the lists of the areas: a relaxed row, taller still when the first
+///   column carries a secondary line.
+/// - `compact`: a single dense line, for tables that show many rows at a glance.
+struct AreaTableStyle: Equatable {
+    /// The height of a row whose first column has one line.
+    var rowHeight: CGFloat
+    /// The height of a row whose first column has a secondary line under the title.
+    var rowHeightWithSubtitle: CGFloat
+    /// The gap between the leading symbol and the text, and between two lines of the first column.
+    var cellSpacing: CGFloat
+    /// The side of the square that holds the leading symbol, tile or dot.
+    var leadingSide: CGFloat
+    var alternatesRowBackgrounds: Bool
+
+    static let roomy = AreaTableStyle(
+        rowHeight: 38, rowHeightWithSubtitle: 52, cellSpacing: 12, leadingSide: 32,
+        alternatesRowBackgrounds: false)
+
+    static let compact = AreaTableStyle(
+        rowHeight: 28, rowHeightWithSubtitle: 40, cellSpacing: 8, leadingSide: 20,
+        alternatesRowBackgrounds: false)
+
+    func rowHeight(hasSubtitle: Bool) -> CGFloat {
+        hasSubtitle ? rowHeightWithSubtitle : rowHeight
+    }
+}
