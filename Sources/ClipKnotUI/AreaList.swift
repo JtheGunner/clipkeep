@@ -7,6 +7,8 @@ enum AreaListLeading: Equatable {
     case symbol(String)
     /// A small coloured dot, like the paper colour of a note.
     case dot(Color)
+    /// A rounded square with a short text in it, like the language code of a snippet.
+    case tile(String)
 }
 
 /// The text a row of an `AreaList` shows. The subtitle is left out when there is none.
@@ -74,7 +76,7 @@ struct AreaList<
     let menu: (Item) -> MenuItems
 
     /// Side of the colour dot of a note; it sits centred in the shared icon column.
-    static var dotSize: CGFloat { 12 }
+    static var dotSize: CGFloat { AreaLeadingView.dotSize }
 
     /// onDelete runs for the Delete key on the selected row; leave it nil for lists whose
     /// rows cannot be deleted.
@@ -137,18 +139,7 @@ struct AreaList<
     }
 
     @ViewBuilder private func leading(_ leading: AreaListLeading) -> some View {
-        switch leading {
-        case .none:
-            EmptyView()
-        case .symbol(let name):
-            Image(systemName: name)
-                .foregroundStyle(.secondary)
-        case .dot(let color):
-            Circle()
-                .fill(color)
-                .overlay(Circle().stroke(AreaColor.separator.color))
-                .frame(width: Self.dotSize, height: Self.dotSize)
-        }
+        AreaLeadingView(leading: leading, side: EntryRowMetrics.iconSide)
     }
 }
 
