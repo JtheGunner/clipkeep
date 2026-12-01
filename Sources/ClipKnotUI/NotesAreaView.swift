@@ -43,36 +43,56 @@ struct NotesAreaView: View {
     }
 
     private var list: some View {
-        AreaList(
-            items: model.visibleNotes, id: \.id,
+        AreaTable(
+            area: "notes", rows: model.visibleNotes,
             selection: Binding(get: { model.selectedID }, set: { model.selectFromList($0) }),
             empty: .searched(
                 total: model.notes.count, visible: model.visibleNotes.count,
-                usual: .notes(loadFailed: model.loadFailed))
-        ) { note in
-            AreaListRowContent(
-                leading: .dot(Color(nsColor: note.color.paperColor)),
-                title: NotesAreaModel.title(of: note),
-                subtitle: AreaDateFormat.relative(note.updatedAt))
-        } rowActions: { note in
-            // The button of an open note shows the same macwindow symbol the old status
-            // accessory did, so that accessory is gone.
-            switch model.rowAction(for: note.id) {
-            case .bringForward:
-                EntryRowButton(title: "Fenster nach vorn holen", systemImage: "macwindow") {
-                    model.performRowAction(for: note.id)
+                usual: .notes(loadFailed: model.loadFailed)),
+            onOpen: { _ in },
+            menu: { id in
+                if let note = model.visibleNotes.first(where: { $0.id == id }) {
+                    rowMenu(for: note)
                 }
-            case .detach:
-                EntryRowButton(
-                    title: "Als schwebende Notiz lösen", systemImage: "macwindow.badge.plus"
-                ) {
-                    model.performRowAction(for: note.id)
+            },
+            columns: {
+                TableColumn("Notiz") { note in
+                    AreaPrimaryCell(
+                        leading: .dot(Color(nsColor: note.color.paperColor)),
+                        title: NotesAreaModel.title(of: note))
                 }
-            case .unavailable:
-                EmptyView()
+                .disabledCustomizationBehavior(.visibility)
+                .customizationID("title")
+                TableColumn("Geändert") { AreaDateCell(date: $0.updatedAt) }
+                    .width(.relativeDate)
+                    .customizationID("updated")
+                TableColumn("Angelegt") { AreaDateCell(date: $0.createdAt, style: .absolute) }
+                    .width(.absoluteDate)
+                    .customizationID("created")
+                TableColumn("") { note in
+                    AreaRowActionsCell { rowAction(for: note) }
+                }
+                .width(.actions)
+                .disabledCustomizationBehavior(.all)
+                .customizationID("actions")
+            })
+    }
+
+    /// The button of an open note shows the same macwindow symbol the old status accessory did.
+    @ViewBuilder private func rowAction(for note: Note) -> some View {
+        switch model.rowAction(for: note.id) {
+        case .bringForward:
+            EntryRowButton(title: "Fenster nach vorn holen", systemImage: "macwindow") {
+                model.performRowAction(for: note.id)
             }
-        } menu: { note in
-            rowMenu(for: note)
+        case .detach:
+            EntryRowButton(
+                title: "Als schwebende Notiz lösen", systemImage: "macwindow.badge.plus"
+            ) {
+                model.performRowAction(for: note.id)
+            }
+        case .unavailable:
+            EmptyView()
         }
     }
 

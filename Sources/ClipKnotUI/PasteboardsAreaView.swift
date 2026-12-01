@@ -81,32 +81,51 @@ struct PasteboardsAreaView: View {
     }
 
     private var boards: some View {
-        AreaList(
-            items: model.visibleBoards, id: \.id,
+        AreaTable(
+            area: "pasteboards", rows: model.visibleBoards,
             selection: Binding(get: { model.selectedID }, set: { model.selectFromList($0) }),
-            onDelete: askToDeleteSelected,
             empty: .searched(
                 total: model.boards.count, visible: model.visibleBoards.count,
-                usual: .pasteboards)
-        ) { board in
-            AreaListRowContent(
-                leading: .symbol("rectangle.stack"), title: board.name,
-                subtitle: PasteboardsModel.countLabel(board.entryCount))
-        } rowActions: { board in
-            EntryRowButton(title: "Umbenennen …", systemImage: "pencil") {
-                open(.rename(id: board.id, current: board.name))
-            }
-            EntryRowButton(title: "Löschen …", systemImage: "trash", role: .destructive) {
-                pendingDeletion = board
-            }
-        } menu: { board in
-            EntryMenuButton(title: "Umbenennen …", systemImage: "pencil") {
-                open(.rename(id: board.id, current: board.name))
-            }
-            EntryDeleteMenuButton {
-                pendingDeletion = board
-            }
-        }
+                usual: .pasteboards),
+            onDelete: askToDeleteSelected,
+            onOpen: { _ in },
+            menu: { id in
+                if let board = model.visibleBoards.first(where: { $0.id == id }) {
+                    EntryMenuButton(title: "Umbenennen …", systemImage: "pencil") {
+                        open(.rename(id: board.id, current: board.name))
+                    }
+                    EntryDeleteMenuButton {
+                        pendingDeletion = board
+                    }
+                }
+            },
+            columns: {
+                TableColumn("Pasteboard") { board in
+                    AreaPrimaryCell(
+                        leading: .symbol("rectangle.stack"), title: board.name,
+                        subtitle: PasteboardsModel.countLabel(board.entryCount))
+                }
+                .disabledCustomizationBehavior(.visibility)
+                .customizationID("title")
+                TableColumn("Angelegt") { AreaDateCell(date: $0.createdAt, style: .absolute) }
+                    .width(.absoluteDate)
+                    .customizationID("created")
+                TableColumn("") { board in
+                    AreaRowActionsCell {
+                        EntryRowButton(title: "Umbenennen …", systemImage: "pencil") {
+                            open(.rename(id: board.id, current: board.name))
+                        }
+                        EntryRowButton(
+                            title: "Löschen …", systemImage: "trash", role: .destructive
+                        ) {
+                            pendingDeletion = board
+                        }
+                    }
+                }
+                .width(.actions)
+                .disabledCustomizationBehavior(.all)
+                .customizationID("actions")
+            })
     }
 
     @ViewBuilder private var entries: some View {
@@ -120,7 +139,7 @@ struct PasteboardsAreaView: View {
                 description: Text("Füge Einträge in der Zwischenablage über „Pasteboard“ hinzu."))
         } else {
             List(model.entries, id: \.contentID) { entry in
-                EntryRowLayout {
+                EntryRowLayout(minHeight: EntryRowMetrics.singleLineRowHeight) {
                     entryIcon(entry)
                 } content: {
                     Text(PasteboardsModel.title(of: entry.text)).lineLimit(1)

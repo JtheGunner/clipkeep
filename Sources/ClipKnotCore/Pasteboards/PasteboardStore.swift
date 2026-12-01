@@ -1,6 +1,6 @@
 import Foundation
 
-public struct NamedPasteboard: Sendable, Equatable {
+public struct NamedPasteboard: Sendable, Equatable, Identifiable {
     public let id: Int64
     public let name: String
     public let createdAt: Date

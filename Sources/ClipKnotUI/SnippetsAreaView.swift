@@ -116,7 +116,7 @@ struct SnippetsAreaView: View {
 
     private var table: some View {
         AreaTable(
-            area: "snippets", rows: model.shown,
+            area: "snippets", style: .roomy, rows: model.shown,
             selection: Binding(get: { model.selectedID }, set: { model.select($0) }),
             defaultSort: SnippetSort(key: .lastUsed, order: .reverse),
             empty: AreaEmptyState(
@@ -130,8 +130,13 @@ struct SnippetsAreaView: View {
             menu: rowMenu,
             columns: {
                 TableColumn("Snippet", sortUsing: SnippetSort(key: .title)) {
-                    AreaTextCell(text: PaletteRow(snippet: $0).title, style: .code)
+                    AreaPrimaryCell(
+                        leading: .tile(SnippetsModel.languageCode($0.language)),
+                        title: PaletteRow(snippet: $0).title, subtitle: model.topic(of: $0),
+                        titleStyle: .code)
                 }
+                .width(min: 200, ideal: 340)
+                .disabledCustomizationBehavior(.visibility)
                 .customizationID("title")
                 TableColumn("Varianten") { snippet in
                     if snippet.variantCount > 1 {
@@ -152,6 +157,8 @@ struct SnippetsAreaView: View {
                     AreaTextCell(text: model.topic(of: $0) ?? "–")
                 }
                 .width(.name)
+                // The topic is the secondary line of the first column; the column stays for sorting.
+                .defaultVisibility(.hidden)
                 .customizationID("topic")
                 TableColumn(
                     "Zuletzt genutzt", sortUsing: SnippetSort(key: .lastUsed, order: .reverse)
@@ -160,16 +167,16 @@ struct SnippetsAreaView: View {
                 }
                 .width(.relativeDate)
                 .customizationID("lastUsed")
-                TableColumn("Angelegt", sortUsing: SnippetSort(key: .created, order: .reverse)) {
-                    AreaDateCell(date: $0.createdAt, style: .absolute)
-                }
-                .width(.absoluteDate)
-                .customizationID("created")
                 TableColumn("Häufigkeit", sortUsing: SnippetSort(key: .count, order: .reverse)) {
                     AreaCountCell(count: $0.copyCount)
                 }
                 .width(.total)
                 .customizationID("count")
+                TableColumn("Angelegt", sortUsing: SnippetSort(key: .created, order: .reverse)) {
+                    AreaDateCell(date: $0.createdAt, style: .absolute)
+                }
+                .width(.absoluteDate)
+                .customizationID("created")
             })
     }
 

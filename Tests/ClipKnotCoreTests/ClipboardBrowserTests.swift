@@ -419,7 +419,7 @@ import Testing
         let hit = SearchHit(
             contentID: 1, text: "note", kind: "text", lastCopiedAt: base, occurrenceCount: 1,
             lastAppName: nil, lastWindowTitle: nil, lastURL: nil)
-        let row = ClipboardRow(hit: hit, format: ClipboardFormat(now: base, calendar: zurich))
+        let row = ClipboardRow(hit: hit)
         let pinned = row.with(isPinned: true, isStarred: false)
         #expect(pinned.subtitle.hasSuffix("Text · angeheftet"))
         #expect(pinned.with(isPinned: false, isStarred: false) == row)
@@ -491,13 +491,12 @@ import Testing
             context: CopyContext(appName: "Notes"))
         try ItemActions(database: fixture.database).setPinned(true, contentID: copied[0].contentID)
         try ItemActions(database: fixture.database).setStarred(true, contentID: copied[0].contentID)
-        let format = ClipboardFormat(now: base, calendar: zurich)
 
         let hit = try #require(try SearchService(database: fixture.database).search("pinned").first)
-        let fromHit = ClipboardRow(hit: hit, format: format)
+        let fromHit = ClipboardRow(hit: hit)
 
         #expect(fromHit.title == "pinned note text")
-        #expect(fromHit.subtitle == "15.01.2027 09:00 · Notes · Text · angeheftet · markiert")
+        #expect(fromHit.subtitle == "Notes · Text · angeheftet · markiert")
         #expect(fromHit.copiedAt == base)
         #expect(fromHit.isPinned && fromHit.isStarred)
         #expect(fromHit.typeName == "Text")

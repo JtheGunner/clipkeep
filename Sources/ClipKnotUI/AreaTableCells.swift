@@ -1,6 +1,8 @@
 import SwiftUI
 
 /// The column widths the areas share, so the same kind of attribute is as wide in every table.
+/// Every preset has a maximum: only the first column of a table grows with the window, the others
+/// stay as wide as their content needs.
 enum AreaColumnWidth {
     /// A number with a symbol, such as the variants count.
     case symbolCount
@@ -14,15 +16,18 @@ enum AreaColumnWidth {
     case absoluteDate
     /// A count written with a times sign ("3×").
     case total
+    /// The icon buttons at the end of a row; fixed, so they do not move between rows.
+    case actions
 
     var bounds: (min: CGFloat, ideal: CGFloat, max: CGFloat?) {
         switch self {
-        case .symbolCount: (56, 64, 90)
-        case .shortLabel: (56, 70, 100)
-        case .name: (70, 110, nil)
-        case .relativeDate: (90, 120, nil)
-        case .absoluteDate: (90, 130, nil)
-        case .total: (64, 80, nil)
+        case .symbolCount: (56, 64, 64)
+        case .shortLabel: (56, 70, 80)
+        case .name: (70, 110, 160)
+        case .relativeDate: (112, 120, 130)
+        case .absoluteDate: (110, 136, 150)
+        case .total: (80, 84, 92)
+        case .actions: (64, 64, 64)
         }
     }
 }
@@ -115,5 +120,16 @@ struct AreaSymbolCell: View {
 
     var body: some View {
         Image(systemName: systemImage).foregroundStyle(tone?.color ?? Color.secondary)
+    }
+}
+
+/// The icon buttons of a row, at the end of the table: the same `EntryRowButton`s the lists
+/// showed, in a column of fixed width.
+struct AreaRowActionsCell<Actions: View>: View {
+    @ViewBuilder let actions: Actions
+
+    var body: some View {
+        HStack(spacing: 4) { actions }
+            .frame(maxWidth: .infinity, alignment: .trailing)
     }
 }

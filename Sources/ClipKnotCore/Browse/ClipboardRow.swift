@@ -77,15 +77,16 @@ public struct ClipboardRow: Sendable, Equatable {
         self.isStarred = isStarred
     }
 
-    public init(hit: SearchHit, format: ClipboardFormat) {
+    /// The subtitle leaves the copy time out; the list shows it in a column of its own.
+    public init(hit: SearchHit) {
         self.init(
             contentID: hit.contentID, text: hit.text, kind: hit.kind,
-            time: format.dateTime(hit.lastCopiedAt), copiedAt: hit.lastCopiedAt,
-            app: hit.lastAppName, isPinned: hit.isPinned, isStarred: hit.isStarred)
+            copiedAt: hit.lastCopiedAt, app: hit.lastAppName, isPinned: hit.isPinned,
+            isStarred: hit.isStarred)
     }
 
     private init(
-        contentID: Int64, text: String, kind: String, time: String, copiedAt: Date, app: String?,
+        contentID: Int64, text: String, kind: String, copiedAt: Date, app: String?,
         isPinned: Bool, isStarred: Bool
     ) {
         self.copiedAt = copiedAt
@@ -93,7 +94,7 @@ public struct ClipboardRow: Sendable, Equatable {
         self.kind = kind
         preview = EntryPreview(kind: kind, text: text)
         title = PaletteRow.title(of: String(text.prefix(PaletteRow.maximumTitleLength * 4)))
-        var parts = [time]
+        var parts: [String] = []
         if let app { parts.append(app) }
         parts.append(PaletteRow.typeName(kind))
         if let hex = preview.colorHex { parts.append(hex) }

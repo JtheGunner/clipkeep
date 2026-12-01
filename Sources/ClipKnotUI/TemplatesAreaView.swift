@@ -40,25 +40,47 @@ struct TemplatesAreaView: View {
     }
 
     private var list: some View {
-        AreaList(
-            items: model.visibleTemplates, id: \.id,
+        AreaTable(
+            area: "templates", rows: model.visibleTemplates,
             selection: Binding(get: { model.editingID }, set: { model.selectFromList($0) }),
-            onDelete: askToDeleteSelected,
             empty: .searched(
                 total: model.templates.count, visible: model.visibleTemplates.count,
-                usual: .templates)
-        ) { template in
-            AreaListRowContent(leading: .symbol("doc.text"), title: template.name)
-        } rowActions: { template in
-            EntryRowButton(title: "Löschen …", systemImage: "trash", role: .destructive) {
-                pendingDeletion = template
-            }
-        } menu: { template in
-            // Asks about the clicked row without selecting it, which would drop unsaved edits.
-            EntryDeleteMenuButton {
-                pendingDeletion = template
-            }
-        }
+                usual: .templates),
+            onDelete: askToDeleteSelected,
+            onOpen: { _ in },
+            menu: { id in
+                // Asks about the clicked row without selecting it, which would drop unsaved edits.
+                if let template = model.visibleTemplates.first(where: { $0.id == id }) {
+                    EntryDeleteMenuButton {
+                        pendingDeletion = template
+                    }
+                }
+            },
+            columns: {
+                TableColumn("Template") { template in
+                    AreaPrimaryCell(leading: .symbol("doc.text"), title: template.name)
+                }
+                .disabledCustomizationBehavior(.visibility)
+                .customizationID("title")
+                TableColumn("Geändert") { AreaDateCell(date: $0.updatedAt) }
+                    .width(.relativeDate)
+                    .customizationID("updated")
+                TableColumn("Angelegt") { AreaDateCell(date: $0.createdAt, style: .absolute) }
+                    .width(.absoluteDate)
+                    .customizationID("created")
+                TableColumn("") { template in
+                    AreaRowActionsCell {
+                        EntryRowButton(
+                            title: "Löschen …", systemImage: "trash", role: .destructive
+                        ) {
+                            pendingDeletion = template
+                        }
+                    }
+                }
+                .width(.actions)
+                .disabledCustomizationBehavior(.all)
+                .customizationID("actions")
+            })
     }
 
     /// The Delete key: asks about the edited template, if there is one and it is not hidden by

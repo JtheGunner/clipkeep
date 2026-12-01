@@ -36,6 +36,21 @@ struct AreaTableTests {
         #expect(store.load(.sort, as: Sort.self) == nil)
     }
 
+    @Test func aTableWithoutSortableColumnsKeepsAStableComparator() {
+        typealias NoSort = AreaTableSort<Snippet, AreaNoSortKey>
+        let store = AreaTableStore(area: "notes", defaults: freshDefaults())
+        store.save(NoSort(key: .none), as: .sort)
+        #expect(store.load(.sort, as: NoSort.self) == NoSort(key: .none))
+    }
+
+    @Test func aColumnLayoutStoredBeforeTheWidthsChangedIsIgnored() throws {
+        let defaults = freshDefaults()
+        let old = try JSONEncoder().encode(TableColumnCustomization<Snippet>())
+        defaults.set(old, forKey: "areaTable.snippets.columns")
+        let store = AreaTableStore(area: "snippets", defaults: defaults)
+        #expect(store.load(.columns, as: TableColumnCustomization<Snippet>.self) == nil)
+    }
+
     @Test func comparatorsOfDifferentColumnsDiffer() {
         #expect(Sort(key: .title) != Sort(key: .language))
         #expect(Sort(key: .title, order: .forward) != Sort(key: .title, order: .reverse))
@@ -43,12 +58,25 @@ struct AreaTableTests {
 
     @Test func everyWidthPresetIsOrderedFromMinimumToMaximum() {
         let presets: [AreaColumnWidth] = [
-            .symbolCount, .shortLabel, .name, .relativeDate, .absoluteDate, .total,
+            .symbolCount, .shortLabel, .name, .relativeDate, .absoluteDate, .total, .actions,
         ]
         for preset in presets {
             let bounds = preset.bounds
             #expect(bounds.min <= bounds.ideal)
             if let max = bounds.max { #expect(bounds.ideal <= max) }
         }
+    }
+
+    @Test func theActionsColumnHasAFixedWidth() {
+        let bounds = AreaColumnWidth.actions.bounds
+        #expect(bounds.min == bounds.ideal)
+        #expect(bounds.max == bounds.ideal)
+    }
+
+    @Test func everyWidthPresetHasAMaximumSoOnlyTheFirstColumnGrows() {
+        let presets: [AreaColumnWidth] = [
+            .symbolCount, .shortLabel, .name, .relativeDate, .absoluteDate, .total, .actions,
+        ]
+        for preset in presets { #expect(preset.bounds.max != nil) }
     }
 }

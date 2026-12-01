@@ -55,7 +55,7 @@ import Testing
         #expect(row.preview == .color(try #require(ColorSwatch(parsing: "#FF8800"))))
         #expect(row.subtitle.contains("Farbe · #FF8800"))
         let clipboard = ClipboardRow(
-            hit: hit(text: "#f80", kind: "color"), format: ClipboardFormat(now: now))
+            hit: hit(text: "#f80", kind: "color"))
         #expect(clipboard.preview.colorHex == "#FF8800")
         #expect(clipboard.subtitle.contains("#FF8800"))
     }
@@ -64,7 +64,7 @@ import Testing
         #expect(PaletteRow(hit: hit(text: "Bild PNG", kind: "image"), now: now).preview == .image)
         #expect(
             ClipboardRow(
-                hit: hit(text: "Bild PNG", kind: "image"), format: ClipboardFormat(now: now)
+                hit: hit(text: "Bild PNG", kind: "image")
             )
             .preview == .image)
     }
@@ -82,7 +82,7 @@ import Testing
 
     @Test func clipboardRowKeepsItsPreviewAfterPinning() {
         let row = ClipboardRow(
-            hit: hit(text: "#fff", kind: "color"), format: ClipboardFormat(now: now))
+            hit: hit(text: "#fff", kind: "color"))
         #expect(row.with(isPinned: true, isStarred: false).preview == row.preview)
     }
 
