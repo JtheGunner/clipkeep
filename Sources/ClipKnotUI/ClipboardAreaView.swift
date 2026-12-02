@@ -118,39 +118,62 @@ struct ClipboardAreaView: View {
                     .padding(.top, 8)
                     .textSelection(.enabled)
             }
-            ClipboardColumnHeader()
-            Divider()
-            List(
-                selection: Binding<Int?>(
-                    get: { model.selectedRowID }, set: { model.selectRow($0) })
-            ) {
-                ForEach(model.groups) { group in
-                    Section {
-                        ForEach(group.rows) { entry in
-                            ClipboardEntryRowView(model: model, row: entry.row)
-                                .tag(entry.id)
-                                .onAppear {
-                                    if entry.id == model.rows.last?.id { model.loadMoreEntries() }
-                                }
-                        }
-                    } header: {
-                        if let day = group.day {
-                            Text(ClipboardFormat().dayTitle(day))
+            AreaTable(
+                area: "clipboard", rows: ClipboardTableItem.items(from: model.groups),
+                selection: Binding(
+                    get: { model.selectedRowID },
+                    set: { id in
+                        // A day header cannot be selected.
+                        if let id, id < 0 { return }
+                        model.selectRow(id)
+                    }),
+                empty: model.trimmedQuery.isEmpty ? .clipboard : .noResults,
+                onOpen: { _ in },
+                menu: { id in
+                    // The menu acts on the row that was clicked, which may not be the selected one.
+                    if let state = model.actionState(forRow: id) {
+                        ClipboardEntryActions(
+                            model: model, state: state, handlers: handlers,
+                            prepare: {
+                                if model.selectedRowID != id { model.selectRow(id) }
+                            })
+                    }
+                },
+                columns: {
+                    TableColumn("Inhalt") { item in
+                        switch item.content {
+                        case .day(let day): ClipboardDayCell(day: day)
+                        case .entry(let entry): ClipboardContentCell(model: model, entry: entry)
                         }
                     }
-                }
-            }
-            .contextMenu(forSelectionType: Int.self) { ids in
-                // The menu acts on the row that was clicked, which may not be the selected one;
-                // over empty space there is no menu.
-                if let id = ids.first, let state = model.actionState(forRow: id) {
-                    ClipboardEntryActions(
-                        model: model, state: state, handlers: handlers,
-                        prepare: {
-                            if model.selectedRowID != id { model.selectRow(id) }
-                        })
-                }
-            }
+                    .width(min: 200, ideal: 340)
+                    .disabledCustomizationBehavior(.visibility)
+                    .customizationID("content")
+                    TableColumn("Entität") { item in
+                        if let entry = item.entry { ClipboardEntityCell(entity: entry.row.entity) }
+                    }
+                    .width(.name)
+                    .customizationID("entity")
+                    TableColumn("Größe") { item in
+                        if let entry = item.entry {
+                            ClipboardSizeCell(model: model, row: entry.row)
+                        }
+                    }
+                    .width(.size)
+                    .customizationID("size")
+                    TableColumn("Status") { item in
+                        if let entry = item.entry { ClipboardStatusCell(row: entry.row) }
+                    }
+                    .width(.status)
+                    .customizationID("status")
+                    TableColumn("Kopiert") { item in
+                        if let entry = item.entry {
+                            AreaDateCell(date: entry.row.copiedAt, style: .absolute)
+                        }
+                    }
+                    .width(.absoluteDate)
+                    .customizationID("copied")
+                })
         }
     }
 

@@ -15,11 +15,6 @@ struct EntryRowMetricsTests {
         #expect(EntryRowMetrics.rowHeight == style.cellMinHeight(hasSubtitle: true))
     }
 
-    @MainActor
-    @Test func theListRowsUseTheSharedIconColumn() {
-        #expect(ClipboardEntryRowView.previewSide == EntryRowMetrics.iconSide)
-    }
-
     @Test func aOneLineRowIsShorterThanATwoLineRow() {
         #expect(EntryRowMetrics.singleLineRowHeight < EntryRowMetrics.rowHeight)
     }
@@ -35,15 +30,5 @@ struct EntryRowButtonTests {
     @Test func theHoverFillFitsTheRoundedSquareOfTheButton() {
         #expect(EntryRowButton.hitSide >= 22)
         #expect(EntryRowButton.hitSide <= AreaTableStyle.compact.rowHeight)
-    }
-}
-
-@Suite("Clipboard row columns")
-struct ClipboardRowColumnsTests {
-    @Test func theColumnsAfterTheTitleAreAsWideAsTheirPresets() {
-        #expect(ClipboardRowColumns.entity == AreaColumnWidth.name.bounds.max)
-        #expect(ClipboardRowColumns.size == AreaColumnWidth.size.bounds.ideal)
-        #expect(ClipboardRowColumns.status == AreaColumnWidth.status.bounds.ideal)
-        #expect(ClipboardRowColumns.copied == AreaColumnWidth.absoluteDate.bounds.ideal)
     }
 }

@@ -3,7 +3,7 @@ import Foundation
 
 /// An entry row of the list. The same text can be copied twice in a session, so the position, not
 /// the content, identifies a row.
-public struct EntryRow: Identifiable, Equatable {
+public struct EntryRow: Identifiable, Equatable, Sendable {
     public let id: Int
     public let row: ClipboardRow
 }
@@ -62,5 +62,33 @@ public struct EntryGroup: Identifiable, Equatable {
     /// All rows in one group without a header, for a list whose order is not by date.
     public static func ungrouped(_ rows: [EntryRow]) -> [EntryGroup] {
         rows.isEmpty ? [] : [EntryGroup(day: nil, rows: rows)]
+    }
+}
+
+/// One line of the clipboard table: a day header or an entry. A table has no sections, so the
+/// day headers are rows of their own in front of the entries of their day.
+struct ClipboardTableItem: Identifiable, Equatable, Sendable {
+    enum Content: Equatable, Sendable {
+        case day(Date)
+        case entry(EntryRow)
+    }
+
+    /// An entry keeps the id of its row; a day header gets a negative id no entry has.
+    let id: Int
+    let content: Content
+
+    var entry: EntryRow? {
+        if case .entry(let entry) = content { entry } else { nil }
+    }
+
+    /// The lines of the groups in order: each day header followed by its entries.
+    static func items(from groups: [EntryGroup]) -> [ClipboardTableItem] {
+        groups.enumerated().flatMap { index, group -> [ClipboardTableItem] in
+            let header = group.day.map { [ClipboardTableItem(id: -(index + 1), content: .day($0))] }
+            return (header ?? [])
+                + group.rows.map {
+                    ClipboardTableItem(id: $0.id, content: .entry($0))
+                }
+        }
     }
 }

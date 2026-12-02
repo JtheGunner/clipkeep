@@ -48,14 +48,17 @@ struct AreaLeadingView: View {
     }
 }
 
-/// The first column of an area table: an optional leading symbol, the title and, when there is
-/// one, a secondary line under it. The row is as tall as the style says for that case; a long
-/// title or subtitle is cut to one line and never changes the height.
-struct AreaPrimaryCell: View {
-    var leading: AreaListLeading = .none
+/// The layout of the first column of an area table: something in front of the title (drawn by the
+/// caller), the title and, when there is one, a secondary line under it. The row is as tall as the
+/// style says for that case; a long title or subtitle is cut to one line and never changes the
+/// height. `AreaPrimaryCell` uses it with the standard leading views; a table whose first column
+/// leads with something else, such as a thumbnail, uses it directly.
+struct AreaPrimaryLayout<Leading: View>: View {
+    let hasLeading: Bool
     let title: String
     var subtitle: String?
     var titleStyle: AreaTextCell.Style = .primary
+    @ViewBuilder let leading: Leading
     @Environment(\.areaTableStyle) private var style
 
     /// Whether a subtitle gets its own line: not for nothing and not for blank text.
@@ -67,9 +70,7 @@ struct AreaPrimaryCell: View {
     var body: some View {
         let hasSubtitle = Self.hasSubtitle(subtitle)
         HStack(spacing: style.cellSpacing - 4) {
-            if leading != .none {
-                AreaLeadingView(leading: leading, side: style.leadingSide)
-            }
+            if hasLeading { leading }
             VStack(alignment: .leading, spacing: 2) {
                 AreaTextCell(text: title, style: titleStyle)
                 if hasSubtitle, let subtitle {
@@ -81,5 +82,27 @@ struct AreaPrimaryCell: View {
             }
         }
         .frame(minHeight: style.cellMinHeight(hasSubtitle: hasSubtitle), alignment: .leading)
+    }
+}
+
+/// The first column of an area table with a standard leading symbol, tile or dot.
+struct AreaPrimaryCell: View {
+    var leading: AreaListLeading = .none
+    let title: String
+    var subtitle: String?
+    var titleStyle: AreaTextCell.Style = .primary
+    @Environment(\.areaTableStyle) private var style
+
+    /// Whether a subtitle gets its own line: not for nothing and not for blank text.
+    static func hasSubtitle(_ subtitle: String?) -> Bool {
+        AreaPrimaryLayout<EmptyView>.hasSubtitle(subtitle)
+    }
+
+    var body: some View {
+        AreaPrimaryLayout(
+            hasLeading: leading != .none, title: title, subtitle: subtitle, titleStyle: titleStyle
+        ) {
+            AreaLeadingView(leading: leading, side: style.leadingSide)
+        }
     }
 }

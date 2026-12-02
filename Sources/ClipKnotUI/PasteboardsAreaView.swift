@@ -178,7 +178,7 @@ struct PasteboardsAreaView: View {
         } else {
             EntryPreviewView(
                 thumbnail: model.thumbnailLoader, preview: preview, contentID: entry.contentID,
-                maxPixel: Int(ClipboardEntryRowView.previewSide) * 2
+                maxPixel: Int(EntryRowMetrics.iconSide) * 2
             )
         }
     }

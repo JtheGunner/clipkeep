@@ -53,45 +53,63 @@ struct EntryPreviewView: View {
     }
 }
 
-/// One row of the entry list: the type icon, or the swatch or thumbnail of a colour or image.
-struct ClipboardEntryRowView: View {
-    static let previewSide: CGFloat = EntryRowMetrics.iconSide
-
+/// The first column of a clipboard row: the type icon, or the swatch or thumbnail of a colour or
+/// image, and the title. Showing the last row asks the model for the next page.
+struct ClipboardContentCell: View {
     let model: ClipboardModel
-    let row: ClipboardRow
-    @State private var imageSize: PixelSize?
+    let entry: EntryRow
 
     var body: some View {
-        EntryRowLayout(minHeight: EntryRowMetrics.singleLineRowHeight) {
-            if row.preview == .none {
-                Image(systemName: row.symbolName)
-                    .foregroundStyle(AreaTone.color(for: row.contentKind))
-                    .help(row.typeName)
-            } else {
-                EntryPreviewView(
-                    thumbnail: { await model.thumbnail(contentID: $0, maxPixel: $1) },
-                    preview: row.preview, contentID: row.contentID,
-                    maxPixel: Int(Self.previewSide) * 2, onPixelSize: { imageSize = $0 }
-                )
-                .help(row.typeName)
-            }
-        } content: {
-            HStack(spacing: EntryRowMetrics.spacing) {
-                Text(row.title).lineLimit(1).truncationMode(.tail)
-                Spacer(minLength: 0)
-                ClipboardEntityCell(entity: row.entity)
-                    .frame(width: ClipboardRowColumns.entity, alignment: .leading)
-                Text(ClipboardModel.sizeLabel(of: row, imageSize: imageSize) ?? "")
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .frame(width: ClipboardRowColumns.size, alignment: .leading)
-                ClipboardStatusCell(row: row)
-                    .frame(width: ClipboardRowColumns.status, alignment: .leading)
-                AreaDateCell(date: row.copiedAt, style: .absolute)
-                    .frame(width: ClipboardRowColumns.copied, alignment: .leading)
-            }
-            .font(AreaFont.detail)
+        let row = entry.row
+        AreaPrimaryLayout(hasLeading: true, title: row.title) {
+            leading(of: row)
+                .frame(width: EntryRowMetrics.iconSide, height: EntryRowMetrics.iconSide)
         }
+        .onAppear {
+            if entry.id == model.rows.last?.id { model.loadMoreEntries() }
+        }
+    }
+
+    @ViewBuilder private func leading(of row: ClipboardRow) -> some View {
+        if row.preview == .none {
+            Image(systemName: row.symbolName)
+                .foregroundStyle(AreaTone.color(for: row.contentKind))
+                .help(row.typeName)
+        } else {
+            EntryPreviewView(
+                thumbnail: { await model.thumbnail(contentID: $0, maxPixel: $1) },
+                preview: row.preview, contentID: row.contentID,
+                maxPixel: Int(EntryRowMetrics.iconSide) * 2,
+                onPixelSize: { model.setPixelSize($0, for: row.contentID) }
+            )
+            .help(row.typeName)
+        }
+    }
+}
+
+/// The day header line of the clipboard table, in the first column.
+struct ClipboardDayCell: View {
+    let day: Date
+
+    var body: some View {
+        Text(ClipboardFormat().dayTitle(day))
+            .font(AreaFont.detail.weight(.semibold))
+            .foregroundStyle(.secondary)
+    }
+}
+
+/// The size column of a clipboard row.
+struct ClipboardSizeCell: View {
+    let model: ClipboardModel
+    let row: ClipboardRow
+
+    var body: some View {
+        Text(
+            ClipboardModel.sizeLabel(of: row, imageSize: model.imagePixelSizes[row.contentID])
+                ?? ""
+        )
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
     }
 }
 
@@ -132,37 +150,5 @@ struct ClipboardStatusCell: View {
                     .accessibilityLabel("Secret")
             }
         }
-    }
-}
-
-/// The widths of the columns after the title in a clipboard row, shared with the column header so
-/// the titles sit exactly above their values.
-enum ClipboardRowColumns {
-    static let entity = AreaColumnWidth.name.bounds.max ?? AreaColumnWidth.name.bounds.ideal
-    static let size = AreaColumnWidth.size.bounds.ideal
-    static let status = AreaColumnWidth.status.bounds.ideal
-    static let copied = AreaColumnWidth.absoluteDate.bounds.ideal
-    /// The space a list puts between its edge and a row.
-    static let listInset: CGFloat = 16
-}
-
-/// The column titles above the clipboard list; the rows have no header of their own.
-struct ClipboardColumnHeader: View {
-    var body: some View {
-        HStack(spacing: EntryRowMetrics.spacing) {
-            Text("Inhalt")
-                .padding(.leading, EntryRowMetrics.iconSide + EntryRowMetrics.spacing)
-            Spacer(minLength: 0)
-            Text("Entität").frame(width: ClipboardRowColumns.entity, alignment: .leading)
-            Text("Größe").frame(width: ClipboardRowColumns.size, alignment: .leading)
-            Text("Status").frame(width: ClipboardRowColumns.status, alignment: .leading)
-            Text("Kopiert").frame(width: ClipboardRowColumns.copied, alignment: .leading)
-        }
-        .font(AreaFont.detail.weight(.semibold))
-        .foregroundStyle(.secondary)
-        .lineLimit(1)
-        .padding(.horizontal, ClipboardRowColumns.listInset)
-        .padding(.vertical, 6)
-        .accessibilityElement(children: .contain)
     }
 }

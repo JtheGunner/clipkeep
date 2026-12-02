@@ -101,6 +101,13 @@ public final class ClipboardModel {
         }
     }
 
+    /// The pixel size of each image whose thumbnail has been made, for the size column.
+    public private(set) var imagePixelSizes: [Int64: PixelSize] = [:]
+
+    func setPixelSize(_ size: PixelSize?, for contentID: Int64) {
+        if imagePixelSizes[contentID] != size { imagePixelSizes[contentID] = size }
+    }
+
     /// The size column of a row; an image shows its pixel size once that is known.
     public static func sizeLabel(of row: ClipboardRow, imageSize: PixelSize?) -> String? {
         imageSize?.label ?? row.sizeLabel

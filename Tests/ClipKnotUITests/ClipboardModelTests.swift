@@ -593,6 +593,37 @@ import Testing
         #expect(byTitle["just words"]?.sizeLabel == "10 Zeichen")
     }
 
+    @Test func eachDayHeaderComesBeforeTheEntriesOfItsDayInTheTable() throws {
+        let fixture = try Fixture()
+        try fixture.copy(["heute eins", "heute zwei"])
+        try fixture.copy(["vorgestern"], daysAgo: 2)
+        fixture.model.open()
+        let items = ClipboardTableItem.items(from: fixture.model.groups)
+        #expect(items.map(\.id) == [-1, 0, 1, -2, 2])
+        #expect(items.compactMap(\.entry).map(\.id) == [0, 1, 2])
+    }
+
+    @Test func aSearchShowsNoDayHeadersInTheTable() throws {
+        let fixture = try Fixture()
+        try fixture.copy(["alpha eins", "alpha zwei"])
+        fixture.model.setQuery("alpha")
+        let items = ClipboardTableItem.items(from: fixture.model.groups)
+        #expect(items.allSatisfy { $0.id >= 0 })
+        #expect(items.count == 2)
+    }
+
+    @Test func noRowsMeansNoTableItems() {
+        #expect(ClipboardTableItem.items(from: []).isEmpty)
+    }
+
+    @Test func aThumbnailSizeIsKeptForTheSizeColumn() throws {
+        let fixture = try Fixture()
+        fixture.model.setPixelSize(PixelSize(width: 40, height: 20), for: 9)
+        #expect(fixture.model.imagePixelSizes[9] == PixelSize(width: 40, height: 20))
+        fixture.model.setPixelSize(nil, for: 9)
+        #expect(fixture.model.imagePixelSizes[9] == nil)
+    }
+
     // MARK: - Actions
 
     @Test func pinningAndStarringUpdateTheRowAndTheDetail() throws {
