@@ -112,9 +112,9 @@ struct SecretTooltipTests {
             thumbnails: ThumbnailCache())
         model.open()
 
-        let row = try #require(model.rows.first?.row)
-        #expect(row.isSecret)
-        let tooltip = ClipboardContentCell.tooltip(of: row)
+        let entry = try #require(model.rows.first)
+        #expect(entry.row.isSecret)
+        let tooltip = ClipboardContentCell(model: model, entry: entry).layout.tooltip
         let label = try #require(try parker.pending().first?.label)
         #expect(tooltip == label)
         #expect(!tooltip.contains("aB3dE6gH9k"))
