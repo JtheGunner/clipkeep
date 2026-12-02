@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The sort order a table header asks for. The model sorts; the comparator only carries the column
 /// (as the area's own `Key`) and the direction between the header and the model.
-struct AreaTableSort<Row, Key: Hashable & Codable>: SortComparator, Hashable, Codable {
+struct AreaTableSort<Row, Key: Hashable & Codable & Sendable>: SortComparator, Hashable, Codable {
     var key: Key
     var order: SortOrder = .forward
 
@@ -30,7 +30,7 @@ enum AreaNoSortKey: String, Hashable, Codable {
 /// A pinned column header makes the system draw the toolbar above it slightly lighter than the
 /// content. That is the system behaviour for every table and is the same in each area.
 struct AreaTable<
-    Row: Identifiable & Sendable, Key: Hashable & Codable, Columns: TableColumnContent,
+    Row: Identifiable & Sendable, Key: Hashable & Codable & Sendable, Columns: TableColumnContent,
     RowMenu: View
 >: View
 where
