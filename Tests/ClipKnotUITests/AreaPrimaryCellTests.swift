@@ -4,6 +4,7 @@ import Testing
 @testable import ClipKnotUI
 
 @Suite("Area primary cell")
+@MainActor
 struct AreaPrimaryCellTests {
     @Test func noSubtitleMeansNoSecondLine() {
         #expect(AreaPrimaryCell.hasSubtitle(nil) == false)
