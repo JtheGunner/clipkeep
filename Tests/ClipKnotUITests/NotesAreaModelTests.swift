@@ -21,11 +21,11 @@ import Testing
         }
 
         @discardableResult
-        func add(_ text: String, isOpen: Bool = false) throws -> Note {
+        func add(_ text: String, isOpen: Bool = false, created: Date = Date()) throws -> Note {
             let rtf = try NSAttributedString(string: text).data(
                 from: NSRange(location: 0, length: (text as NSString).length),
                 documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf])
-            let note = try store.create(rtf: rtf)
+            let note = try store.create(rtf: rtf, now: created)
             if !isOpen { try store.setOpen(id: note.id, false) }
             return note
         }
@@ -374,6 +374,144 @@ extension NotesAreaModelTests {
             documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf])
         try fixture.store.setContent(id: note.id, rtf: rtf, now: Date().addingTimeInterval(5))
         fixture.model.reload()
+        #expect(fixture.model.visibleNotes.map(\.id) == [note.id])
+    }
+
+    // MARK: - Columns and sorting
+
+    @Test func aNoteKnowsItsLengthInCharacters() throws {
+        let fixture = try Fixture()
+        let note = try fixture.add("Hallo Welt")
+        fixture.model.reload()
+        #expect(fixture.model.characterCount(of: note.id) == 10)
+    }
+
+    @Test func theLengthLabelNamesTheCharacters() throws {
+        let fixture = try Fixture()
+        let note = try fixture.add("Hallo Welt")
+        let empty = try fixture.add("")
+        fixture.model.reload()
+        #expect(fixture.model.lengthLabel(of: note.id) == "10 Zeichen")
+        #expect(fixture.model.lengthLabel(of: empty.id) == "0 Zeichen")
+    }
+
+    @Test func aColourChosenInTheEditorShowsInTheListAtOnce() throws {
+        let fixture = try Fixture()
+        let note = try fixture.add("eins")
+        fixture.model.reload()
+        fixture.model.select(note.id)
+        let before = try #require(fixture.model.notes.first { $0.id == note.id }).color
+        let chosen: NoteColor = before == .blue ? .pink : .blue
+        try #require(fixture.model.editor).setColor(chosen)
+        #expect(fixture.model.notes.first { $0.id == note.id }?.color == chosen)
+        fixture.model.reload()
+        #expect(fixture.model.notes.first { $0.id == note.id }?.color == chosen)
+    }
+
+    @Test func anEmptyNoteHasNoLength() throws {
+        let fixture = try Fixture()
+        let note = try fixture.add("")
+        fixture.model.reload()
+        #expect(fixture.model.characterCount(of: note.id) == 0)
+    }
+
+    @Test func aNoteIsAWindowWhileItsPanelIsOpen() throws {
+        let fixture = try Fixture()
+        let note = try fixture.add("eins")
+        fixture.model.reload()
+        #expect(!fixture.model.isWindow(note.id))
+        fixture.model.openPanelIDs = [note.id]
+        #expect(fixture.model.isWindow(note.id))
+    }
+
+    /// Three notes created on day 1, 2 and 3 whose last changes are in a different order:
+    /// "eins" changed last, then "drei", then "zwei".
+    private func datedNotes(_ fixture: Fixture) throws -> (eins: Note, zwei: Note, drei: Note) {
+        let day: (Int) -> Date = {
+            Date(timeIntervalSince1970: 1_800_000_000 + Double($0) * 86_400)
+        }
+        let eins = try fixture.add("eins", created: day(1))
+        let zwei = try fixture.add("zwei", created: day(2))
+        let drei = try fixture.add("drei", created: day(3))
+        for (note, changed) in [(eins, 30), (zwei, 10), (drei, 20)] {
+            try fixture.store.setContent(id: note.id, rtf: note.rtf, now: day(changed))
+        }
+        fixture.model.reload()
+        return (eins, zwei, drei)
+    }
+
+    @Test func notesAreSortedByLastChangeNewestFirstByDefault() throws {
+        let fixture = try Fixture()
+        let notes = try datedNotes(fixture)
+        #expect(
+            fixture.model.visibleNotes.map(\.id) == [notes.eins.id, notes.drei.id, notes.zwei.id])
+    }
+
+    @Test func notesCanBeSortedByLastChangeOldestFirst() throws {
+        let fixture = try Fixture()
+        let notes = try datedNotes(fixture)
+        fixture.model.setSort(.updated, ascending: true)
+        #expect(
+            fixture.model.visibleNotes.map(\.id) == [notes.zwei.id, notes.drei.id, notes.eins.id])
+    }
+
+    @Test func notesCanBeSortedByCreationDateInBothDirections() throws {
+        let fixture = try Fixture()
+        let notes = try datedNotes(fixture)
+        fixture.model.setSort(.created, ascending: true)
+        #expect(
+            fixture.model.visibleNotes.map(\.id) == [notes.eins.id, notes.zwei.id, notes.drei.id])
+        fixture.model.setSort(.created, ascending: false)
+        #expect(
+            fixture.model.visibleNotes.map(\.id) == [notes.drei.id, notes.zwei.id, notes.eins.id])
+    }
+
+    @Test func notesThatTieComeLastChangedFirst() throws {
+        let fixture = try Fixture()
+        let notes = try datedNotes(fixture)
+        // None is open as a window, so every note ties on that column.
+        fixture.model.setSort(.window, ascending: true)
+        #expect(
+            fixture.model.visibleNotes.map(\.id) == [notes.eins.id, notes.drei.id, notes.zwei.id])
+    }
+
+    @Test func notesCanBeSortedByTitle() throws {
+        let fixture = try Fixture()
+        try fixture.add("Zebra")
+        try fixture.add("apfel")
+        try fixture.add("Mango")
+        fixture.model.reload()
+        fixture.model.setSort(.title, ascending: true)
+        #expect(
+            fixture.model.visibleNotes.map(NotesAreaModel.title(of:)) == [
+                "apfel", "Mango", "Zebra",
+            ])
+        fixture.model.setSort(.title, ascending: false)
+        #expect(
+            fixture.model.visibleNotes.map(NotesAreaModel.title(of:)) == [
+                "Zebra", "Mango", "apfel",
+            ])
+    }
+
+    @Test func windowNotesComeFirstWhenSortedByWindowDescending() throws {
+        let fixture = try Fixture()
+        try fixture.add("a")
+        let window = try fixture.add("b")
+        fixture.model.reload()
+        fixture.model.openPanelIDs = [window.id]
+        fixture.model.setSort(.window, ascending: false)
+        #expect(fixture.model.visibleNotes.first?.id == window.id)
+    }
+
+    @Test func sortingKeepsTheSelectionAndTheSearch() throws {
+        let fixture = try Fixture()
+        let note = try fixture.add("Apfel")
+        try fixture.add("Birne")
+        fixture.model.reload()
+        fixture.model.select(note.id)
+        fixture.model.searchText = "apfel"
+        fixture.model.setSort(.title, ascending: false)
+        #expect(fixture.model.selectedID == note.id)
         #expect(fixture.model.visibleNotes.map(\.id) == [note.id])
     }
 }

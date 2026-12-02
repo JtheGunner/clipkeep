@@ -30,7 +30,8 @@ final class NotePanelController: NSObject, NSWindowDelegate {
         super.init()
         configurePanel()
         panel.contentView = NSHostingView(
-            rootView: NoteView(model: editor, reservesWindowButtons: true).ignoresSafeArea())
+            rootView: NoteView(model: editor, leadingInset: Self.windowButtonsWidth(of: panel))
+                .ignoresSafeArea())
         applyColor()
         editor.onColorChanged = { [weak self] in self?.applyColor() }
         editor.onDeleted = { [weak self] in self?.closeAfterDeletion() }
@@ -66,6 +67,16 @@ final class NotePanelController: NSObject, NSWindowDelegate {
             return NoteFrame(
                 x: area.origin.x, y: area.origin.y, width: area.width, height: area.height)
         }
+    }
+
+    /// How far the window buttons reach from the leading edge, plus a margin, so the toolbar of
+    /// the note starts after the last of them.
+    private static func windowButtonsWidth(of panel: NSPanel) -> CGFloat {
+        let reach = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton]
+            .compactMap { panel.standardWindowButton($0)?.frame.maxX }
+            .max()
+        guard let reach, reach > 0 else { return NoteView.fallbackWindowButtonsWidth }
+        return reach + 8
     }
 
     private func configurePanel() {
