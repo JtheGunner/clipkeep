@@ -9,13 +9,15 @@ public struct NamedPasteboard: Sendable, Equatable, Identifiable {
 }
 
 /// One clipboard history entry in a pasteboard.
-public struct PasteboardEntry: Sendable, Equatable {
+public struct PasteboardEntry: Sendable, Equatable, Identifiable {
     public let pasteboardID: Int64
     public let contentID: Int64
     public let text: String
     public let kind: String
     public let shortcut: String?
     public let addedAt: Date
+
+    public var id: Int64 { contentID }
 }
 
 public enum PasteboardError: Error, Equatable {

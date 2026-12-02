@@ -41,6 +41,8 @@ public final class AppServices: Sendable {
         pasteboards.thumbnailLoader = {
             await thumbnailSource.thumbnail(contentID: $0, maxPixel: $1)
         }
+        let browser = ClipboardBrowser(database: database)
+        pasteboards.entityLoader = { (try? browser.entities(contentIDs: $0)) ?? [:] }
         let modules = settingsServices.modules
         let clipboardModel = clipboard
         modules.observe {

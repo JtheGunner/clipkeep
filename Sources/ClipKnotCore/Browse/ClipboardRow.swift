@@ -26,6 +26,8 @@ public struct ClipboardRow: Sendable, Equatable {
     public let isStarred: Bool
     /// When the entry was last copied; the list groups its rows by the day of it.
     public let copiedAt: Date
+    /// The raw content kind, as stored.
+    public var kindName: String { kind }
     private let kind: String
     /// The colour swatch or image thumbnail drawn in place of the type icon.
     public let preview: EntryPreview
@@ -34,7 +36,10 @@ public struct ClipboardRow: Sendable, Equatable {
     /// The entry's type; an unknown kind reads as plain text.
     public var contentKind: ContentKind { ContentKind(rawValue: kind) ?? .text }
     /// The German name of the entry's type, for tooltips and accessibility.
-    public var typeName: String { PaletteRow.typeName(kind) }
+    public var typeName: String { Self.typeName(for: kind) }
+
+    /// The name of a content type, such as "Text" or "Bild".
+    public static func typeName(for kind: String) -> String { PaletteRow.typeName(kind) }
     /// The SF Symbol that stands for the entry's type.
     public var symbolName: String { Self.symbolName(for: kind) }
 
@@ -86,6 +91,14 @@ public struct ClipboardRow: Sendable, Equatable {
         self.isStarred = isStarred
     }
 
+    /// The size of an entry as a list shows it: the hex value of a colour, the characters of a
+    /// text, nothing for an image (its pixel size is only known once its thumbnail is made).
+    public static func sizeLabel(text: String, kind: String, preview: EntryPreview) -> String? {
+        if let hex = preview.colorHex { return hex }
+        if kind == ContentKind.image.rawValue { return nil }
+        return "\(text.count) Zeichen"
+    }
+
     public init(hit: SearchHit) {
         self.init(
             contentID: hit.contentID, text: hit.text, kind: hit.kind,
@@ -102,13 +115,7 @@ public struct ClipboardRow: Sendable, Equatable {
         preview = EntryPreview(kind: kind, text: text)
         title = PaletteRow.title(of: String(text.prefix(PaletteRow.maximumTitleLength * 4)))
         entity = nil
-        if let hex = preview.colorHex {
-            sizeLabel = hex
-        } else if kind == ContentKind.image.rawValue {
-            sizeLabel = nil
-        } else {
-            sizeLabel = "\(text.count) Zeichen"
-        }
+        sizeLabel = Self.sizeLabel(text: text, kind: kind, preview: preview)
         self.isPinned = isPinned
         self.isStarred = isStarred
     }

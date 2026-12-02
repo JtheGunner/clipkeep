@@ -287,4 +287,95 @@ extension PasteboardsModelTests {
         fixture.model.searchText = "beta"
         #expect(fixture.model.selectedVisibleBoard == nil)
     }
+
+    // MARK: - Sorting
+
+    @Test func boardsAreSortedByNameAscendingByDefault() throws {
+        let fixture = try Fixture()
+        _ = try fixture.board("Beta")
+        _ = try fixture.board("alpha")
+        fixture.model.reload()
+        #expect(fixture.model.visibleBoards.map(\.name) == ["alpha", "Beta"])
+    }
+
+    @Test func boardsCanBeSortedByTheirEntryCount() throws {
+        let fixture = try Fixture()
+        _ = try fixture.board("Leer")
+        _ = try fixture.board("Eins", entry: "a")
+        let (_, _) = try fixture.board("Auch eins", entry: "b")
+        fixture.model.reload()
+        fixture.model.setSort(.entries, ascending: false)
+        #expect(fixture.model.visibleBoards.first?.entryCount == 1)
+        #expect(fixture.model.visibleBoards.last?.name == "Leer")
+        fixture.model.setSort(.entries, ascending: true)
+        #expect(fixture.model.visibleBoards.first?.name == "Leer")
+    }
+
+    @Test func equalEntryCountsFallBackToTheName() throws {
+        let fixture = try Fixture()
+        _ = try fixture.board("Zebra", entry: "a")
+        _ = try fixture.board("Apfel", entry: "b")
+        fixture.model.reload()
+        fixture.model.setSort(.entries, ascending: false)
+        #expect(fixture.model.visibleBoards.map(\.name) == ["Apfel", "Zebra"])
+    }
+
+    @Test func boardsCanBeSortedByCreationDate() throws {
+        let fixture = try Fixture()
+        _ = try fixture.board("Erst")
+        _ = try fixture.board("Zweit")
+        fixture.model.reload()
+        fixture.model.setSort(.created, ascending: false)
+        #expect(fixture.model.visibleBoards.map(\.name) == ["Zweit", "Erst"])
+    }
+
+    @Test func sortingKeepsTheSelection() throws {
+        let fixture = try Fixture()
+        let (alpha, _) = try fixture.board("Alpha")
+        _ = try fixture.board("Beta")
+        fixture.model.reload()
+        fixture.model.setSort(.name, ascending: false)
+        #expect(fixture.model.selectedID == alpha)
+    }
+
+    // MARK: - Entries
+
+    @Test func entriesCarryTheEntityOfTheirContent() throws {
+        let fixture = try Fixture()
+        let (_, contentID) = try fixture.board("Alpha", entry: "siehe CLIPK-12 im Repo")
+        fixture.model.entityLoader = { ids in
+            ids.contains(contentID ?? -1)
+                ? [
+                    contentID ?? -1: RowEntity(entities: [
+                        EntityFilter(kind: "ticket", value: "CLIPK-12")
+                    ])!
+                ]
+                : [:]
+        }
+        fixture.model.reload()
+        #expect(fixture.model.entities[contentID ?? -1]?.value == "CLIPK-12")
+    }
+
+    @Test func theLineUnderAnEntryTitleHasItsSize() throws {
+        let fixture = try Fixture()
+        _ = try fixture.board("Alpha", entry: "eins")
+        fixture.model.reload()
+        let entry = try #require(fixture.model.entries.first)
+        #expect(PasteboardsModel.detailLine(of: entry, imageSize: nil) == "4 Zeichen")
+    }
+
+    @Test func aThumbnailSizeIsKeptForTheLineUnderTheTitle() throws {
+        let fixture = try Fixture()
+        fixture.model.setPixelSize(PixelSize(width: 40, height: 20), for: 9)
+        #expect(fixture.model.imagePixelSizes[9] == PixelSize(width: 40, height: 20))
+        fixture.model.setPixelSize(nil, for: 9)
+        #expect(fixture.model.imagePixelSizes[9] == nil)
+    }
+
+    @Test func entriesAreIdentifiedByTheirContent() throws {
+        let fixture = try Fixture()
+        let (_, contentID) = try fixture.board("Alpha", entry: "eins")
+        fixture.model.reload()
+        #expect(fixture.model.entries.first?.id == contentID)
+    }
 }

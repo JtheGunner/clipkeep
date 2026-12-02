@@ -3,6 +3,11 @@ import Foundation
 import Observation
 import os
 
+/// The column the pasteboard table is sorted by.
+public enum PasteboardSortKey: String, Sendable, Codable, CaseIterable {
+    case name, entries, created
+}
+
 /// The state of the pasteboards area: the named pasteboards, the selected one and its entries.
 @MainActor @Observable
 public final class PasteboardsModel {
@@ -15,6 +20,12 @@ public final class PasteboardsModel {
     public var searchText = ""
     public private(set) var selectedID: Int64?
     public private(set) var entries: [PasteboardEntry] = []
+    /// The entity of each entry's content that has one, for the entity column.
+    public private(set) var entities: [Int64: RowEntity] = [:]
+    /// The pixel size of each image whose thumbnail has been made, for the line under its title.
+    public private(set) var imagePixelSizes: [Int64: PixelSize] = [:]
+    public private(set) var sortKey: PasteboardSortKey = .name
+    public private(set) var ascending = true
     /// Why the last change was refused, in words for the user; the view shows it and clears it.
     public var problem: String?
 
@@ -22,17 +33,32 @@ public final class PasteboardsModel {
     /// one, image entries show a grey placeholder.
     public var thumbnailLoader: @MainActor (Int64, Int) async -> Thumbnail? = { _, _ in nil }
 
+    /// Finds the entities of contents, the same way the clipboard list does. Without one, the
+    /// entity column stays empty.
+    public var entityLoader: ([Int64]) -> [Int64: RowEntity] = { _ in [:] }
+
     private let store: PasteboardStore
 
     public init(store: PasteboardStore) {
         self.store = store
     }
 
-    /// The pasteboards whose name matches the search, in list order.
+    /// The pasteboards whose name matches the search, in the order of the table.
     public var visibleBoards: [NamedPasteboard] {
         let terms = SearchTerms(searchText)
-        guard !terms.isEmpty else { return boards }
-        return boards.filter { terms.matches($0.name) }
+        let matching = terms.isEmpty ? boards : boards.filter { terms.matches($0.name) }
+        return matching.sorted(by: areInOrder)
+    }
+
+    public func setPixelSize(_ size: PixelSize?, for contentID: Int64) {
+        if imagePixelSizes[contentID] != size { imagePixelSizes[contentID] = size }
+    }
+
+    /// Sorts the table by a column. Pasteboards that tie are ordered by name, so the order never
+    /// jumps around.
+    public func setSort(_ key: PasteboardSortKey, ascending: Bool) {
+        sortKey = key
+        self.ascending = ascending
     }
 
     /// The selected pasteboard, unless the search hides it. Deleting acts on this one only.
@@ -110,13 +136,12 @@ public final class PasteboardsModel {
         change { try store.remove(contentID: contentID, from: selectedID) }
     }
 
-    /// How many entries a pasteboard holds, for its list row.
-    public static func countLabel(_ count: Int) -> String {
-        switch count {
-        case 0: "Keine Einträge"
-        case 1: "1 Eintrag"
-        default: "\(count) Einträge"
-        }
+    /// The line under an entry's title: its size, or its type until an image's pixel size is known.
+    public static func detailLine(of entry: PasteboardEntry, imageSize: PixelSize?) -> String {
+        let preview = EntryPreview(kind: entry.kind, text: entry.text)
+        return imageSize?.label
+            ?? ClipboardRow.sizeLabel(text: entry.text, kind: entry.kind, preview: preview)
+            ?? ClipboardRow.typeName(for: entry.kind)
     }
 
     /// The first line of an entry, shortened for a list row.
@@ -149,6 +174,7 @@ public final class PasteboardsModel {
     private func loadEntries() {
         guard let selectedID else {
             entries = []
+            entities = [:]
             return
         }
         do {
@@ -159,6 +185,29 @@ public final class PasteboardsModel {
             entries = []
             problem = "Die Einträge konnten nicht geladen werden."
         }
+        entities = entityLoader(entries.map(\.contentID))
+    }
+
+    private func areInOrder(_ lhs: NamedPasteboard, _ rhs: NamedPasteboard) -> Bool {
+        let order: ComparisonResult =
+            switch sortKey {
+            case .name: Self.compare(lhs.name, rhs.name)
+            case .entries: Self.compare(lhs.entryCount, rhs.entryCount)
+            case .created: Self.compare(lhs.createdAt, rhs.createdAt)
+            }
+        if order == .orderedSame {
+            let byName = Self.compare(lhs.name, rhs.name)
+            return byName == .orderedSame ? lhs.id < rhs.id : byName == .orderedAscending
+        }
+        return (order == .orderedAscending) == ascending
+    }
+
+    private static func compare(_ lhs: String, _ rhs: String) -> ComparisonResult {
+        lhs.localizedStandardCompare(rhs)
+    }
+
+    private static func compare<Value: Comparable>(_ lhs: Value, _ rhs: Value) -> ComparisonResult {
+        lhs == rhs ? .orderedSame : (lhs < rhs ? .orderedAscending : .orderedDescending)
     }
 
     private static func message(for error: PasteboardError) -> String {
