@@ -88,7 +88,9 @@ public struct NoteColorLibrary: Sendable {
         blue: Double? = nil
     ) {
         guard let index = colors.firstIndex(where: { $0.id == id }) else { return }
-        if let name { colors[index].name = Self.cleaned(name) }
+        // The name is only shortened here, so a space typed at the end is not lost while typing;
+        // `add` trims it.
+        if let name { colors[index].name = String(name.prefix(Self.maximumNameLength)) }
         if let red { colors[index].red = Self.clamp(red) }
         if let green { colors[index].green = Self.clamp(green) }
         if let blue { colors[index].blue = Self.clamp(blue) }

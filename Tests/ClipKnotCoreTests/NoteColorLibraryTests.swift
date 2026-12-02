@@ -96,6 +96,17 @@ import Testing
         #expect(library.colors[1].blue == 0)
     }
 
+    @Test func renamingKeepsASpaceTypedAtTheEnd() {
+        var library = NoteColorLibrary(defaults: makeDefaults())
+        library.add(name: "A", red: 1, green: 1, blue: 1)
+        library.update(id: 1000, name: "Mein ")
+        #expect(library.colors[0].name == "Mein ")
+        library.update(id: 1000, name: "Mein Blau")
+        #expect(library.colors[0].name == "Mein Blau")
+        library.update(id: 1000, name: String(repeating: "x", count: 100))
+        #expect(library.colors[0].name.count == NoteColorLibrary.maximumNameLength)
+    }
+
     @Test func aLookupFindsOnlyKnownCustomColours() {
         var library = NoteColorLibrary(defaults: makeDefaults())
         library.add(name: "A", red: 1, green: 1, blue: 1)
