@@ -33,6 +33,9 @@ public final class NoteEditorModel {
 
     public var color: NoteColor { note.color }
 
+    /// The text as typed, saved or not; the stored text while no text view is loaded.
+    public var currentText: String { textView?.string ?? loadedText().string }
+
     /// Whether the note holds nothing but whitespace.
     public var isEmpty: Bool {
         (textView?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty

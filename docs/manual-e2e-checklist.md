@@ -230,6 +230,7 @@ Needs the Accessibility permission for the paste steps, like section 5b.
 - [ ] Selecting an entry shows its text and the importance breakdown. The list and the detail text keep a visible height when the window is resized.
 - [ ] The details below the entry text are headed sections "Kopierverlauf" (copy count, times, recognised entities), "Quelle" (app, window, URL of each copy) and "Wichtigkeit" (score), each with an icon and colour, and there is a visible gap between the text card and them. The details stand to the right of the text card; make the detail wide: the sections sit side by side inside it; narrow it: they stack. Every line of the former text block is still shown.
 - [ ] Copy, pin, star and delete work; the undo restores a deleted entry.
+- [ ] Double click on an entry copies that entry, also when another one was selected before: a formatted text pastes with its formatting (into TextEdit), an image pastes as an image, a parked secret and a day heading leave the clipboard unchanged. No new history entry appears.
 - [ ] "Als Snippet speichern" on a SQL statement stores it as a SQL snippet and the header reads "Als Snippet gespeichert."; the snippet appears in the palette's snippet mode. On a short text like `ls` a dialog asks for Shell, SQL or YAML; "Abbrechen" stores nothing. A snippet removed in the palette can be saved again this way. The button is disabled for a parked secret, and the clipboard history entry stays unchanged.
 - [ ] Search inside the area finds entries by substring; it looks inside the filtered day, topic and pasteboard, or everywhere with "Alle Tage", "Alle Themen" and "Alle Pasteboards". Leaving the area and coming back starts with an empty search.
 - [ ] Scroll the entry list to the end of a long clipboard history: further entries load without the selection jumping.
@@ -311,6 +312,7 @@ Needs the `bw` CLI and a test vault; never use your main vault.
 - [ ] A note that is open as a floating panel shows a window symbol in the list; selecting it says "Als Fenster geöffnet" with a button that brings the panel to the front. After closing the panel, the note becomes editable in the area.
 - [ ] The plus button in the area adds an empty note (it does not open a panel); the trash button deletes it without asking while it is empty.
 - [ ] The trash button asks before deleting a note with text and deletes an empty one without asking; the note does not return after a relaunch.
+- [ ] Double click on a note in the list copies its plain text (no formatting), including text typed a moment ago, both for the note edited below the list and for a note open as a floating window. It copies the clicked note, also when another one was selected, creates no clipboard history entry, and leaves the clipboard unchanged for an empty note.
 - [ ] Copying text out of a note creates a normal clipboard history entry; creating, editing and closing a note never creates one.
 - [ ] Notes do not show up in the palette, the clipboard area, the export or after the maintenance pass; the database file stays unreadable as plain text.
 

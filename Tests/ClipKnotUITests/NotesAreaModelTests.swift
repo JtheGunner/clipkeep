@@ -10,6 +10,7 @@ import Testing
     @MainActor private struct Fixture {
         let store: NoteStore
         let model: NotesAreaModel
+        let pasteboard: NSPasteboard
 
         init() throws {
             let path = FileManager.default.temporaryDirectory
@@ -17,7 +18,8 @@ import Testing
             let database = try Database(path: path, key: Data(repeating: 7, count: 32))
             try Schema.migrator.migrate(database)
             store = NoteStore(database: database)
-            model = NotesAreaModel(store: store)
+            pasteboard = NSPasteboard(name: NSPasteboard.Name("notes-test-\(UUID().uuidString)"))
+            model = NotesAreaModel(store: store, copyWriter: OwnCopyWriter(pasteboard: pasteboard))
         }
 
         @discardableResult
@@ -277,6 +279,95 @@ import Testing
         fixture.model.select(first.id)
         fixture.model.performRowAction(for: second.id)
         #expect(fixture.model.selectedID == first.id)
+    }
+}
+
+// MARK: - Copying
+
+extension NotesAreaModelTests {
+    private func textView(showing text: String) -> NoteTextView {
+        let view = NoteTextView(frame: NSRect(x: 0, y: 0, width: 200, height: 100))
+        view.isRichText = true
+        view.textStorage?.setAttributedString(
+            NSAttributedString(string: text, attributes: NoteTextEditing.baseAttributes))
+        return view
+    }
+
+    @Test func copyingANoteCopiesTheClickedOneAsPlainTextOnly() throws {
+        let fixture = try Fixture()
+        let first = try fixture.add("eins\nzweite Zeile")
+        let second = try fixture.add("zwei")
+        fixture.model.reload()
+        fixture.model.select(second.id)
+
+        #expect(fixture.model.copyNote(first.id))
+
+        #expect(fixture.pasteboard.string(forType: .string) == "eins\nzweite Zeile")
+        let types = try #require(fixture.pasteboard.types)
+        #expect(types.contains(.init(OwnCopyWriter.markerType)))
+        #expect(!types.contains(.rtf))
+    }
+
+    @Test func copyingTheEditedNoteIncludesUnsavedChanges() throws {
+        let fixture = try Fixture()
+        let note = try fixture.add("alt")
+        fixture.model.reload()
+        fixture.model.select(note.id)
+        let view = textView(showing: "noch nicht gespeichert")
+        let editor = try #require(fixture.model.editor)
+        editor.textView = view
+        editor.contentChanged()
+
+        #expect(fixture.model.copyNote(note.id))
+
+        #expect(fixture.pasteboard.string(forType: .string) == "noch nicht gespeichert")
+    }
+
+    @Test func copyingTheSelectedNoteBeforeItsTextViewLoadedUsesTheStoredText() throws {
+        let fixture = try Fixture()
+        let note = try fixture.add("gespeichert")
+        fixture.model.reload()
+        fixture.model.select(note.id)
+
+        #expect(fixture.model.copyNote(note.id))
+
+        #expect(fixture.pasteboard.string(forType: .string) == "gespeichert")
+    }
+
+    @Test func copyingANoteOpenAsAWindowTakesTheTextOfTheWindow() throws {
+        let fixture = try Fixture()
+        let note = try fixture.add("alt", isOpen: true)
+        fixture.model.openPanelIDs = [note.id]
+        fixture.model.reload()
+        let editor = NoteEditorModel(note: note, store: fixture.store)
+        let view = textView(showing: "im Fenster geändert")
+        editor.textView = view
+        fixture.model.panelText = { $0 == note.id ? editor.currentText : nil }
+
+        #expect(fixture.model.copyNote(note.id))
+
+        #expect(fixture.pasteboard.string(forType: .string) == "im Fenster geändert")
+    }
+
+    @Test(arguments: ["", "  \n\t "])
+    func copyingAnEmptyNoteLeavesTheClipboardAlone(text: String) throws {
+        let fixture = try Fixture()
+        let note = try fixture.add(text)
+        fixture.model.reload()
+        let before = fixture.pasteboard.changeCount
+
+        #expect(!fixture.model.copyNote(note.id))
+
+        #expect(fixture.pasteboard.changeCount == before)
+    }
+
+    @Test func copyingAnUnknownNoteDoesNothing() throws {
+        let fixture = try Fixture()
+        let before = fixture.pasteboard.changeCount
+
+        #expect(!fixture.model.copyNote(9_999))
+
+        #expect(fixture.pasteboard.changeCount == before)
     }
 }
 
