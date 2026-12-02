@@ -92,31 +92,57 @@ private final class TooltipVault: SecretVault, @unchecked Sendable {
 }
 
 @MainActor
-@Suite("Secret tooltip")
-struct SecretTooltipTests {
-    @Test func aSecretEntryShowsOnlyItsPlaceholderLabel() throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("SecretTooltipTests-\(UUID().uuidString)")
+@Suite("Clipboard row tooltip")
+struct ClipboardRowTooltipTests {
+    private let directory: URL
+    private let database: Database
+
+    init() throws {
+        directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ClipboardRowTooltipTests-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let database = try Database(
+        database = try Database(
             path: directory.appendingPathComponent("db").path, key: Data(repeating: 7, count: 32))
         try Schema.migrator.migrate(database)
-        let secret = "sk-ant-api03-" + String(repeating: "aB3dE6gH9k", count: 8)
-        let parker = SecretParker(
-            database: database, store: ContentStore(database: database), vault: TooltipVault())
-        #expect(parker.park(secret: secret, context: CopyContext(), copiedAt: Date()))
+    }
+
+    private func openedModel() -> ClipboardModel {
         let model = ClipboardModel(
             database: database,
             services: ClipboardServices(notes: NoteStore(database: database)),
             thumbnails: ThumbnailCache())
         model.open()
+        return model
+    }
+
+    /// The size and marks under the title are wider than the narrowest content column.
+    @Test func theSizeAndMarksFollowTheText() throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try ContentStore(database: database).record(text: "eins\n  zwei")
+        let model = openedModel()
+        model.selectRow(try #require(model.rows.first?.id))
+        model.togglePinned()
+        model.toggleStarred()
+
+        let entry = try #require(model.rows.first)
+        #expect(
+            ClipboardContentCell(model: model, entry: entry).layout.tooltip
+                == "eins\n  zwei\n\n11 Zeichen · angeheftet · markiert")
+    }
+
+    @Test func aSecretEntryShowsOnlyItsPlaceholderLabel() throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let secret = "sk-ant-api03-" + String(repeating: "aB3dE6gH9k", count: 8)
+        let parker = SecretParker(
+            database: database, store: ContentStore(database: database), vault: TooltipVault())
+        #expect(parker.park(secret: secret, context: CopyContext(), copiedAt: Date()))
+        let model = openedModel()
 
         let entry = try #require(model.rows.first)
         #expect(entry.row.isSecret)
         let tooltip = ClipboardContentCell(model: model, entry: entry).layout.tooltip
         let label = try #require(try parker.pending().first?.label)
-        #expect(tooltip == label)
+        #expect(tooltip == "\(label)\n\n\(label.count) Zeichen · Secret")
         #expect(!tooltip.contains("aB3dE6gH9k"))
     }
 }
