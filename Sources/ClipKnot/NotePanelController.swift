@@ -109,8 +109,8 @@ final class NotePanelController: NSObject, NSWindowDelegate {
         } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self else { return }
-                applyColor()
-                observeColor()
+                self.applyColor()
+                self.observeColor()
             }
         }
     }
