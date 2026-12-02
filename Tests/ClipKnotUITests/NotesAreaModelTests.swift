@@ -21,11 +21,11 @@ import Testing
         }
 
         @discardableResult
-        func add(_ text: String, isOpen: Bool = false) throws -> Note {
+        func add(_ text: String, isOpen: Bool = false, created: Date = Date()) throws -> Note {
             let rtf = try NSAttributedString(string: text).data(
                 from: NSRange(location: 0, length: (text as NSString).length),
                 documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf])
-            let note = try store.create(rtf: rtf)
+            let note = try store.create(rtf: rtf, now: created)
             if !isOpen { try store.setOpen(id: note.id, false) }
             return note
         }
@@ -402,16 +402,55 @@ extension NotesAreaModelTests {
         #expect(fixture.model.isWindow(note.id))
     }
 
+    /// Three notes created on day 1, 2 and 3 whose last changes are in a different order:
+    /// "eins" changed last, then "drei", then "zwei".
+    private func datedNotes(_ fixture: Fixture) throws -> (eins: Note, zwei: Note, drei: Note) {
+        let day: (Int) -> Date = {
+            Date(timeIntervalSince1970: 1_800_000_000 + Double($0) * 86_400)
+        }
+        let eins = try fixture.add("eins", created: day(1))
+        let zwei = try fixture.add("zwei", created: day(2))
+        let drei = try fixture.add("drei", created: day(3))
+        for (note, changed) in [(eins, 30), (zwei, 10), (drei, 20)] {
+            try fixture.store.setContent(id: note.id, rtf: note.rtf, now: day(changed))
+        }
+        fixture.model.reload()
+        return (eins, zwei, drei)
+    }
+
     @Test func notesAreSortedByLastChangeNewestFirstByDefault() throws {
         let fixture = try Fixture()
-        let older = try fixture.add("alt")
-        let newer = try fixture.add("neu")
-        try fixture.store.setOpen(id: older.id, false)
-        fixture.model.reload()
+        let notes = try datedNotes(fixture)
         #expect(
-            fixture.model.visibleNotes.first?.updatedAt ?? .distantPast
-                >= fixture.model.visibleNotes.last?.updatedAt ?? .distantFuture)
-        #expect(Set(fixture.model.visibleNotes.map(\.id)) == [older.id, newer.id])
+            fixture.model.visibleNotes.map(\.id) == [notes.eins.id, notes.drei.id, notes.zwei.id])
+    }
+
+    @Test func notesCanBeSortedByLastChangeOldestFirst() throws {
+        let fixture = try Fixture()
+        let notes = try datedNotes(fixture)
+        fixture.model.setSort(.updated, ascending: true)
+        #expect(
+            fixture.model.visibleNotes.map(\.id) == [notes.zwei.id, notes.drei.id, notes.eins.id])
+    }
+
+    @Test func notesCanBeSortedByCreationDateInBothDirections() throws {
+        let fixture = try Fixture()
+        let notes = try datedNotes(fixture)
+        fixture.model.setSort(.created, ascending: true)
+        #expect(
+            fixture.model.visibleNotes.map(\.id) == [notes.eins.id, notes.zwei.id, notes.drei.id])
+        fixture.model.setSort(.created, ascending: false)
+        #expect(
+            fixture.model.visibleNotes.map(\.id) == [notes.drei.id, notes.zwei.id, notes.eins.id])
+    }
+
+    @Test func notesThatTieComeLastChangedFirst() throws {
+        let fixture = try Fixture()
+        let notes = try datedNotes(fixture)
+        // None is open as a window, so every note ties on that column.
+        fixture.model.setSort(.window, ascending: true)
+        #expect(
+            fixture.model.visibleNotes.map(\.id) == [notes.eins.id, notes.drei.id, notes.zwei.id])
     }
 
     @Test func notesCanBeSortedByTitle() throws {
@@ -455,19 +494,6 @@ extension NotesAreaModelTests {
         fixture.model.openPanelIDs = [window.id]
         fixture.model.setSort(.window, ascending: false)
         #expect(fixture.model.visibleNotes.first?.id == window.id)
-    }
-
-    @Test func notesCanBeSortedByCreationDate() throws {
-        let fixture = try Fixture()
-        let first = try fixture.add("eins")
-        let second = try fixture.add("zwei")
-        fixture.model.reload()
-        fixture.model.setSort(.created, ascending: true)
-        #expect(fixture.model.visibleNotes.first(where: { $0.id == first.id }) != nil)
-        let ids = fixture.model.visibleNotes.map(\.id)
-        let dates = fixture.model.visibleNotes.map(\.createdAt)
-        #expect(dates == dates.sorted())
-        #expect(Set(ids) == [first.id, second.id])
     }
 
     @Test func sortingKeepsTheSelectionAndTheSearch() throws {

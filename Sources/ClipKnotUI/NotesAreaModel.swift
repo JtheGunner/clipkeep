@@ -14,14 +14,14 @@ public enum NoteRowAction: Equatable, Sendable {
     case unavailable
 }
 
-/// The state of the notes area: every stored note, the selected one and its editor. A note that
-/// is open as a floating panel is edited there; the area only points to it, so one note never
-/// has two editors.
 /// The column the note table is sorted by.
 public enum NoteSortKey: String, Sendable, Codable, CaseIterable {
     case title, length, window, updated, created
 }
 
+/// The state of the notes area: every stored note, the selected one and its editor. A note that
+/// is open as a floating panel is edited there; the area only points to it, so one note never
+/// has two editors.
 @MainActor @Observable
 public final class NotesAreaModel {
     private nonisolated static let logger = Logger(
