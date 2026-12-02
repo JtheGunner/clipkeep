@@ -276,7 +276,7 @@ import Testing
         let reply = next.readReply(waitSeconds: 3)
 
         #expect(reply == .filters([]))
-        #expect(Date().timeIntervalSince(started) < 2)
+        #expect(Date().timeIntervalSince(started) < PerformanceBudget.limit(2))
     }
 
     @Test func switchedOffServerAnswersInterfaceOffWithoutCallingTheHandler() throws {
