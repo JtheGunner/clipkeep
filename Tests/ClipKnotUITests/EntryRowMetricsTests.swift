@@ -3,6 +3,7 @@ import Testing
 @testable import ClipKnotUI
 
 @Suite("Entry row metrics")
+@MainActor
 struct EntryRowMetricsTests {
     @Test func iconColumnFitsAnImageThumbnail() {
         #expect(EntryRowMetrics.iconSide == 32)
