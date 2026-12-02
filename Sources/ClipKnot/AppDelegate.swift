@@ -268,13 +268,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             } catch {
                 Self.logger.error(
                     "Capture disabled: \(String(describing: error), privacy: .public)")
+                // A Shortcuts action waiting for the database fails at once.
+                ScriptActions.shared.markUnavailable()
                 await self?.captureFailed(error)
             }
         }
     }
 
     /// Builds the scriptable interface: handler, socket server and the runner that follows the
-    /// Settings switch. A switch that cannot be read stays off. Starts the server when it is on.
+    /// Settings switch. The Shortcuts actions get the same handler and switch. A switch that cannot
+    /// be read stays off. Starts the server when it is on.
     private nonisolated static func makeScriptInterface(
         database: Database, pipeline: CapturePipeline,
         isException: @escaping @Sendable (String) -> Bool
@@ -293,6 +296,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             database: database, search: SearchService(database: database),
             filters: { try CustomFilterStore(settings: settings).load().filters },
             pipeline: pipeline, clipboard: SystemScriptClipboard(), isException: isException)
+        ScriptActions.shared.connect(handler: handler, interfaceSwitch: interfaceSwitch)
         let server = ScriptSocketServer(
             socketURL: scriptSocketURL(), handler: handler, isEnabled: { interfaceSwitch.isOn })
         let runner = ScriptInterfaceRunner(
