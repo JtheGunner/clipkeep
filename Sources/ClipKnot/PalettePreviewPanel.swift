@@ -88,7 +88,7 @@ final class PaletteRowView: IconAwareRowView {
         let opacity = RowHoverTracker.fillOpacity(isHovered: isHovered, isSelected: isSelected)
         guard opacity > 0 else { return }
         NSColor.labelColor.withAlphaComponent(opacity).setFill()
-        let radius = Metrics.Radius.card
+        let radius = RowHoverTracker.cornerRadius
         NSBezierPath(roundedRect: bounds, xRadius: radius, yRadius: radius).fill()
     }
 }

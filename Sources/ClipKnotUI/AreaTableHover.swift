@@ -8,9 +8,6 @@ import SwiftUI
 /// selection, clicks, the context menu or the buttons inside a row. It follows the row that is
 /// really under the pointer, also after the list scrolled, was searched or sorted.
 private struct AreaTableHover: NSViewRepresentable {
-    /// Changes whenever the rows change, so the highlight is placed again.
-    let rowsToken: Int
-
     func makeNSView(context: Context) -> NSView { HoverProbe() }
 
     func updateNSView(_ view: NSView, context: Context) {
@@ -20,8 +17,8 @@ private struct AreaTableHover: NSViewRepresentable {
 
 extension View {
     /// Highlights the table row under the mouse pointer; see `AreaTableHover`.
-    func tableRowHover<ID: Hashable>(rows: [ID]) -> some View {
-        background(AreaTableHover(rowsToken: rows.hashValue).frame(width: 0, height: 0))
+    func tableRowHover() -> some View {
+        background(AreaTableHover().frame(width: 0, height: 0))
     }
 }
 
@@ -44,7 +41,11 @@ private final class HoverProbe: NSView {
         }
     }
 
+    /// Called whenever SwiftUI updates the table, so rows, sort order or the table itself changed.
     func rowsChanged() {
+        if let table, table.window == nil {
+            detach()
+        }
         if table == nil {
             scheduleAttach()
             return
@@ -65,7 +66,7 @@ private final class HoverProbe: NSView {
 
     private func attach() {
         guard table == nil, let root = window?.contentView,
-            let found = Self.findTable(near: self, in: root)
+            let found = TableLocator.table(near: self, in: root)
         else { return }
         table = found
         found.addSubview(fill)
@@ -137,11 +138,31 @@ private final class HoverProbe: NSView {
         fill.opacity = opacity
         fill.isHidden = opacity == 0
     }
+}
 
-    /// The table that belongs to this probe: the `NSTableView` of the smallest scroll view whose
-    /// frame, seen from the window, contains the probe. A probe is a background of its own table,
-    /// so that one wins over any list around it.
-    private static func findTable(near probe: NSView, in root: NSView) -> NSTableView? {
+/// The fill over the hovered row. It lets every click and mouse event through.
+private final class HoverFillView: NSView {
+    var opacity: Double = 0 { didSet { needsDisplay = true } }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard opacity > 0 else { return }
+        NSColor.labelColor.withAlphaComponent(opacity).setFill()
+        let radius = RowHoverTracker.cornerRadius
+        NSBezierPath(
+            roundedRect: bounds.insetBy(dx: RowHoverTracker.listInset, dy: 0), xRadius: radius,
+            yRadius: radius
+        ).fill()
+    }
+}
+
+/// Finds the table that belongs to a probe view.
+enum TableLocator {
+    /// The `NSTableView` of the smallest scroll view whose frame, seen from the window, contains the
+    /// probe. A probe is a background of its own table, so that one wins over any list around it.
+    @MainActor
+    static func table(near probe: NSView, in root: NSView) -> NSTableView? {
         let origin = probe.convert(probe.bounds.origin, to: nil)
         var best: (table: NSTableView, area: CGFloat)?
         var stack: [NSView] = [root]
@@ -156,18 +177,5 @@ private final class HoverProbe: NSView {
             if best == nil || area < best!.area { best = (table, area) }
         }
         return best?.table
-    }
-}
-
-/// The fill over the hovered row. It lets every click and mouse event through.
-private final class HoverFillView: NSView {
-    var opacity: Double = 0 { didSet { needsDisplay = true } }
-
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-    override func draw(_ dirtyRect: NSRect) {
-        guard opacity > 0 else { return }
-        NSColor.labelColor.withAlphaComponent(opacity).setFill()
-        NSBezierPath(roundedRect: bounds.insetBy(dx: 4, dy: 0), xRadius: 6, yRadius: 6).fill()
     }
 }
