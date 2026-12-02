@@ -7,10 +7,16 @@ on:
 
 jobs:
   build-test:
-    # Pull requests from this repository run on the local macOS runners. Fork pull requests and
-    # pushes to main stay on a GitHub-hosted runner so code from outside never reaches the local
-    # machines. See docs/ci-runner.md.
-    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && fromJSON('["self-hosted","macOS"]') || 'macos-15' }}
+    # Pull requests from this repository run twice: on the local macOS runners and, as
+    # build-test-macos-15, on the hosted runner that also builds pushes to main, whose compiler is
+    # older. Fork pull requests and pushes to main run only on the hosted runner, so code from
+    # outside never reaches the local machines. See docs/ci-runner.md.
+    name: ${{ matrix.check }}
+    strategy:
+      fail-fast: false
+      matrix:
+        check: ${{ fromJSON(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && '["build-test","build-test-macos-15"]' || '["build-test"]') }}
+    runs-on: ${{ matrix.check == 'build-test' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && fromJSON('["self-hosted","macOS"]') || 'macos-15' }}
     steps:
       - uses: actions/checkout@v4
       - name: Install formatter
