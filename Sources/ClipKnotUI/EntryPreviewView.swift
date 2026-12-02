@@ -80,15 +80,15 @@ struct ClipboardEntryRowView: View {
                 Text(row.title).lineLimit(1).truncationMode(.tail)
                 Spacer(minLength: 0)
                 ClipboardEntityCell(entity: row.entity)
-                    .frame(width: AreaColumnWidth.name.bounds.max, alignment: .leading)
+                    .frame(width: ClipboardRowColumns.entity, alignment: .leading)
                 Text(ClipboardModel.sizeLabel(of: row, imageSize: imageSize) ?? "")
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
-                    .frame(width: AreaColumnWidth.size.bounds.ideal, alignment: .leading)
+                    .frame(width: ClipboardRowColumns.size, alignment: .leading)
                 ClipboardStatusCell(row: row)
-                    .frame(width: AreaColumnWidth.status.bounds.ideal, alignment: .leading)
+                    .frame(width: ClipboardRowColumns.status, alignment: .leading)
                 AreaDateCell(date: row.copiedAt, style: .absolute)
-                    .frame(width: AreaColumnWidth.absoluteDate.bounds.ideal, alignment: .leading)
+                    .frame(width: ClipboardRowColumns.copied, alignment: .leading)
             }
             .font(AreaFont.detail)
         }
@@ -132,5 +132,37 @@ struct ClipboardStatusCell: View {
                     .accessibilityLabel("Secret")
             }
         }
+    }
+}
+
+/// The widths of the columns after the title in a clipboard row, shared with the column header so
+/// the titles sit exactly above their values.
+enum ClipboardRowColumns {
+    static let entity = AreaColumnWidth.name.bounds.max ?? AreaColumnWidth.name.bounds.ideal
+    static let size = AreaColumnWidth.size.bounds.ideal
+    static let status = AreaColumnWidth.status.bounds.ideal
+    static let copied = AreaColumnWidth.absoluteDate.bounds.ideal
+    /// The space a list puts between its edge and a row.
+    static let listInset: CGFloat = 16
+}
+
+/// The column titles above the clipboard list; the rows have no header of their own.
+struct ClipboardColumnHeader: View {
+    var body: some View {
+        HStack(spacing: EntryRowMetrics.spacing) {
+            Text("Inhalt")
+                .padding(.leading, EntryRowMetrics.iconSide + EntryRowMetrics.spacing)
+            Spacer(minLength: 0)
+            Text("Entität").frame(width: ClipboardRowColumns.entity, alignment: .leading)
+            Text("Größe").frame(width: ClipboardRowColumns.size, alignment: .leading)
+            Text("Status").frame(width: ClipboardRowColumns.status, alignment: .leading)
+            Text("Kopiert").frame(width: ClipboardRowColumns.copied, alignment: .leading)
+        }
+        .font(AreaFont.detail.weight(.semibold))
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
+        .padding(.horizontal, ClipboardRowColumns.listInset)
+        .padding(.vertical, 6)
+        .accessibilityElement(children: .contain)
     }
 }

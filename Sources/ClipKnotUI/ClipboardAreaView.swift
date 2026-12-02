@@ -118,6 +118,8 @@ struct ClipboardAreaView: View {
                     .padding(.top, 8)
                     .textSelection(.enabled)
             }
+            ClipboardColumnHeader()
+            Divider()
             List(
                 selection: Binding<Int?>(
                     get: { model.selectedRowID }, set: { model.selectRow($0) })

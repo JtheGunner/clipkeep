@@ -37,3 +37,13 @@ struct EntryRowButtonTests {
         #expect(EntryRowButton.hitSide <= AreaTableStyle.compact.rowHeight)
     }
 }
+
+@Suite("Clipboard row columns")
+struct ClipboardRowColumnsTests {
+    @Test func theColumnsAfterTheTitleAreAsWideAsTheirPresets() {
+        #expect(ClipboardRowColumns.entity == AreaColumnWidth.name.bounds.max)
+        #expect(ClipboardRowColumns.size == AreaColumnWidth.size.bounds.ideal)
+        #expect(ClipboardRowColumns.status == AreaColumnWidth.status.bounds.ideal)
+        #expect(ClipboardRowColumns.copied == AreaColumnWidth.absoluteDate.bounds.ideal)
+    }
+}
