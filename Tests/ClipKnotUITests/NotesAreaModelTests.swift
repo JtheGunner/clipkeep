@@ -386,6 +386,28 @@ extension NotesAreaModelTests {
         #expect(fixture.model.characterCount(of: note.id) == 10)
     }
 
+    @Test func theLengthLabelNamesTheCharacters() throws {
+        let fixture = try Fixture()
+        let note = try fixture.add("Hallo Welt")
+        let empty = try fixture.add("")
+        fixture.model.reload()
+        #expect(fixture.model.lengthLabel(of: note.id) == "10 Zeichen")
+        #expect(fixture.model.lengthLabel(of: empty.id) == "0 Zeichen")
+    }
+
+    @Test func aColourChosenInTheEditorShowsInTheListAtOnce() throws {
+        let fixture = try Fixture()
+        let note = try fixture.add("eins")
+        fixture.model.reload()
+        fixture.model.select(note.id)
+        let before = try #require(fixture.model.notes.first { $0.id == note.id }).color
+        let chosen: NoteColor = before == .blue ? .pink : .blue
+        try #require(fixture.model.editor).setColor(chosen)
+        #expect(fixture.model.notes.first { $0.id == note.id }?.color == chosen)
+        fixture.model.reload()
+        #expect(fixture.model.notes.first { $0.id == note.id }?.color == chosen)
+    }
+
     @Test func anEmptyNoteHasNoLength() throws {
         let fixture = try Fixture()
         let note = try fixture.add("")
@@ -469,21 +491,6 @@ extension NotesAreaModelTests {
             fixture.model.visibleNotes.map(NotesAreaModel.title(of:)) == [
                 "Zebra", "Mango", "apfel",
             ])
-    }
-
-    @Test func notesCanBeSortedByLength() throws {
-        let fixture = try Fixture()
-        try fixture.add("lang genug")
-        try fixture.add("kurz")
-        try fixture.add("ein mittlerer Text")
-        fixture.model.reload()
-        fixture.model.setSort(.length, ascending: true)
-        #expect(
-            fixture.model.visibleNotes.map { fixture.model.characterCount(of: $0.id) }
-                == [4, 10, 18])
-        fixture.model.setSort(.length, ascending: false)
-        #expect(
-            fixture.model.visibleNotes.first.map { fixture.model.characterCount(of: $0.id) } == 18)
     }
 
     @Test func windowNotesComeFirstWhenSortedByWindowDescending() throws {

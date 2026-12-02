@@ -10,15 +10,15 @@ public struct NoteView: View {
     let leadingInset: CGFloat
     @State private var confirmsDeletion = false
 
-    /// - Parameter reservesWindowButtons: set for the floating panel: the toolbar then starts
-    ///   after the close button instead of under it.
-    public init(model: NoteEditorModel, reservesWindowButtons: Bool = false) {
+    /// - Parameter leadingInset: for the floating panel, the width of its window buttons (close,
+    ///   minimise, zoom) plus a margin: the toolbar then starts after them instead of under them.
+    public init(model: NoteEditorModel, leadingInset: CGFloat = 0) {
         self.model = model
-        leadingInset = reservesWindowButtons ? Self.windowButtonsWidth : 0
+        self.leadingInset = leadingInset
     }
 
-    /// Width of the close button of a utility panel plus its margin.
-    static let windowButtonsWidth: CGFloat = 30
+    /// The room for the three window buttons of a panel when their frames cannot be measured.
+    public static let fallbackWindowButtonsWidth: CGFloat = 72
 
     public var body: some View {
         VStack(spacing: 2) {

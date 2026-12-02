@@ -63,18 +63,12 @@ struct NotesAreaView: View {
                 TableColumn("Notiz", sortUsing: NoteSort(key: .title)) { note in
                     AreaPrimaryCell(
                         leading: .dot(Color(nsColor: note.color.paperColor)),
-                        title: NotesAreaModel.title(of: note))
+                        title: NotesAreaModel.title(of: note),
+                        subtitle: model.lengthLabel(of: note.id))
                 }
                 .width(min: 160, ideal: 260)
                 .disabledCustomizationBehavior(.visibility)
                 .customizationID("title")
-                TableColumn("Länge", sortUsing: NoteSort(key: .length, order: .reverse)) { note in
-                    Text("\(model.characterCount(of: note.id)) Zeichen")
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                .width(.size)
-                .customizationID("length")
                 TableColumn("Fenster", sortUsing: NoteSort(key: .window, order: .reverse)) { note in
                     if model.isWindow(note.id) {
                         Label("Offen", systemImage: "macwindow")

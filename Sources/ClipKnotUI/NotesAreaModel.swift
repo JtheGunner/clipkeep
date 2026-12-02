@@ -16,7 +16,7 @@ public enum NoteRowAction: Equatable, Sendable {
 
 /// The column the note table is sorted by.
 public enum NoteSortKey: String, Sendable, Codable, CaseIterable {
-    case title, length, window, updated, created
+    case title, window, updated, created
 }
 
 /// The state of the notes area: every stored note, the selected one and its editor. A note that
@@ -85,6 +85,9 @@ public final class NotesAreaModel {
 
     /// How many characters the note's text has, for the length column.
     public func characterCount(of id: Int64) -> Int { searchIndex[id]?.characterCount ?? 0 }
+
+    /// The length line under a note's title.
+    public func lengthLabel(of id: Int64) -> String { "\(characterCount(of: id)) Zeichen" }
 
     /// Whether the note is open as a floating window, for the window column.
     public func isWindow(_ id: Int64) -> Bool { openPanelIDs.contains(id) }
@@ -241,7 +244,6 @@ public final class NotesAreaModel {
             case .title:
                 (searchIndex[lhs.id]?.title ?? "").localizedStandardCompare(
                     searchIndex[rhs.id]?.title ?? "")
-            case .length: Self.compare(characterCount(of: lhs.id), characterCount(of: rhs.id))
             case .window: Self.compare(isWindow(lhs.id) ? 1 : 0, isWindow(rhs.id) ? 1 : 0)
             case .updated: Self.compare(lhs.updatedAt, rhs.updatedAt)
             case .created: Self.compare(lhs.createdAt, rhs.createdAt)
@@ -273,6 +275,13 @@ public final class NotesAreaModel {
         }
         if let editor, editor.note.id == note.id { return }
         let created = NoteEditorModel(note: note, store: store)
+        created.onColorChanged = { [weak self, weak created] in
+            // The list shows the new colour at once; the store write follows the editor's.
+            guard let self, let created,
+                let index = notes.firstIndex(where: { $0.id == created.note.id })
+            else { return }
+            notes[index].color = created.note.color
+        }
         created.onDeleted = { [weak self] in
             self?.editor = nil
             self?.selectedID = nil
