@@ -87,6 +87,10 @@ private final class HoverProbe: NSView {
                     [weak self] _ in MainActor.assumeIsolated { self?.refresh() }
                 })
         }
+        observers.append(
+            center.addObserver(
+                forName: NSTableView.selectionDidChangeNotification, object: found, queue: .main
+            ) { [weak self] _ in MainActor.assumeIsolated { self?.refresh() } })
         found.postsFrameChangedNotifications = true
         observers.append(
             center.addObserver(
@@ -125,6 +129,10 @@ private final class HoverProbe: NSView {
         }
         let selected = table.selectedRowIndexes.contains(hovered)
         let opacity = RowHoverTracker.fillOpacity(isHovered: true, isSelected: selected)
+        // Rows that appeared after the fill was added would cover it, so lift it above them.
+        if table.subviews.last !== fill {
+            table.addSubview(fill, positioned: .above, relativeTo: nil)
+        }
         fill.frame = table.rect(ofRow: hovered)
         fill.opacity = opacity
         fill.isHidden = opacity == 0
