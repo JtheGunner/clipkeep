@@ -108,6 +108,26 @@ public final class SnippetsModel {
         return parts
     }
 
+    /// A labelled fact about the selected snippet, shown in the info column of the detail.
+    public struct Fact: Equatable, Sendable {
+        public let label: String
+        public let value: String
+    }
+
+    /// The facts of the selected snippet as labelled fields, in reading order. Empty without a
+    /// selection. The app is left out when unknown.
+    public var detailFacts: [Fact] {
+        guard let snippet = selected else { return [] }
+        var facts = [
+            Fact(label: "Angelegt", value: AreaDateFormat.absolute(snippet.createdAt)),
+            Fact(label: "Zuletzt genutzt", value: AreaDateFormat.absolute(snippet.lastCopiedAt)),
+            Fact(label: "Häufigkeit", value: "\(snippet.copyCount)×"),
+            Fact(label: "Herkunft", value: Self.originName(snippet.origin)),
+        ]
+        if let app = snippet.appName { facts.append(Fact(label: "App", value: app)) }
+        return facts
+    }
+
     public func variantTitle(at index: Int) -> String {
         guard variants.indices.contains(index) else { return "" }
         let variant = variants[index]

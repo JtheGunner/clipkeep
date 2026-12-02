@@ -26,7 +26,8 @@ struct SnippetTopicSuggestionMenu: View {
     }
 }
 
-/// The language and topic of the selected snippet, changeable in place. Both go through the
+/// The language and topic of the selected snippet, stacked to fit the info column and changeable
+/// in place. Both go through the
 /// model, as the context menu does. The controls are off while the text is being edited.
 struct SnippetClassificationRow: View {
     @Bindable var model: SnippetsModel
@@ -37,20 +38,25 @@ struct SnippetClassificationRow: View {
     @FocusState private var topicFocused: Bool
 
     var body: some View {
-        HStack(spacing: 8) {
-            Picker(
-                "Sprache",
-                selection: Binding(
-                    get: { snippet.language },
-                    set: { model.changeLanguage(of: snippet.id, to: $0) })
-            ) {
-                ForEach(SnippetLanguage.allCases, id: \.self) {
-                    Text(SnippetsModel.languageName($0)).tag($0)
+        VStack(alignment: .leading, spacing: AreaSpacing.heading) {
+            HStack {
+                Text("Sprache").font(AreaFont.detail).foregroundStyle(.secondary)
+                Picker(
+                    "Sprache",
+                    selection: Binding(
+                        get: { snippet.language },
+                        set: { model.changeLanguage(of: snippet.id, to: $0) })
+                ) {
+                    ForEach(SnippetLanguage.allCases, id: \.self) {
+                        Text(SnippetsModel.languageName($0)).tag($0)
+                    }
                 }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .fixedSize()
+                .help("Die Sprache des Snippets ändern; Aufbau und Syntaxprüfung folgen ihr")
+                Spacer(minLength: 0)
             }
-            .pickerStyle(.menu)
-            .fixedSize()
-            .help("Die Sprache des Snippets ändern; Aufbau und Syntaxprüfung folgen ihr")
             Text("Thema").font(AreaFont.detail).foregroundStyle(.secondary)
             InputField(
                 text: $topicDraft,
@@ -58,18 +64,19 @@ struct SnippetClassificationRow: View {
                 focus: $topicFocused
             )
             .onSubmit { applyTopic() }
-            .frame(minWidth: 140, maxWidth: 240)
-            SnippetTopicSuggestionMenu(suggestions: model.topicSuggestions) {
-                topicDraft = $0
-                applyTopic()
+            HStack {
+                SnippetTopicSuggestionMenu(suggestions: model.topicSuggestions) {
+                    topicDraft = $0
+                    applyTopic()
+                }
+                Button("Automatisch") {
+                    topicDraft = ""
+                    applyTopic()
+                }
+                .disabled(snippet.topicOverride == nil)
+                .help("Wieder das Thema aus dem Text verwenden")
+                Spacer(minLength: 0)
             }
-            Button("Automatisch") {
-                topicDraft = ""
-                applyTopic()
-            }
-            .disabled(snippet.topicOverride == nil)
-            .help("Wieder das Thema aus dem Text verwenden")
-            Spacer(minLength: 0)
         }
         .disabled(isDisabled)
         .onChange(of: snippet.id, initial: true) { topicDraft = snippet.topicOverride ?? "" }

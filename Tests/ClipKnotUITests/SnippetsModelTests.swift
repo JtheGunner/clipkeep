@@ -377,3 +377,22 @@ import Testing
         #expect(fixture.model.variants.count == 2)
     }
 }
+
+extension SnippetsModelTests {
+    @Test func theFactsOfTheSelectedSnippetAreLabelled() throws {
+        let fixture = try Fixture()
+        let id = try fixture.add("kubectl get pods")
+        fixture.model.reload()
+        fixture.model.select(id)
+
+        let labels = fixture.model.detailFacts.map(\.label)
+
+        #expect(labels.prefix(4) == ["Angelegt", "Zuletzt genutzt", "Häufigkeit", "Herkunft"])
+        #expect(fixture.model.detailFacts.allSatisfy { !$0.value.isEmpty })
+    }
+
+    @Test func withoutASelectionThereAreNoFacts() throws {
+        let fixture = try Fixture()
+        #expect(fixture.model.detailFacts.isEmpty)
+    }
+}
