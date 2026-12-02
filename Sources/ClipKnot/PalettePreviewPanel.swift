@@ -77,7 +77,9 @@ final class PaletteTableView: NSTableView {
     }
 }
 
-/// A palette row that fills softly while the mouse is over it and the row is not selected.
+/// A palette row that fills softly while the mouse is over it and the row is not selected, and
+/// more strongly while it is selected. It draws the selection itself: the system's fill covers the
+/// whole row with square corners here.
 final class PaletteRowView: IconAwareRowView {
     var isHovered = false {
         didSet { if isHovered != oldValue { needsDisplay = true } }
@@ -87,9 +89,19 @@ final class PaletteRowView: IconAwareRowView {
         super.drawBackground(in: dirtyRect)
         let opacity = RowHoverTracker.fillOpacity(isHovered: isHovered, isSelected: isSelected)
         guard opacity > 0 else { return }
+        fill(opacity: opacity)
+    }
+
+    override func drawSelection(in dirtyRect: NSRect) {
+        fill(opacity: RowHoverTracker.selectionOpacity)
+    }
+
+    private func fill(opacity: Double) {
         NSColor.labelColor.withAlphaComponent(opacity).setFill()
         let radius = RowHoverTracker.cornerRadius
-        NSBezierPath(roundedRect: bounds, xRadius: radius, yRadius: radius).fill()
+        NSBezierPath(
+            roundedRect: RowHoverTracker.fillRect(in: bounds), xRadius: radius, yRadius: radius
+        ).fill()
     }
 }
 

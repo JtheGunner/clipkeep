@@ -8,23 +8,29 @@ import SwiftUI
 /// selection, clicks, the context menu or the buttons inside a row. It follows the row that is
 /// really under the pointer, also after the list scrolled, was searched or sorted.
 private struct AreaTableHover: NSViewRepresentable {
+    /// The rows that are no entries, such as day headers; they get no hover.
+    let excludedRows: IndexSet
+
     func makeNSView(context: Context) -> NSView { HoverProbe() }
 
     func updateNSView(_ view: NSView, context: Context) {
-        (view as? HoverProbe)?.rowsChanged()
+        guard let probe = view as? HoverProbe else { return }
+        probe.excludedRows = excludedRows
+        probe.rowsChanged()
     }
 }
 
 extension View {
     /// Highlights the table row under the mouse pointer; see `AreaTableHover`.
-    func tableRowHover() -> some View {
-        background(AreaTableHover().frame(width: 0, height: 0))
+    func tableRowHover(excluding excludedRows: IndexSet = []) -> some View {
+        background(AreaTableHover(excludedRows: excludedRows).frame(width: 0, height: 0))
     }
 }
 
 /// A zero-size view that sits behind the table, finds its `NSTableView` and drives the highlight.
 @MainActor
 private final class HoverProbe: NSView {
+    var excludedRows: IndexSet = []
     private var table: NSTableView?
     private let fill = HoverFillView()
     private var tracker = RowHoverTracker()
@@ -123,7 +129,7 @@ private final class HoverProbe: NSView {
     }
 
     private func apply(row: Int) {
-        tracker.hover(row: row)
+        tracker.hover(row: row, excluding: excludedRows)
         guard let table, let hovered = tracker.hoveredRow, hovered < table.numberOfRows else {
             fill.isHidden = true
             return
@@ -151,8 +157,7 @@ private final class HoverFillView: NSView {
         NSColor.labelColor.withAlphaComponent(opacity).setFill()
         let radius = RowHoverTracker.cornerRadius
         NSBezierPath(
-            roundedRect: bounds.insetBy(dx: RowHoverTracker.listInset, dy: 0), xRadius: radius,
-            yRadius: radius
+            roundedRect: RowHoverTracker.fillRect(in: bounds), xRadius: radius, yRadius: radius
         ).fill()
     }
 }

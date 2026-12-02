@@ -47,6 +47,8 @@ where
     let style: AreaTableStyle
     @Binding var selection: Row.ID?
     let empty: AreaEmptyState
+    /// False for a row that is no entry, such as a day header; it gets no hover.
+    let isEntry: (Row) -> Bool
     let onSort: (Sort) -> Void
     let onDelete: (() -> Void)?
     let onOpen: (Row.ID) -> Void
@@ -60,7 +62,8 @@ where
     init(
         area: String, style: AreaTableStyle = .roomy, rows: [Row], selection: Binding<Row.ID?>,
         defaultSort: Sort,
-        empty: AreaEmptyState, onSort: @escaping (Sort) -> Void,
+        empty: AreaEmptyState, isEntry: @escaping (Row) -> Bool = { _ in true },
+        onSort: @escaping (Sort) -> Void,
         onDelete: (() -> Void)? = nil, onOpen: @escaping (Row.ID) -> Void,
         @ViewBuilder menu: @escaping (Row.ID) -> RowMenu,
         @TableColumnBuilder<Row, Sort> columns: @escaping () -> Columns
@@ -71,6 +74,7 @@ where
         self.style = style
         self._selection = selection
         self.empty = empty
+        self.isEntry = isEntry
         self.onSort = onSort
         self.onDelete = onDelete
         self.onOpen = onOpen
@@ -88,7 +92,7 @@ where
             columns: columns
         )
         .tableStyle(.inset(alternatesRowBackgrounds: style.alternatesRowBackgrounds))
-        .tableRowHover()
+        .tableRowHover(excluding: IndexSet(rows.indices.filter { !isEntry(rows[$0]) }))
         .environment(\.areaTableStyle, style)
         .contextMenu(forSelectionType: Row.ID.self) { ids in
             // The menu acts on the row that was clicked, which may not be the selected one; over
@@ -116,14 +120,16 @@ extension AreaTable where Key == AreaNoSortKey {
     /// A table none of whose columns sorts: the rows keep the order the area gives them.
     init(
         area: String, style: AreaTableStyle = .roomy, rows: [Row], selection: Binding<Row.ID?>,
-        empty: AreaEmptyState, onDelete: (() -> Void)? = nil, onOpen: @escaping (Row.ID) -> Void,
+        empty: AreaEmptyState, isEntry: @escaping (Row) -> Bool = { _ in true },
+        onDelete: (() -> Void)? = nil, onOpen: @escaping (Row.ID) -> Void,
         @ViewBuilder menu: @escaping (Row.ID) -> RowMenu,
         @TableColumnBuilder<Row, AreaTableSort<Row, AreaNoSortKey>> columns:
             @escaping () -> Columns
     ) {
         self.init(
             area: area, style: style, rows: rows, selection: selection,
-            defaultSort: AreaTableSort(key: .none), empty: empty, onSort: { _ in },
+            defaultSort: AreaTableSort(key: .none), empty: empty, isEntry: isEntry,
+            onSort: { _ in },
             onDelete: onDelete, onOpen: onOpen, menu: menu, columns: columns)
     }
 }
