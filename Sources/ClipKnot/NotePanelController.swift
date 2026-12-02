@@ -34,6 +34,7 @@ final class NotePanelController: NSObject, NSWindowDelegate {
             rootView: NoteView(model: editor, leadingInset: Self.windowButtonsWidth(of: panel))
                 .ignoresSafeArea())
         applyColor()
+        observeColor()
         editor.onColorChanged = { [weak self] in self?.applyColor() }
         editor.onDeleted = { [weak self] in self?.closeAfterDeletion() }
         isLoading = false
@@ -97,12 +98,20 @@ final class NotePanelController: NSObject, NSWindowDelegate {
 
     private func applyColor() {
         panel.backgroundColor = editor.color.paperColor
-        // A colour created in the settings can change or go away while the note is open, so the
-        // window follows the palette, not only the note's own colour menu.
+    }
+
+    /// A colour created in the settings can change or go away while the note is open, so the window
+    /// follows the palette, not only the note's own colour menu. One observation is pending at a
+    /// time: it is armed once and re-armed only when it fires.
+    private func observeColor() {
         withObservationTracking {
             _ = editor.color.paperColor
         } onChange: { [weak self] in
-            Task { @MainActor in self?.applyColor() }
+            Task { @MainActor in
+                guard let self else { return }
+                applyColor()
+                observeColor()
+            }
         }
     }
 
