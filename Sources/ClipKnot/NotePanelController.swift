@@ -1,6 +1,7 @@
 import AppKit
 import ClipKnotCore
 import ClipKnotUI
+import Observation
 import SwiftUI
 
 /// A panel that can take the keyboard although it floats above other apps' windows.
@@ -96,6 +97,13 @@ final class NotePanelController: NSObject, NSWindowDelegate {
 
     private func applyColor() {
         panel.backgroundColor = editor.color.paperColor
+        // A colour created in the settings can change or go away while the note is open, so the
+        // window follows the palette, not only the note's own colour menu.
+        withObservationTracking {
+            _ = editor.color.paperColor
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.applyColor() }
+        }
     }
 
     private func closeAfterDeletion() {

@@ -97,6 +97,18 @@ import Testing
         #expect(again.templates.map(\.body) == ["Hallo {{name}}"])
     }
 
+    @Test func aNoteWithACustomColourIsExportedAsYellow() throws {
+        let fixture = try Fixture()
+        let store = NoteStore(database: fixture.database)
+        _ = try store.create(color: NoteColor(rawValue: 1000))
+        _ = try store.create(color: .green)
+
+        let colours = try DataExporter(database: fixture.database).document(includesBinary: false)
+            .notes.map(\.color)
+
+        #expect(Set(colours) == [NoteColor.yellow.rawValue, NoteColor.green.rawValue])
+    }
+
     @Test func importingTheSameBackupTwiceAddsNothing() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
