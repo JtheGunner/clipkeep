@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Actions for the Shortcuts app: "Zwischenablage durchsuchen", "Eintrag lesen", "Eintrag hinzufügen" and "Eintrag kopieren"; reading and copying take an optional filter. They follow the switch "Skript-Schnittstelle aktivieren" and the rules of the `clipknot` command, so secrets are never handed out. When ClipKnot is not running, macOS starts it in the background, and capture starts with it. A build without Xcode has no actions, and `./scripts/release.sh` now requires Xcode.
 - The language and the topic of a snippet can be changed in the Snippets area, in the detail view and in the context menu ("Sprache ändern", "Thema festlegen …"). A new language recomputes the structure of the snippet and is refused when another snippet already has that structure, with a button to show it. A chosen topic replaces the one read from the text until "Automatisch" is picked, and is part of backups and the CSV export.
 
 ## [0.4.0] - 2026-11-29

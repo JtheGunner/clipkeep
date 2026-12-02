@@ -103,6 +103,22 @@ Run these with the bundle from `./scripts/bundle-app.sh`; the helper is `build/C
 - [ ] Switching the toggle off removes the socket file at once and `clipknot filters` exits with 3; switching it on again restores it.
 - [ ] Quitting the app (⌘Q) while the switch is on removes the socket file, and `clipknot filters` exits with 3. After a restart with the switch still on, the socket is back.
 
+## 1g. Actions in the Shortcuts app
+
+Needs a bundle built with Xcode installed, copied to `/Applications` and opened once, so macOS registers its actions. Check once with a local build and once with a release from GitHub.
+
+- [ ] The bundle contains `Contents/Resources/Metadata.appintents`.
+- [ ] The Shortcuts app (Kurzbefehle) lists four ClipKnot actions: "Zwischenablage durchsuchen", "Eintrag lesen", "Eintrag hinzufügen" and "Eintrag kopieren", with German parameter names.
+- [ ] With "Skript-Schnittstelle aktivieren" off, each of the four actions fails with the message that the interface is switched off, and nothing is added or copied.
+- [ ] Switch it on. "Zwischenablage durchsuchen" returns entries whose "ID", "Art", "Kopiert am" and "Vorschau" can be used in later actions; the maximum count defaults to 20 and cannot exceed 100.
+- [ ] "Eintrag lesen" with an ID from the search returns the text; with a filter name it returns the filtered text; a filter name spelled differently fails.
+- [ ] "Eintrag hinzufügen" returns an ID; the same text again returns the same ID. The entry shows up in the clipboard area.
+- [ ] "Eintrag kopieren" puts the text on the clipboard without adding a duplicate to the history.
+- [ ] A secret is listed with its placeholder only; reading and copying it fail. No error message shows the input, the search text or the filter name.
+- [ ] Adding a secret, or adding while capture is paused, fails with a German message that does not show the text.
+- [ ] Quit ClipKnot and run a shortcut: the action succeeds, ClipKnot runs afterwards with its menu bar icon and without a window, and a new copy is captured.
+- [ ] After quitting ClipKnot again, `clipknot filters` still exits with 3.
+
 ## 2. Clipboard access (macOS 15.4 and later)
 
 Settings → Privacy & Security → Paste from Other Apps → ClipKnot. Only macOS versions that offer this setting can run this section; if it is missing, note the macOS version and skip the section.
