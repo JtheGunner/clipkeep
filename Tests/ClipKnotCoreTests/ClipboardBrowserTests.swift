@@ -421,7 +421,7 @@ import Testing
             lastAppName: nil, lastWindowTitle: nil, lastURL: nil)
         let row = ClipboardRow(hit: hit)
         let pinned = row.with(isPinned: true, isStarred: false)
-        #expect(pinned.subtitle.hasSuffix("Text · angeheftet"))
+        #expect(pinned.isPinned && !pinned.isStarred)
         #expect(pinned.with(isPinned: false, isStarred: false) == row)
     }
 
@@ -496,7 +496,7 @@ import Testing
         let fromHit = ClipboardRow(hit: hit)
 
         #expect(fromHit.title == "pinned note text")
-        #expect(fromHit.subtitle == "Notes · Text · angeheftet · markiert")
+        #expect(fromHit.sizeLabel == "16 Zeichen")
         #expect(fromHit.copiedAt == base)
         #expect(fromHit.isPinned && fromHit.isStarred)
         #expect(fromHit.typeName == "Text")

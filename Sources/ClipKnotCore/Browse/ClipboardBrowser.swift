@@ -223,6 +223,21 @@ public struct ClipboardBrowser: Sendable {
         }
     }
 
+    /// The entity each of these contents shows in its list row; a content without one is left out.
+    public func entities(contentIDs: [Int64]) throws -> [Int64: RowEntity] {
+        guard !contentIDs.isEmpty else { return [:] }
+        let marks = Array(repeating: "?", count: contentIDs.count).joined(separator: ",")
+        let found = try database.read { connection in
+            try connection.query(
+                "SELECT content_id, kind, value FROM entities WHERE content_id IN (\(marks))",
+                contentIDs.map { SQLValue.int($0) }
+            ) { (id: $0.int(0), entity: EntityFilter(kind: $0.text(1), value: $0.text(2))) }
+        }
+        return Dictionary(grouping: found, by: \.id).compactMapValues { group in
+            RowEntity(entities: group.map(\.entity))
+        }
+    }
+
     // MARK: - Detail
 
     public func detail(contentID: Int64, now: Date = Date()) throws -> EntryDetail? {

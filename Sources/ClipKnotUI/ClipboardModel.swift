@@ -101,9 +101,9 @@ public final class ClipboardModel {
         }
     }
 
-    /// The subtitle of a row; an image adds its pixel size once that is known.
-    public static func subtitle(of row: ClipboardRow, imageSize: PixelSize?) -> String {
-        imageSize.map { row.subtitle + " · " + $0.label } ?? row.subtitle
+    /// The size column of a row; an image shows its pixel size once that is known.
+    public static func sizeLabel(of row: ClipboardRow, imageSize: PixelSize?) -> String? {
+        imageSize?.label ?? row.sizeLabel
     }
 
     // MARK: - Derived state
@@ -321,7 +321,7 @@ public final class ClipboardModel {
         searchRowLimit = Self.searchLimit
         do {
             let hits = try searchHits(limit: searchRowLimit)
-            setRows(hits.map { ClipboardRow(hit: $0) })
+            setRows(rows(from: hits))
             entriesExhausted = hits.count < searchRowLimit
         } catch {
             Self.logger.error("Entries failed: \(String(describing: error), privacy: .public)")
@@ -329,6 +329,18 @@ public final class ClipboardModel {
         }
         selectedRowID = nil
         showNoDetail()
+    }
+
+    /// The rows of these hits, each with the entity its content mentions.
+    private func rows(from hits: [SearchHit]) -> [ClipboardRow] {
+        let entities: [Int64: RowEntity]
+        do {
+            entities = try browser.entities(contentIDs: hits.map(\.contentID))
+        } catch {
+            Self.logger.error("Entities failed: \(String(describing: error), privacy: .public)")
+            entities = [:]
+        }
+        return hits.map { ClipboardRow(hit: $0).with(entity: entities[$0.contentID]) }
     }
 
     private func setRows(_ list: [ClipboardRow]) {
@@ -364,8 +376,8 @@ public final class ClipboardModel {
             entriesExhausted = hits.count < limit
             guard hits.count > rows.count else { return }
             let start = rows.count
-            rows += hits[start...].enumerated().map {
-                EntryRow(id: start + $0.offset, row: ClipboardRow(hit: $0.element))
+            rows += rows(from: Array(hits[start...])).enumerated().map {
+                EntryRow(id: start + $0.offset, row: $0.element)
             }
         } catch {
             entriesExhausted = true

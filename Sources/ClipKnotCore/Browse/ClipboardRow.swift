@@ -17,10 +17,11 @@ extension SearchFilter {
 public struct ClipboardRow: Sendable, Equatable {
     public let contentID: Int64
     public let title: String
-    private let info: String
-    public var subtitle: String {
-        info + (isPinned ? " · angeheftet" : "") + (isStarred ? " · markiert" : "")
-    }
+    /// The size column: the character count of a text, the hex value of a colour. Nil for an
+    /// image, whose pixel size is known only once its thumbnail is made.
+    public let sizeLabel: String?
+    /// The repo, ticket or domain found in the content; set once the list has loaded them.
+    public let entity: RowEntity?
     public let isPinned: Bool
     public let isStarred: Bool
     /// When the entry was last copied; the list groups its rows by the day of it.
@@ -59,34 +60,40 @@ public struct ClipboardRow: Sendable, Equatable {
     /// The same row after a pin or star change.
     public func with(isPinned: Bool, isStarred: Bool) -> ClipboardRow {
         ClipboardRow(
-            contentID: contentID, title: title, info: info, kind: kind, preview: preview,
-            isPinned: isPinned, isStarred: isStarred, copiedAt: copiedAt)
+            contentID: contentID, title: title, sizeLabel: sizeLabel, entity: entity, kind: kind,
+            preview: preview, isPinned: isPinned, isStarred: isStarred, copiedAt: copiedAt)
+    }
+
+    /// The same row with the entity shown in its column.
+    public func with(entity: RowEntity?) -> ClipboardRow {
+        ClipboardRow(
+            contentID: contentID, title: title, sizeLabel: sizeLabel, entity: entity, kind: kind,
+            preview: preview, isPinned: isPinned, isStarred: isStarred, copiedAt: copiedAt)
     }
 
     private init(
-        contentID: Int64, title: String, info: String, kind: String, preview: EntryPreview,
-        isPinned: Bool, isStarred: Bool, copiedAt: Date
+        contentID: Int64, title: String, sizeLabel: String?, entity: RowEntity?, kind: String,
+        preview: EntryPreview, isPinned: Bool, isStarred: Bool, copiedAt: Date
     ) {
         self.copiedAt = copiedAt
         self.contentID = contentID
         self.kind = kind
         self.preview = preview
         self.title = title
-        self.info = info
+        self.sizeLabel = sizeLabel
+        self.entity = entity
         self.isPinned = isPinned
         self.isStarred = isStarred
     }
 
-    /// The subtitle leaves the copy time out; the list shows it in a column of its own.
     public init(hit: SearchHit) {
         self.init(
             contentID: hit.contentID, text: hit.text, kind: hit.kind,
-            copiedAt: hit.lastCopiedAt, app: hit.lastAppName, isPinned: hit.isPinned,
-            isStarred: hit.isStarred)
+            copiedAt: hit.lastCopiedAt, isPinned: hit.isPinned, isStarred: hit.isStarred)
     }
 
     private init(
-        contentID: Int64, text: String, kind: String, copiedAt: Date, app: String?,
+        contentID: Int64, text: String, kind: String, copiedAt: Date,
         isPinned: Bool, isStarred: Bool
     ) {
         self.copiedAt = copiedAt
@@ -94,12 +101,44 @@ public struct ClipboardRow: Sendable, Equatable {
         self.kind = kind
         preview = EntryPreview(kind: kind, text: text)
         title = PaletteRow.title(of: String(text.prefix(PaletteRow.maximumTitleLength * 4)))
-        var parts: [String] = []
-        if let app { parts.append(app) }
-        parts.append(PaletteRow.typeName(kind))
-        if let hex = preview.colorHex { parts.append(hex) }
-        info = parts.joined(separator: " · ")
+        entity = nil
+        if let hex = preview.colorHex {
+            sizeLabel = hex
+        } else if kind == ContentKind.image.rawValue {
+            sizeLabel = nil
+        } else {
+            sizeLabel = "\(text.count) Zeichen"
+        }
         self.isPinned = isPinned
         self.isStarred = isStarred
+    }
+}
+
+/// The one entity a list row shows: the most specific repo, ticket or domain of its content, and
+/// how many more it has.
+public struct RowEntity: Sendable, Equatable {
+    public let kind: String
+    public let value: String
+    public let othersCount: Int
+
+    /// "Repo", "Domain" or "Ticket".
+    public var kindName: String { ClipboardFormat.entityKindName(kind) }
+
+    /// Tickets name a piece of work and repos a project, so both say more than a bare domain.
+    private static let specificity = ["ticket", "repo", "domain"]
+
+    public init?(entities: [EntityFilter]) {
+        let ranked = entities.sorted {
+            Self.rank($0.kind) != Self.rank($1.kind)
+                ? Self.rank($0.kind) < Self.rank($1.kind) : $0.value < $1.value
+        }
+        guard let first = ranked.first else { return nil }
+        kind = first.kind
+        value = first.value
+        othersCount = ranked.count - 1
+    }
+
+    private static func rank(_ kind: String) -> Int {
+        specificity.firstIndex(of: kind) ?? specificity.count
     }
 }

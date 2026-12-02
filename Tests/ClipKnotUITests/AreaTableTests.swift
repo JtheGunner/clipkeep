@@ -58,7 +58,8 @@ struct AreaTableTests {
 
     @Test func everyWidthPresetIsOrderedFromMinimumToMaximum() {
         let presets: [AreaColumnWidth] = [
-            .symbolCount, .shortLabel, .name, .relativeDate, .absoluteDate, .total, .actions,
+            .symbolCount, .shortLabel, .name, .relativeDate, .absoluteDate, .size, .status, .total,
+            .actions,
         ]
         for preset in presets {
             let bounds = preset.bounds
@@ -75,7 +76,8 @@ struct AreaTableTests {
 
     @Test func everyWidthPresetHasAMaximumSoOnlyTheFirstColumnGrows() {
         let presets: [AreaColumnWidth] = [
-            .symbolCount, .shortLabel, .name, .relativeDate, .absoluteDate, .total, .actions,
+            .symbolCount, .shortLabel, .name, .relativeDate, .absoluteDate, .size, .status, .total,
+            .actions,
         ]
         for preset in presets { #expect(preset.bounds.max != nil) }
     }

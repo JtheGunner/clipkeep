@@ -228,7 +228,7 @@ import Testing
         #expect(previews.contains { $0.colorHex == "#FF8800" })
         #expect(previews.filter { $0 == .none }.count == 1)
         let colour = try #require(fixture.model.rows.first { $0.row.preview.colorHex != nil })
-        #expect(colour.row.subtitle.hasSuffix("#FF8800"))
+        #expect(colour.row.sizeLabel == "#FF8800")
     }
 
     @Test func theDetailOfAColourAndAnImageHasAPreview() throws {
@@ -383,7 +383,7 @@ import Testing
         #expect(!fixture.model.detailActionState.hasEntry)
     }
 
-    @Test func aThumbnailComesFromTheStoredImageAndTheSubtitleGainsItsSize() async throws {
+    @Test func aThumbnailComesFromTheStoredImageAndTheSizeColumnShowsItsPixels() async throws {
         let data = try pngData(width: 40, height: 20)
         let image = PasteboardImage(data: data, format: .png)
         let fixture = try Fixture(loadImage: { _ in image })
@@ -394,9 +394,8 @@ import Testing
         fixture.model.open()
         let row = try #require(fixture.model.rows.first?.row)
         #expect(
-            ClipboardModel.subtitle(of: row, imageSize: thumbnail.originalSize)
-                == row.subtitle + " · 40 × 20 px")
-        #expect(ClipboardModel.subtitle(of: row, imageSize: nil) == row.subtitle)
+            ClipboardModel.sizeLabel(of: row, imageSize: thumbnail.originalSize) == "40 × 20 px")
+        #expect(ClipboardModel.sizeLabel(of: row, imageSize: nil) == nil)
     }
 
     @Test func noThumbnailWhenTheImageCannotBeRead() async throws {
@@ -583,6 +582,17 @@ import Testing
         #expect(fixture.model.emptyDetailText == "Eintrag auswählen.")
     }
 
+    @Test func rowsCarryTheEntityOfTheirContent() throws {
+        let fixture = try Fixture()
+        try fixture.copy(["https://github.com/groue/GRDB.swift", "just words"])
+        fixture.model.open()
+        let byTitle = Dictionary(
+            uniqueKeysWithValues: fixture.model.rows.map { ($0.row.title, $0.row) })
+        #expect(byTitle["https://github.com/groue/GRDB.swift"]?.entity?.kindName == "Repo")
+        #expect(byTitle["just words"]?.entity == nil)
+        #expect(byTitle["just words"]?.sizeLabel == "10 Zeichen")
+    }
+
     // MARK: - Actions
 
     @Test func pinningAndStarringUpdateTheRowAndTheDetail() throws {
@@ -593,7 +603,6 @@ import Testing
         fixture.model.togglePinned()
         #expect(fixture.model.detail?.isPinned == true)
         #expect(fixture.model.rows.first?.row.isPinned == true)
-        #expect(fixture.model.rows.first?.row.subtitle.contains("angeheftet") == true)
         fixture.model.toggleStarred()
         #expect(fixture.model.detail?.isStarred == true)
         fixture.model.togglePinned()

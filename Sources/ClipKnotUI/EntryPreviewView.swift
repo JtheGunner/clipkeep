@@ -62,7 +62,7 @@ struct ClipboardEntryRowView: View {
     @State private var imageSize: PixelSize?
 
     var body: some View {
-        EntryRowLayout {
+        EntryRowLayout(minHeight: EntryRowMetrics.singleLineRowHeight) {
             if row.preview == .none {
                 Image(systemName: row.symbolName)
                     .foregroundStyle(AreaTone.color(for: row.contentKind))
@@ -77,27 +77,59 @@ struct ClipboardEntryRowView: View {
             }
         } content: {
             HStack(spacing: EntryRowMetrics.spacing) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(row.title).lineLimit(1).truncationMode(.tail)
-                    HStack(spacing: 4) {
-                        if row.isPinned {
-                            Image(systemName: AreaTone.pinned.symbolName)
-                                .foregroundStyle(AreaTone.pinned.color)
-                                .accessibilityLabel("angeheftet")
-                        }
-                        if row.isSecret {
-                            ToneLabel(tone: .secret, text: "Secret")
-                        }
-                        Text(ClipboardModel.subtitle(of: row, imageSize: imageSize))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                    }
-                    .font(AreaFont.detail)
-                }
+                Text(row.title).lineLimit(1).truncationMode(.tail)
                 Spacer(minLength: 0)
+                ClipboardEntityCell(entity: row.entity)
+                    .frame(width: AreaColumnWidth.name.bounds.max, alignment: .leading)
+                Text(ClipboardModel.sizeLabel(of: row, imageSize: imageSize) ?? "")
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .frame(width: AreaColumnWidth.size.bounds.ideal, alignment: .leading)
+                ClipboardStatusCell(row: row)
+                    .frame(width: AreaColumnWidth.status.bounds.ideal, alignment: .leading)
                 AreaDateCell(date: row.copiedAt, style: .absolute)
                     .frame(width: AreaColumnWidth.absoluteDate.bounds.ideal, alignment: .leading)
+            }
+            .font(AreaFont.detail)
+        }
+    }
+}
+
+/// The entity column of a list row: the repo, ticket or domain, and how many more there are.
+struct ClipboardEntityCell: View {
+    let entity: RowEntity?
+
+    var body: some View {
+        if let entity {
+            Text(entity.value + (entity.othersCount > 0 ? " +\(entity.othersCount)" : ""))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .help("\(entity.kindName): \(entity.value)")
+        }
+    }
+}
+
+/// The status column of a list row: a pin, a star and a lock, in the colours of their tones.
+struct ClipboardStatusCell: View {
+    let row: ClipboardRow
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if row.isPinned {
+                Image(systemName: AreaTone.pinned.symbolName)
+                    .foregroundStyle(AreaTone.pinned.color)
+                    .accessibilityLabel("angeheftet")
+            }
+            if row.isStarred {
+                Image(systemName: "star.fill")
+                    .foregroundStyle(.orange)
+                    .accessibilityLabel("markiert")
+            }
+            if row.isSecret {
+                Image(systemName: AreaTone.secret.symbolName)
+                    .foregroundStyle(AreaTone.secret.color)
+                    .accessibilityLabel("Secret")
             }
         }
     }
