@@ -746,7 +746,9 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
     func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
 
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
-        IconAwareRowView()
+        let view = PaletteRowView()
+        view.isHovered = (tableView as? PaletteTableView)?.hoveredRow == row
+        return view
     }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int)

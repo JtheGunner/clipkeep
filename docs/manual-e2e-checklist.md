@@ -59,6 +59,7 @@ Record the macOS version, the app version and the date next to each run.
 - [ ] The list shows the templates by name; with none stored it reads "Keine Templates". Selecting one fills name and text; "Neues Template" (plus in the toolbar) empties both.
 - [ ] "Speichern" (<kbd>⌘</kbd><kbd>S</kbd>) adds a new template or updates the selected one; an empty or too long name or text shows the problem in red and keeps what was typed.
 - [ ] The trash button asks "Template löschen?" and removes the template only after "Löschen"; "Abbrechen" keeps it.
+- [ ] Palette hover: in every palette view (clipboard, snippets, templates, queue) the row under the mouse pointer is softly highlighted, never more than one row. The highlight leaves with the pointer, follows the row under a resting pointer while scrolling, searching or switching the view, and shows in light and dark mode. The keyboard selection does not move with the mouse, <kbd>Return</kbd> still runs the selected entry, and the larger image preview still appears beside the palette.
 - [ ] Templates saved here show up in the palette (<kbd>Tab</kbd> to the templates view); <kbd>Return</kbd> opens the form: one input per field, the first text field has the focus, <kbd>Tab</kbd> moves on, a choice field is a pop-up, a date field a date picker, a clipboard field is pre-filled (empty when the clipboard holds a secret), "Einfügen" pastes the result and "Abbrechen" or <kbd>Esc</kbd> pastes nothing.
 
 ## 1d. Settings area
