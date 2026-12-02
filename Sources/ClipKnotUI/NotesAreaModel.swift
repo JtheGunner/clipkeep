@@ -17,6 +17,11 @@ public enum NoteRowAction: Equatable, Sendable {
 /// The state of the notes area: every stored note, the selected one and its editor. A note that
 /// is open as a floating panel is edited there; the area only points to it, so one note never
 /// has two editors.
+/// The column the note table is sorted by.
+public enum NoteSortKey: String, Sendable, Codable, CaseIterable {
+    case title, length, window, updated, created
+}
+
 @MainActor @Observable
 public final class NotesAreaModel {
     private nonisolated static let logger = Logger(
@@ -30,6 +35,8 @@ public final class NotesAreaModel {
     /// floating panel.
     public private(set) var editor: NoteEditorModel?
     public private(set) var loadFailed = false
+    public private(set) var sortKey: NoteSortKey = .updated
+    public private(set) var ascending = false
     /// The notes that are open as floating panels. The app keeps it up to date.
     public var openPanelIDs: Set<Int64> = [] {
         didSet { if openPanelIDs != oldValue { panelsChanged() } }
@@ -40,29 +47,47 @@ public final class NotesAreaModel {
     @ObservationIgnored public var detachPanel: ((Int64) -> Void)?
 
     private let store: NoteStore
-    /// The folded plain text of each note for the search, so a keystroke never parses RTF. An
-    /// entry is reused while the note's `updatedAt` and RTF size are unchanged.
+    /// The folded plain text, title and length of each note for the search and the sort, so a
+    /// keystroke or a click on a header never parses RTF. An entry is reused while the note's
+    /// `updatedAt` and RTF size are unchanged.
     @ObservationIgnored private var searchIndex: [Int64: IndexedText] = [:]
 
     private struct IndexedText {
         let updatedAt: Date
         let rtfSize: Int
         let folded: String
+        let title: String
+        let characterCount: Int
     }
 
     public init(store: NoteStore) {
         self.store = store
     }
 
-    /// The notes whose text matches the search, in list order. Text typed in the open editor is
-    /// searchable once the editor wrote it and the list was reloaded.
+    /// The notes whose text matches the search, in the order of the table. Text typed in the open
+    /// editor is searchable and sortable once the editor wrote it and the list was reloaded.
     public var visibleNotes: [Note] {
         let terms = SearchTerms(searchText)
-        guard !terms.isEmpty else { return notes }
-        return notes.filter { note in
-            searchIndex[note.id].map { terms.matches(folded: $0.folded) } ?? false
-        }
+        let matching =
+            terms.isEmpty
+            ? notes
+            : notes.filter { note in
+                searchIndex[note.id].map { terms.matches(folded: $0.folded) } ?? false
+            }
+        return matching.sorted(by: areInOrder)
     }
+
+    /// Sorts the table by a column. Notes that tie come last changed first.
+    public func setSort(_ key: NoteSortKey, ascending: Bool) {
+        sortKey = key
+        self.ascending = ascending
+    }
+
+    /// How many characters the note's text has, for the length column.
+    public func characterCount(of id: Int64) -> Int { searchIndex[id]?.characterCount ?? 0 }
+
+    /// Whether the note is open as a floating window, for the window column.
+    public func isWindow(_ id: Int64) -> Bool { openPanelIDs.contains(id) }
 
     public var selected: Note? { notes.first { $0.id == selectedID } }
 
@@ -173,7 +198,10 @@ public final class NotesAreaModel {
 
     /// The first line of the note's text, or a stand-in for an empty note.
     public static func title(of note: Note) -> String {
-        let text = plainText(of: note)
+        title(of: plainText(of: note))
+    }
+
+    private static func title(of text: String) -> String {
         let line =
             text.split(whereSeparator: \.isNewline)
             .map { $0.trimmingCharacters(in: .whitespaces) }
@@ -197,12 +225,35 @@ public final class NotesAreaModel {
             {
                 index[note.id] = known
             } else {
+                let text = Self.plainText(of: note)
                 index[note.id] = IndexedText(
                     updatedAt: note.updatedAt, rtfSize: note.rtf.count,
-                    folded: SearchText.fold(Self.plainText(of: note)))
+                    folded: SearchText.fold(text), title: Self.title(of: text),
+                    characterCount: text.count)
             }
         }
         searchIndex = index
+    }
+
+    private func areInOrder(_ lhs: Note, _ rhs: Note) -> Bool {
+        let order: ComparisonResult =
+            switch sortKey {
+            case .title:
+                (searchIndex[lhs.id]?.title ?? "").localizedStandardCompare(
+                    searchIndex[rhs.id]?.title ?? "")
+            case .length: Self.compare(characterCount(of: lhs.id), characterCount(of: rhs.id))
+            case .window: Self.compare(isWindow(lhs.id) ? 1 : 0, isWindow(rhs.id) ? 1 : 0)
+            case .updated: Self.compare(lhs.updatedAt, rhs.updatedAt)
+            case .created: Self.compare(lhs.createdAt, rhs.createdAt)
+            }
+        if order == .orderedSame {
+            return lhs.updatedAt == rhs.updatedAt ? lhs.id > rhs.id : lhs.updatedAt > rhs.updatedAt
+        }
+        return (order == .orderedAscending) == ascending
+    }
+
+    private static func compare<Value: Comparable>(_ lhs: Value, _ rhs: Value) -> ComparisonResult {
+        lhs == rhs ? .orderedSame : (lhs < rhs ? .orderedAscending : .orderedDescending)
     }
 
     private func nextColor() -> NoteColor {

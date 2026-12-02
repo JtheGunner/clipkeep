@@ -376,4 +376,109 @@ extension NotesAreaModelTests {
         fixture.model.reload()
         #expect(fixture.model.visibleNotes.map(\.id) == [note.id])
     }
+
+    // MARK: - Columns and sorting
+
+    @Test func aNoteKnowsItsLengthInCharacters() throws {
+        let fixture = try Fixture()
+        let note = try fixture.add("Hallo Welt")
+        fixture.model.reload()
+        #expect(fixture.model.characterCount(of: note.id) == 10)
+    }
+
+    @Test func anEmptyNoteHasNoLength() throws {
+        let fixture = try Fixture()
+        let note = try fixture.add("")
+        fixture.model.reload()
+        #expect(fixture.model.characterCount(of: note.id) == 0)
+    }
+
+    @Test func aNoteIsAWindowWhileItsPanelIsOpen() throws {
+        let fixture = try Fixture()
+        let note = try fixture.add("eins")
+        fixture.model.reload()
+        #expect(!fixture.model.isWindow(note.id))
+        fixture.model.openPanelIDs = [note.id]
+        #expect(fixture.model.isWindow(note.id))
+    }
+
+    @Test func notesAreSortedByLastChangeNewestFirstByDefault() throws {
+        let fixture = try Fixture()
+        let older = try fixture.add("alt")
+        let newer = try fixture.add("neu")
+        try fixture.store.setOpen(id: older.id, false)
+        fixture.model.reload()
+        #expect(
+            fixture.model.visibleNotes.first?.updatedAt ?? .distantPast
+                >= fixture.model.visibleNotes.last?.updatedAt ?? .distantFuture)
+        #expect(Set(fixture.model.visibleNotes.map(\.id)) == [older.id, newer.id])
+    }
+
+    @Test func notesCanBeSortedByTitle() throws {
+        let fixture = try Fixture()
+        try fixture.add("Zebra")
+        try fixture.add("apfel")
+        try fixture.add("Mango")
+        fixture.model.reload()
+        fixture.model.setSort(.title, ascending: true)
+        #expect(
+            fixture.model.visibleNotes.map(NotesAreaModel.title(of:)) == [
+                "apfel", "Mango", "Zebra",
+            ])
+        fixture.model.setSort(.title, ascending: false)
+        #expect(
+            fixture.model.visibleNotes.map(NotesAreaModel.title(of:)) == [
+                "Zebra", "Mango", "apfel",
+            ])
+    }
+
+    @Test func notesCanBeSortedByLength() throws {
+        let fixture = try Fixture()
+        try fixture.add("lang genug")
+        try fixture.add("kurz")
+        try fixture.add("ein mittlerer Text")
+        fixture.model.reload()
+        fixture.model.setSort(.length, ascending: true)
+        #expect(
+            fixture.model.visibleNotes.map { fixture.model.characterCount(of: $0.id) }
+                == [4, 10, 18])
+        fixture.model.setSort(.length, ascending: false)
+        #expect(
+            fixture.model.visibleNotes.first.map { fixture.model.characterCount(of: $0.id) } == 18)
+    }
+
+    @Test func windowNotesComeFirstWhenSortedByWindowDescending() throws {
+        let fixture = try Fixture()
+        try fixture.add("a")
+        let window = try fixture.add("b")
+        fixture.model.reload()
+        fixture.model.openPanelIDs = [window.id]
+        fixture.model.setSort(.window, ascending: false)
+        #expect(fixture.model.visibleNotes.first?.id == window.id)
+    }
+
+    @Test func notesCanBeSortedByCreationDate() throws {
+        let fixture = try Fixture()
+        let first = try fixture.add("eins")
+        let second = try fixture.add("zwei")
+        fixture.model.reload()
+        fixture.model.setSort(.created, ascending: true)
+        #expect(fixture.model.visibleNotes.first(where: { $0.id == first.id }) != nil)
+        let ids = fixture.model.visibleNotes.map(\.id)
+        let dates = fixture.model.visibleNotes.map(\.createdAt)
+        #expect(dates == dates.sorted())
+        #expect(Set(ids) == [first.id, second.id])
+    }
+
+    @Test func sortingKeepsTheSelectionAndTheSearch() throws {
+        let fixture = try Fixture()
+        let note = try fixture.add("Apfel")
+        try fixture.add("Birne")
+        fixture.model.reload()
+        fixture.model.select(note.id)
+        fixture.model.searchText = "apfel"
+        fixture.model.setSort(.title, ascending: false)
+        #expect(fixture.model.selectedID == note.id)
+        #expect(fixture.model.visibleNotes.map(\.id) == [note.id])
+    }
 }

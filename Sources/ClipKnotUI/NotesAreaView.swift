@@ -6,6 +6,8 @@ struct NotesAreaView: View {
     @Bindable var model: NotesAreaModel
     @State private var confirmsDeletion = false
 
+    private typealias NoteSort = AreaTableSort<Note, NoteSortKey>
+
     var body: some View {
         AreaListDetail(area: "notes", isEmpty: model.notes.isEmpty) {
             AreaEmptyState.notes(loadFailed: model.loadFailed)
@@ -46,9 +48,11 @@ struct NotesAreaView: View {
         AreaTable(
             area: "notes", rows: model.visibleNotes,
             selection: Binding(get: { model.selectedID }, set: { model.selectFromList($0) }),
+            defaultSort: NoteSort(key: .updated, order: .reverse),
             empty: .searched(
                 total: model.notes.count, visible: model.visibleNotes.count,
                 usual: .notes(loadFailed: model.loadFailed)),
+            onSort: { model.setSort($0.key, ascending: $0.order == .forward) },
             onOpen: { _ in },
             menu: { id in
                 if let note = model.visibleNotes.first(where: { $0.id == id }) {
@@ -56,19 +60,40 @@ struct NotesAreaView: View {
                 }
             },
             columns: {
-                TableColumn("Notiz") { note in
+                TableColumn("Notiz", sortUsing: NoteSort(key: .title)) { note in
                     AreaPrimaryCell(
                         leading: .dot(Color(nsColor: note.color.paperColor)),
                         title: NotesAreaModel.title(of: note))
                 }
+                .width(min: 160, ideal: 260)
                 .disabledCustomizationBehavior(.visibility)
                 .customizationID("title")
-                TableColumn("Geändert") { AreaDateCell(date: $0.updatedAt) }
-                    .width(.relativeDate)
-                    .customizationID("updated")
-                TableColumn("Angelegt") { AreaDateCell(date: $0.createdAt, style: .absolute) }
-                    .width(.absoluteDate)
-                    .customizationID("created")
+                TableColumn("Länge", sortUsing: NoteSort(key: .length, order: .reverse)) { note in
+                    Text("\(model.characterCount(of: note.id)) Zeichen")
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                .width(.size)
+                .customizationID("length")
+                TableColumn("Fenster", sortUsing: NoteSort(key: .window, order: .reverse)) { note in
+                    if model.isWindow(note.id) {
+                        Label("Offen", systemImage: "macwindow")
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+                .width(.shortLabel)
+                .customizationID("window")
+                TableColumn("Geändert", sortUsing: NoteSort(key: .updated, order: .reverse)) {
+                    AreaDateCell(date: $0.updatedAt)
+                }
+                .width(.relativeDate)
+                .customizationID("updated")
+                TableColumn("Angelegt", sortUsing: NoteSort(key: .created, order: .reverse)) {
+                    AreaDateCell(date: $0.createdAt, style: .absolute)
+                }
+                .width(.absoluteDate)
+                .customizationID("created")
                 TableColumn("") { note in
                     AreaRowActionsCell { rowAction(for: note) }
                 }
