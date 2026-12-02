@@ -232,56 +232,111 @@ struct SnippetsAreaView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// The buttons on top; below them the code on the left and the facts, classification and
+    /// comment of the snippet in an info column on the right, with a divider the user can drag, as
+    /// in the clipboard area.
     private var detail: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            actions
+        VStack(alignment: .leading, spacing: AreaSpacing.section) {
+            actions.padding(.horizontal, AreaSpacing.inset)
             if let snippet = model.selected {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        SyntaxStatusView(check: model.syntaxCheck)
-                        Text(model.detailLine)
-                            .font(AreaFont.detail)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(2)
-                    }
-                    Spacer()
-                    if model.variants.count > 1 {
-                        Picker("Variante", selection: $model.variantIndex) {
-                            ForEach(model.variants.indices, id: \.self) {
-                                Text(model.variantTitle(at: $0)).tag($0)
-                            }
-                        }
-                        .labelsHidden()
-                        .frame(maxWidth: 320)
-                        .help("Die Variante, die angezeigt und mit „Kopieren“ kopiert wird")
-                    }
+                ResizableSplit(area: "snippets", layout: .detailParts) {
+                    codePart(of: snippet)
+                } second: {
+                    infoColumn(of: snippet)
                 }
-                SnippetClassificationRow(model: model, snippet: snippet, isDisabled: isEditing)
-                InputTextArea(
-                    text: $model.commentDraft, accessibilityTitle: "Kommentar",
-                    minHeight: InputMetrics.commentHeight, maxHeight: InputMetrics.commentHeight,
-                    prompt: "Kommentar hinzufügen (⌘↩ speichert)",
-                    onSubmit: { model.commitComment() },
-                    onFocusChange: { focused in if !focused { model.commitComment() } })
-                if isEditing {
-                    InputTextArea(
-                        text: $editDraft, accessibilityTitle: "Text des Snippets",
-                        minHeight: 140, maxHeight: 140)
-                } else {
-                    ScrollView {
-                        Text(
-                            SnippetHighlightedText.attributedString(
-                                for: model.displayedText, language: snippet.language)
-                        )
-                        .font(AreaFont.code)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(8)
+            } else {
+                messages
+                    .padding(.horizontal, AreaSpacing.inset)
+                Spacer(minLength: 0)
+            }
+        }
+        .padding(.top, AreaSpacing.paneTop)
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    /// The syntax status and variant, the code, which takes the room that is left, and the
+    /// messages. The card keeps the same gap to the bottom of the pane as to its sides.
+    private func codePart(of snippet: Snippet) -> some View {
+        VStack(alignment: .leading, spacing: AreaSpacing.section) {
+            HStack {
+                SyntaxStatusView(check: model.syntaxCheck)
+                Spacer()
+                if model.variants.count > 1 {
+                    Picker("Variante", selection: $model.variantIndex) {
+                        ForEach(model.variants.indices, id: \.self) {
+                            Text(model.variantTitle(at: $0)).tag($0)
+                        }
                     }
-                    .areaCard()
-                    .frame(height: 140)
+                    .labelsHidden()
+                    .frame(maxWidth: 320)
+                    .help("Die Variante, die angezeigt und mit „Kopieren“ kopiert wird")
                 }
             }
+            .padding(.horizontal, AreaSpacing.inset)
+            code(of: snippet)
+                .padding(.horizontal, AreaSpacing.inset)
+            messages
+                .padding(.horizontal, AreaSpacing.inset)
+        }
+        .padding(.bottom, AreaSpacing.inset)
+    }
+
+    @ViewBuilder private func code(of snippet: Snippet) -> some View {
+        if isEditing {
+            InputTextArea(
+                text: $editDraft, accessibilityTitle: "Text des Snippets",
+                minHeight: 140, maxHeight: .infinity)
+        } else {
+            ScrollView {
+                Text(
+                    SnippetHighlightedText.attributedString(
+                        for: model.displayedText, language: snippet.language)
+                )
+                .font(AreaFont.code)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(AreaSpacing.heading + 2)
+            }
+            .areaCard()
+            .frame(minHeight: 140, maxHeight: .infinity)
+        }
+    }
+
+    private func infoColumn(of snippet: Snippet) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: AreaSpacing.section) {
+                AreaInfoBlock(title: "Details", symbol: "info.circle", tint: .blue) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        ForEach(model.detailFacts, id: \.label) { fact in
+                            Text(
+                                "\(Text(fact.label + ": ").foregroundStyle(.secondary))\(fact.value)"
+                            )
+                            .font(AreaFont.note)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                }
+                AreaInfoBlock(title: "Einordnung", symbol: "tag", tint: .teal) {
+                    SnippetClassificationRow(
+                        model: model, snippet: snippet, isDisabled: isEditing)
+                }
+                AreaInfoBlock(title: "Kommentar", symbol: "text.bubble", tint: .orange) {
+                    InputTextArea(
+                        text: $model.commentDraft, accessibilityTitle: "Kommentar",
+                        minHeight: InputMetrics.commentHeight,
+                        maxHeight: InputMetrics.commentHeight,
+                        prompt: "Kommentar hinzufügen (⌘↩ speichert)",
+                        onSubmit: { model.commitComment() },
+                        onFocusChange: { focused in if !focused { model.commitComment() } })
+                }
+            }
+            .padding(AreaSpacing.inset)
+        }
+    }
+
+    /// The notice of the last action and the count line.
+    private var messages: some View {
+        VStack(alignment: .leading, spacing: AreaSpacing.heading) {
             if let notice = editError ?? model.notice {
                 HStack {
                     ToneLabel(tone: .failure, text: notice)
@@ -293,7 +348,5 @@ struct SnippetsAreaView: View {
             }
             Text(model.countText).font(AreaFont.detail).foregroundStyle(.secondary)
         }
-        .padding(12)
-        .frame(maxHeight: .infinity, alignment: .top)
     }
 }
