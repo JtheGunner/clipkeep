@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 /// Remembers which table row the mouse pointer is over, so at most one row is highlighted.
 ///
@@ -10,10 +11,11 @@ public struct RowHoverTracker: Equatable, Sendable {
     public init() {}
 
     /// Moves the hover to `row` (a negative index means no row). Returns the rows whose
-    /// appearance changed, so the caller redraws only those.
+    /// appearance changed, so the caller redraws only those. A row in `excluding` is no entry,
+    /// such as a day header, and counts as no row.
     @discardableResult
-    public mutating func hover(row: Int) -> [Int] {
-        let next = row >= 0 ? row : nil
+    public mutating func hover(row: Int, excluding: IndexSet = []) -> [Int] {
+        let next = row >= 0 && !excluding.contains(row) ? row : nil
         guard next != hoveredRow else { return [] }
         let changed = [hoveredRow, next].compactMap { $0 }
         hoveredRow = next
@@ -29,9 +31,17 @@ public struct RowHoverTracker: Equatable, Sendable {
     /// The corner radius of the fill, the same in the palette and in the lists of the main window.
     public static let cornerRadius: CGFloat = 8
 
-    /// How far the fill is drawn in from the edges of a list row. The palette's table already
-    /// insets its rows, so it needs none; a list of the main window spans the table's full width.
-    public static let listInset: CGFloat = 4
+    /// How far the fill is drawn in from the sides of a row: as far as the system draws the
+    /// selection of an inset table, so hover and selection are equally wide.
+    public static let fillInset: CGFloat = 10
+
+    /// The area of the hover and of the palette's selection within a row.
+    public static func fillRect(in row: CGRect) -> CGRect {
+        row.insetBy(dx: fillInset, dy: 0)
+    }
+
+    /// The fill opacity of the selected palette row, clearly stronger than the hover.
+    public static let selectionOpacity: Double = 0.2
 
     /// The fill opacity of a row: only the hovered row that is not selected gets one, because
     /// the selection already has its own, stronger fill.

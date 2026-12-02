@@ -128,6 +128,7 @@ struct ClipboardAreaView: View {
                         model.selectRow(id)
                     }),
                 empty: model.trimmedQuery.isEmpty ? .clipboard : .noResults,
+                isEntry: { $0.entry != nil },
                 onOpen: { _ in },
                 menu: { id in
                     // The menu acts on the row that was clicked, which may not be the selected one.

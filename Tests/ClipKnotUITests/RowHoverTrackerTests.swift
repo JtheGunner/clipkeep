@@ -48,6 +48,23 @@ struct RowHoverTrackerTests {
         #expect(RowHoverTracker.fillOpacity(isHovered: true, isSelected: true) == 0)
         #expect(RowHoverTracker.fillOpacity(isHovered: false, isSelected: false) == 0)
     }
+
+    @Test func aRowThatIsNoEntryGetsNoHover() {
+        var tracker = RowHoverTracker()
+        tracker.hover(row: 1, excluding: [0, 3])
+        #expect(tracker.hover(row: 3, excluding: [0, 3]) == [1])
+        #expect(tracker.hoveredRow == nil)
+    }
+
+    @Test func theFillHasTheShapeOfTheInsetSelection() {
+        let row = CGRect(x: 0, y: 44, width: 632, height: 44)
+        #expect(RowHoverTracker.fillRect(in: row) == CGRect(x: 10, y: 44, width: 612, height: 44))
+    }
+
+    @Test func theSelectionIsClearlyStrongerThanTheHover() {
+        let hover = RowHoverTracker.fillOpacity(isHovered: true, isSelected: false)
+        #expect(RowHoverTracker.selectionOpacity >= hover * 2)
+    }
 }
 
 @MainActor
