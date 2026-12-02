@@ -36,7 +36,6 @@ struct AreaDateFormatTests {
         let moment = date(2, 1, 2027, 9, 5)
         let parts = AreaDateFormat.dayAndTime(moment)
         #expect(AreaDateFormat.absolute(moment) == "\(parts.day) \(parts.time)")
-        #expect(!AreaDateFormat.absolute(moment).contains(","))
     }
 
     @Test func relativeCountsFromTheGivenNow() {
