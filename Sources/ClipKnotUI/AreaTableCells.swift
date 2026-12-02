@@ -8,6 +8,8 @@ enum AreaColumnWidth {
     case symbolCount
     /// A short label such as a language.
     case shortLabel
+    /// A state with a symbol and a word, such as "Offen".
+    case state
     /// A name or topic.
     case name
     /// A date written relatively ("vor 9 Sek.").
@@ -23,6 +25,7 @@ enum AreaColumnWidth {
         switch self {
         case .symbolCount: (56, 64, 64)
         case .shortLabel: (56, 70, 80)
+        case .state: (88, 96, 110)
         case .name: (70, 110, 160)
         case .relativeDate: (112, 120, 130)
         case .absoluteDate: (110, 136, 150)

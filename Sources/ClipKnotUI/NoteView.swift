@@ -29,7 +29,10 @@ public struct NoteView: View {
                 .frame(height: 28)
             NoteEditorView(model: model)
         }
-        .background(Color(nsColor: model.color.paperColor))
+        // The paper stays inside the view. In the notes area the safe area reaches under the
+        // translucent sidebar, so a background that ignored it would tint the sidebar; the
+        // floating panel ignores the safe area itself.
+        .background(Color(nsColor: model.color.paperColor), ignoresSafeAreaEdges: [])
         .environment(\.colorScheme, .light)
         .confirmationDialog("Notiz löschen?", isPresented: $confirmsDeletion) {
             Button("Löschen", role: .destructive) { model.delete() }

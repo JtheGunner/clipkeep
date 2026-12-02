@@ -76,7 +76,7 @@ struct NotesAreaView: View {
                             .lineLimit(1)
                     }
                 }
-                .width(.shortLabel)
+                .width(.state)
                 .customizationID("window")
                 TableColumn("Geändert", sortUsing: NoteSort(key: .updated, order: .reverse)) {
                     AreaDateCell(date: $0.updatedAt)
