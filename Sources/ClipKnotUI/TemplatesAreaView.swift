@@ -60,6 +60,7 @@ struct TemplatesAreaView: View {
                 TableColumn("Template") { template in
                     AreaPrimaryCell(leading: .symbol("doc.text"), title: template.name)
                 }
+                .width(min: 160, ideal: 340)
                 .disabledCustomizationBehavior(.visibility)
                 .customizationID("title")
                 TableColumn("Geändert") { AreaDateCell(date: $0.updatedAt) }

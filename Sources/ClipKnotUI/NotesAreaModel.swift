@@ -47,14 +47,15 @@ public final class NotesAreaModel {
     @ObservationIgnored public var detachPanel: ((Int64) -> Void)?
 
     private let store: NoteStore
-    /// The folded plain text, title and length of each note for the search and the sort, so a
-    /// keystroke or a click on a header never parses RTF. An entry is reused while the note's
-    /// `updatedAt` and RTF size are unchanged.
+    /// The plain text, its folded form, title and length of each note for the search, the sort and
+    /// the tooltip, so a keystroke, a click on a header or a tooltip never parses RTF. An entry
+    /// is reused while the note's `updatedAt` and RTF size are unchanged.
     @ObservationIgnored private var searchIndex: [Int64: IndexedText] = [:]
 
     private struct IndexedText {
         let updatedAt: Date
         let rtfSize: Int
+        let plain: String
         let folded: String
         let title: String
         let characterCount: Int
@@ -82,6 +83,9 @@ public final class NotesAreaModel {
         sortKey = key
         self.ascending = ascending
     }
+
+    /// The note's whole text without formatting, for the tooltip of its row.
+    public func text(of id: Int64) -> String { searchIndex[id]?.plain ?? "" }
 
     /// How many characters the note's text has, for the length column.
     public func characterCount(of id: Int64) -> Int { searchIndex[id]?.characterCount ?? 0 }
@@ -230,7 +234,7 @@ public final class NotesAreaModel {
             } else {
                 let text = Self.plainText(of: note)
                 index[note.id] = IndexedText(
-                    updatedAt: note.updatedAt, rtfSize: note.rtf.count,
+                    updatedAt: note.updatedAt, rtfSize: note.rtf.count, plain: text,
                     folded: SearchText.fold(text), title: Self.title(of: text),
                     characterCount: text.count)
             }

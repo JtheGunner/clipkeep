@@ -84,12 +84,18 @@ struct ClipboardContentCell: View {
     let model: ClipboardModel
     let entry: EntryRow
 
+    /// The stored text of the entry, which for a secret is its placeholder label.
+    static func tooltip(of row: ClipboardRow) -> String {
+        AreaTooltip.primary(title: row.title, fullText: row.text, subline: nil)
+    }
+
     var body: some View {
         let row = entry.row
         AreaPrimaryLayout(
             hasLeading: true, title: row.title,
             subtitle: ClipboardModel.detailLine(
-                of: row, imageSize: model.imagePixelSizes[row.contentID])
+                of: row, imageSize: model.imagePixelSizes[row.contentID]),
+            fullText: row.text
         ) {
             EntryLeadingView(
                 contentID: row.contentID, kind: row.kindName, preview: row.preview,

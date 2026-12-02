@@ -1,3 +1,4 @@
+import AppKit
 import ClipKnotCore
 import Foundation
 import SwiftUI
@@ -56,29 +57,90 @@ struct AreaTableTests {
         #expect(Sort(key: .title, order: .forward) != Sort(key: .title, order: .reverse))
     }
 
-    @Test func everyWidthPresetIsOrderedFromMinimumToMaximum() {
-        let presets: [AreaColumnWidth] = [
-            .symbolCount, .shortLabel, .state, .name, .relativeDate, .absoluteDate, .total,
-            .actions,
-        ]
-        for preset in presets {
+    @Test func everyWidthPresetKeepsItsIdealWidthWhenTheWindowShrinks() {
+        for preset in AreaColumnWidth.allCases {
             let bounds = preset.bounds
-            #expect(bounds.min <= bounds.ideal)
+            #expect(bounds.min == bounds.ideal)
+        }
+    }
+
+    @Test func everyWidthPresetHasAMaximumSoOnlyTheFirstColumnGrows() {
+        for preset in AreaColumnWidth.allCases {
+            let bounds = preset.bounds
+            #expect(bounds.max != nil)
             if let max = bounds.max { #expect(bounds.ideal <= max) }
         }
     }
 
     @Test func theActionsColumnHasAFixedWidth() {
         let bounds = AreaColumnWidth.actions.bounds
-        #expect(bounds.min == bounds.ideal)
-        #expect(bounds.max == bounds.ideal)
+        #expect(bounds.min == bounds.max)
+    }
+}
+
+/// The widths must hold what the columns always show: their titles and the values of a fixed
+/// format. Free text (names and topics) is cut and read from the tooltip instead.
+@MainActor
+@Suite("Area column fit")
+struct AreaColumnFitTests {
+    /// The gap between a column title and its sort arrow.
+    private let sortArrowGap: CGFloat = 4
+
+    private func headerWidth(_ title: String, sortable: Bool) -> CGFloat {
+        let cell = NSTableHeaderCell(textCell: title)
+        guard sortable else { return cell.cellSize.width }
+        let arrow = cell.sortIndicatorRect(forBounds: NSRect(x: 0, y: 0, width: 200, height: 28))
+        return cell.cellSize.width + sortArrowGap + arrow.width
     }
 
-    @Test func everyWidthPresetHasAMaximumSoOnlyTheFirstColumnGrows() {
-        let presets: [AreaColumnWidth] = [
-            .symbolCount, .shortLabel, .state, .name, .relativeDate, .absoluteDate, .total,
-            .actions,
+    private func width(_ view: some View) -> CGFloat {
+        NSHostingView(rootView: view.fixedSize()).fittingSize.width
+    }
+
+    @Test func everyColumnTitleFitsWithItsSortArrow() {
+        let columns: [(title: String, sortable: Bool, preset: AreaColumnWidth)] = [
+            ("Varianten", false, .symbolCount), ("Sprache", true, .shortLabel),
+            ("Fenster", true, .state), ("Entität", false, .name), ("Thema", true, .name),
+            ("Kürzel", false, .name), ("Zuletzt genutzt", true, .relativeDate),
+            ("Geändert", true, .relativeDate), ("Kopiert", false, .absoluteDate),
+            ("Angelegt", true, .absoluteDate), ("Hinzugefügt", false, .absoluteDate),
+            ("Einträge", true, .total), ("Häufigkeit", true, .total),
         ]
-        for preset in presets { #expect(preset.bounds.max != nil) }
+        for column in columns {
+            #expect(
+                headerWidth(column.title, sortable: column.sortable) <= column.preset.bounds.min,
+                "\(column.title)")
+        }
+    }
+
+    @Test func theLongestValuesOfAFixedFormatFit() {
+        for language in SnippetLanguage.allCases {
+            let name = SnippetsModel.languageName(language)
+            #expect(width(Text(name)) <= AreaColumnWidth.shortLabel.bounds.min)
+        }
+        #expect(
+            width(Label("Offen", systemImage: "macwindow")) <= AreaColumnWidth.state.bounds.min)
+        #expect(
+            width(AreaCountCell(count: 999, style: .symbol("square.on.square")))
+                <= AreaColumnWidth.symbolCount.bounds.min)
+        #expect(width(AreaCountCell(count: 999_999)) <= AreaColumnWidth.total.bounds.min)
+        let now = Date()
+        for days in [0.0007, 0.04, 0.9, 6, 28, 305, 3_660] {
+            let date = now.addingTimeInterval(-days * 86_400)
+            #expect(
+                width(AreaDateCell(date: date)) <= AreaColumnWidth.relativeDate.bounds.min,
+                "\(AreaDateFormat.relative(date))")
+        }
+    }
+
+    /// The date follows the region settings, so the widest common one is checked: English (US)
+    /// with a 12-hour clock.
+    @Test func theLongestWrittenOutDateFits() {
+        for date in [
+            "May 28, 2028 10:48 PM", "Sep 28, 2028 12:48 AM", "28 mars 2028 22:48",
+            "28.02.2028 22:48",
+        ] {
+            #expect(width(Text(date)) <= AreaColumnWidth.absoluteDate.bounds.min, "\(date)")
+        }
     }
 }

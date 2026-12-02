@@ -64,7 +64,8 @@ struct NotesAreaView: View {
                     AreaPrimaryCell(
                         leading: .dot(Color(nsColor: note.color.paperColor)),
                         title: NotesAreaModel.title(of: note),
-                        subtitle: model.lengthLabel(of: note.id))
+                        subtitle: model.lengthLabel(of: note.id),
+                        fullText: model.text(of: note.id))
                 }
                 .width(min: 160, ideal: 260)
                 .disabledCustomizationBehavior(.visibility)

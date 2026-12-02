@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - The language and the topic of a snippet can be changed in the Snippets area, in the detail view and in the context menu ("Sprache ändern", "Thema festlegen …"). A new language recomputes the structure of the snippet and is refused when another snippet already has that structure, with a button to show it. A chosen topic replaces the one read from the text until "Automatisch" is picked, and is part of backups and the CSV export.
 
+### Changed
+
+- Making the window narrower narrows the content column of the tables (Zwischenablage, Pasteboards, Snippets, Notizen, Templates); the other columns never get narrower than what they need to be read, and a window too narrow for that scrolls the table sideways. Hovering over the content, entity, shortcut or topic of a row shows the full text with its line breaks (up to 20 lines or 1000 characters). A parked secret shows its placeholder only.
+
 ## [0.4.0] - 2026-11-29
 
 ### Added

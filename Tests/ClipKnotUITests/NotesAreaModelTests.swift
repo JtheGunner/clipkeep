@@ -39,6 +39,14 @@ import Testing
         #expect(fixture.model.notes.count == 2)
     }
 
+    @Test func theTextOfANoteIsItsWholePlainText() throws {
+        let fixture = try Fixture()
+        let note = try fixture.add("Einkaufsliste\n  Milch")
+        fixture.model.reload()
+        #expect(fixture.model.text(of: note.id) == "Einkaufsliste\n  Milch")
+        #expect(fixture.model.text(of: note.id + 1) == "")
+    }
+
     @Test func titlesUseTheFirstLine() throws {
         let fixture = try Fixture()
         let note = try fixture.add("\n  Einkaufsliste \nMilch")
