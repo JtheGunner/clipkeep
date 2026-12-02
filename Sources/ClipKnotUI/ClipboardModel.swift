@@ -108,7 +108,17 @@ public final class ClipboardModel {
         if imagePixelSizes[contentID] != size { imagePixelSizes[contentID] = size }
     }
 
-    /// The size column of a row; an image shows its pixel size once that is known.
+    /// The line under the title of a row: its size, then its marks. An image shows its type until
+    /// its pixel size is known, so the row keeps its height.
+    public static func detailLine(of row: ClipboardRow, imageSize: PixelSize?) -> String {
+        var parts = [sizeLabel(of: row, imageSize: imageSize) ?? row.typeName]
+        if row.isPinned { parts.append("angeheftet") }
+        if row.isStarred { parts.append("markiert") }
+        if row.isSecret { parts.append("Secret") }
+        return parts.joined(separator: " · ")
+    }
+
+    /// The size of a row; an image shows its pixel size once that is known.
     public static func sizeLabel(of row: ClipboardRow, imageSize: PixelSize?) -> String? {
         imageSize?.label ?? row.sizeLabel
     }

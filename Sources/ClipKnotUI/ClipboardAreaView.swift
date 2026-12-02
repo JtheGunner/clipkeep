@@ -154,18 +154,6 @@ struct ClipboardAreaView: View {
                     }
                     .width(.name)
                     .customizationID("entity")
-                    TableColumn("Größe") { item in
-                        if let entry = item.entry {
-                            ClipboardSizeCell(model: model, row: entry.row)
-                        }
-                    }
-                    .width(.size)
-                    .customizationID("size")
-                    TableColumn("Status") { item in
-                        if let entry = item.entry { ClipboardStatusCell(row: entry.row) }
-                    }
-                    .width(.status)
-                    .customizationID("status")
                     TableColumn("Kopiert") { item in
                         if let entry = item.entry {
                             AreaDateCell(date: entry.row.copiedAt, style: .absolute)

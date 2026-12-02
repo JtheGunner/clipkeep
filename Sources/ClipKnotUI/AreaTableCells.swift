@@ -14,10 +14,6 @@ enum AreaColumnWidth {
     case relativeDate
     /// A date written out, day and time.
     case absoluteDate
-    /// A size such as "12345 Zeichen" or "1280 × 720 px".
-    case size
-    /// The pin, star and lock marks of an entry.
-    case status
     /// A count written with a times sign ("3×").
     case total
     /// The icon buttons at the end of a row; fixed, so they do not move between rows.
@@ -30,8 +26,6 @@ enum AreaColumnWidth {
         case .name: (70, 110, 160)
         case .relativeDate: (112, 120, 130)
         case .absoluteDate: (110, 136, 150)
-        case .size: (96, 104, 116)
-        case .status: (48, 52, 56)
         case .total: (80, 84, 92)
         case .actions: (64, 64, 64)
         }

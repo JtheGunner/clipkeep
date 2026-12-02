@@ -612,6 +612,31 @@ import Testing
         #expect(items.count == 2)
     }
 
+    @Test func theLineUnderTheTitleHasTheSizeAndTheMarks() throws {
+        let fixture = try Fixture()
+        try fixture.copy(["eins"])
+        fixture.model.open()
+        fixture.model.selectRow(fixture.model.rows.first?.id)
+        fixture.model.togglePinned()
+        fixture.model.toggleStarred()
+        let row = try #require(fixture.model.rows.first?.row)
+        #expect(
+            ClipboardModel.detailLine(of: row, imageSize: nil)
+                == "4 Zeichen · angeheftet · markiert")
+    }
+
+    @Test func anImageLineShowsItsTypeUntilThePixelSizeIsKnown() throws {
+        let fixture = try Fixture()
+        let data = try pngData(width: 40, height: 20)
+        try fixture.store.recordImage(PasteboardImage(data: data, format: .png))
+        fixture.model.open()
+        let row = try #require(fixture.model.rows.first?.row)
+        #expect(ClipboardModel.detailLine(of: row, imageSize: nil) == row.typeName)
+        #expect(
+            ClipboardModel.detailLine(of: row, imageSize: PixelSize(width: 40, height: 20))
+                == "40 × 20 px")
+    }
+
     @Test func noRowsMeansNoTableItems() {
         #expect(ClipboardTableItem.items(from: []).isEmpty)
     }

@@ -61,7 +61,11 @@ struct ClipboardContentCell: View {
 
     var body: some View {
         let row = entry.row
-        AreaPrimaryLayout(hasLeading: true, title: row.title) {
+        AreaPrimaryLayout(
+            hasLeading: true, title: row.title,
+            subtitle: ClipboardModel.detailLine(
+                of: row, imageSize: model.imagePixelSizes[row.contentID])
+        ) {
             leading(of: row)
                 .frame(width: EntryRowMetrics.iconSide, height: EntryRowMetrics.iconSide)
         }
@@ -98,21 +102,6 @@ struct ClipboardDayCell: View {
     }
 }
 
-/// The size column of a clipboard row.
-struct ClipboardSizeCell: View {
-    let model: ClipboardModel
-    let row: ClipboardRow
-
-    var body: some View {
-        Text(
-            ClipboardModel.sizeLabel(of: row, imageSize: model.imagePixelSizes[row.contentID])
-                ?? ""
-        )
-        .foregroundStyle(.secondary)
-        .lineLimit(1)
-    }
-}
-
 /// The entity column of a list row: the repo, ticket or domain, and how many more there are.
 struct ClipboardEntityCell: View {
     let entity: RowEntity?
@@ -124,31 +113,6 @@ struct ClipboardEntityCell: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .help("\(entity.kindName): \(entity.value)")
-        }
-    }
-}
-
-/// The status column of a list row: a pin, a star and a lock, in the colours of their tones.
-struct ClipboardStatusCell: View {
-    let row: ClipboardRow
-
-    var body: some View {
-        HStack(spacing: 4) {
-            if row.isPinned {
-                Image(systemName: AreaTone.pinned.symbolName)
-                    .foregroundStyle(AreaTone.pinned.color)
-                    .accessibilityLabel("angeheftet")
-            }
-            if row.isStarred {
-                Image(systemName: "star.fill")
-                    .foregroundStyle(.orange)
-                    .accessibilityLabel("markiert")
-            }
-            if row.isSecret {
-                Image(systemName: AreaTone.secret.symbolName)
-                    .foregroundStyle(AreaTone.secret.color)
-                    .accessibilityLabel("Secret")
-            }
         }
     }
 }
