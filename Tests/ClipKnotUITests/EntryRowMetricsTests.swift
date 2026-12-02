@@ -3,7 +3,6 @@ import Testing
 @testable import ClipKnotUI
 
 @Suite("Entry row metrics")
-@MainActor
 struct EntryRowMetricsTests {
     @Test func iconColumnFitsAnImageThumbnail() {
         #expect(EntryRowMetrics.iconSide == 32)
@@ -22,6 +21,7 @@ struct EntryRowMetricsTests {
 }
 
 @Suite("Entry row button")
+@MainActor
 struct EntryRowButtonTests {
     @Test func theHoverFillShowsOnlyWhileThePointerIsOver() {
         #expect(EntryRowButton.hoverFillOpacity(isHovered: false) == 0)
