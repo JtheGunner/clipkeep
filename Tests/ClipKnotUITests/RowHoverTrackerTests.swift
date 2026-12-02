@@ -1,3 +1,4 @@
+import AppKit
 import Testing
 
 @testable import ClipKnotUI
@@ -46,5 +47,46 @@ struct RowHoverTrackerTests {
         #expect(RowHoverTracker.fillOpacity(isHovered: true, isSelected: false) > 0)
         #expect(RowHoverTracker.fillOpacity(isHovered: true, isSelected: true) == 0)
         #expect(RowHoverTracker.fillOpacity(isHovered: false, isSelected: false) == 0)
+    }
+}
+
+@MainActor
+@Suite("Table locator")
+struct TableLocatorTests {
+    private func makeList(frame: NSRect, in root: NSView) -> NSTableView {
+        let scroll = NSScrollView(frame: frame)
+        let table = NSTableView(frame: scroll.bounds)
+        scroll.documentView = table
+        root.addSubview(scroll)
+        return table
+    }
+
+    @Test func theProbeFindsTheTableItSitsIn() {
+        let root = NSView(frame: NSRect(x: 0, y: 0, width: 600, height: 300))
+        let left = makeList(frame: NSRect(x: 0, y: 0, width: 300, height: 300), in: root)
+        let right = makeList(frame: NSRect(x: 300, y: 0, width: 300, height: 300), in: root)
+        let leftProbe = NSView(frame: NSRect(x: 150, y: 150, width: 0, height: 0))
+        let rightProbe = NSView(frame: NSRect(x: 450, y: 150, width: 0, height: 0))
+        root.addSubview(leftProbe)
+        root.addSubview(rightProbe)
+        #expect(TableLocator.table(near: leftProbe, in: root) === left)
+        #expect(TableLocator.table(near: rightProbe, in: root) === right)
+    }
+
+    @Test func theSmallestSurroundingListWins() {
+        let root = NSView(frame: NSRect(x: 0, y: 0, width: 600, height: 600))
+        _ = makeList(frame: NSRect(x: 0, y: 0, width: 600, height: 600), in: root)
+        let inner = makeList(frame: NSRect(x: 100, y: 100, width: 200, height: 200), in: root)
+        let probe = NSView(frame: NSRect(x: 200, y: 200, width: 0, height: 0))
+        root.addSubview(probe)
+        #expect(TableLocator.table(near: probe, in: root) === inner)
+    }
+
+    @Test func aProbeOutsideEveryListFindsNothing() {
+        let root = NSView(frame: NSRect(x: 0, y: 0, width: 600, height: 300))
+        _ = makeList(frame: NSRect(x: 0, y: 0, width: 100, height: 100), in: root)
+        let probe = NSView(frame: NSRect(x: 400, y: 250, width: 0, height: 0))
+        root.addSubview(probe)
+        #expect(TableLocator.table(near: probe, in: root) == nil)
     }
 }

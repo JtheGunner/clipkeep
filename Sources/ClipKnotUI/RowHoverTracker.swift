@@ -1,3 +1,5 @@
+import CoreGraphics
+
 /// Remembers which table row the mouse pointer is over, so at most one row is highlighted.
 ///
 /// The hover is purely visual: it never touches the keyboard selection.
@@ -23,6 +25,13 @@ public struct RowHoverTracker: Equatable, Sendable {
     public mutating func clear() -> [Int] {
         hover(row: -1)
     }
+
+    /// The corner radius of the fill, the same in the palette and in the lists of the main window.
+    public static let cornerRadius: CGFloat = 8
+
+    /// How far the fill is drawn in from the edges of a list row. The palette's table already
+    /// insets its rows, so it needs none; a list of the main window spans the table's full width.
+    public static let listInset: CGFloat = 4
 
     /// The fill opacity of a row: only the hovered row that is not selected gets one, because
     /// the selection already has its own, stronger fill.

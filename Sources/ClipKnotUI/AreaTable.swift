@@ -88,6 +88,7 @@ where
             columns: columns
         )
         .tableStyle(.inset(alternatesRowBackgrounds: style.alternatesRowBackgrounds))
+        .tableRowHover()
         .environment(\.areaTableStyle, style)
         .contextMenu(forSelectionType: Row.ID.self) { ids in
             // The menu acts on the row that was clicked, which may not be the selected one; over
