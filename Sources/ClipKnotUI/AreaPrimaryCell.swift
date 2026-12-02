@@ -61,7 +61,7 @@ struct AreaPrimaryLayout<Leading: View>: View {
     var titleStyle: AreaTextCell.Style = .primary
     /// What the title is cut from, such as the stored text of an entry.
     var fullText: String?
-    /// True when the secondary line may be cut, such as a topic or the marks of an entry.
+    /// True when the secondary line holds free text that may be cut, such as a topic.
     var tooltipIncludesSubtitle = false
     @ViewBuilder let leading: Leading
     @Environment(\.areaTableStyle) private var style

@@ -92,8 +92,7 @@ struct ClipboardContentCell: View {
             hasLeading: true, title: row.title,
             subtitle: ClipboardModel.detailLine(
                 of: row, imageSize: model.imagePixelSizes[row.contentID]),
-            // The size and marks are wider than the narrowest column.
-            fullText: row.text, tooltipIncludesSubtitle: true
+            fullText: row.text
         ) {
             EntryLeadingView(
                 contentID: row.contentID, kind: row.kindName, preview: row.preview,
