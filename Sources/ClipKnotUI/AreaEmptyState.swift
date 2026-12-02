@@ -34,6 +34,10 @@ struct AreaEmptyState: View, Equatable {
         total > 0 && visible == 0 ? .noResults : usual
     }
 
+    static let clipboard = AreaEmptyState(
+        title: "Keine Einträge", systemImage: "tray",
+        description: "Kopiere etwas, dann erscheint es hier.")
+
     static let templates = AreaEmptyState(
         title: "Keine Templates", systemImage: "doc.text",
         description: "Lege oben das erste Template an.")

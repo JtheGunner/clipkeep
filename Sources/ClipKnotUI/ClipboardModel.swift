@@ -101,9 +101,26 @@ public final class ClipboardModel {
         }
     }
 
-    /// The subtitle of a row; an image adds its pixel size once that is known.
-    public static func subtitle(of row: ClipboardRow, imageSize: PixelSize?) -> String {
-        imageSize.map { row.subtitle + " · " + $0.label } ?? row.subtitle
+    /// The pixel size of each image whose thumbnail has been made, for the size column.
+    public private(set) var imagePixelSizes: [Int64: PixelSize] = [:]
+
+    func setPixelSize(_ size: PixelSize?, for contentID: Int64) {
+        if imagePixelSizes[contentID] != size { imagePixelSizes[contentID] = size }
+    }
+
+    /// The line under the title of a row: its size, then its marks. An image shows its type until
+    /// its pixel size is known, so the row keeps its height.
+    public static func detailLine(of row: ClipboardRow, imageSize: PixelSize?) -> String {
+        var parts = [sizeLabel(of: row, imageSize: imageSize) ?? row.typeName]
+        if row.isPinned { parts.append("angeheftet") }
+        if row.isStarred { parts.append("markiert") }
+        if row.isSecret { parts.append("Secret") }
+        return parts.joined(separator: " · ")
+    }
+
+    /// The size of a row; an image shows its pixel size once that is known.
+    public static func sizeLabel(of row: ClipboardRow, imageSize: PixelSize?) -> String? {
+        imageSize?.label ?? row.sizeLabel
     }
 
     // MARK: - Derived state
@@ -321,7 +338,7 @@ public final class ClipboardModel {
         searchRowLimit = Self.searchLimit
         do {
             let hits = try searchHits(limit: searchRowLimit)
-            setRows(hits.map { ClipboardRow(hit: $0) })
+            setRows(rows(from: hits))
             entriesExhausted = hits.count < searchRowLimit
         } catch {
             Self.logger.error("Entries failed: \(String(describing: error), privacy: .public)")
@@ -329,6 +346,18 @@ public final class ClipboardModel {
         }
         selectedRowID = nil
         showNoDetail()
+    }
+
+    /// The rows of these hits, each with the entity its content mentions.
+    private func rows(from hits: [SearchHit]) -> [ClipboardRow] {
+        let entities: [Int64: RowEntity]
+        do {
+            entities = try browser.entities(contentIDs: hits.map(\.contentID))
+        } catch {
+            Self.logger.error("Entities failed: \(String(describing: error), privacy: .public)")
+            entities = [:]
+        }
+        return hits.map { ClipboardRow(hit: $0).with(entity: entities[$0.contentID]) }
     }
 
     private func setRows(_ list: [ClipboardRow]) {
@@ -364,8 +393,8 @@ public final class ClipboardModel {
             entriesExhausted = hits.count < limit
             guard hits.count > rows.count else { return }
             let start = rows.count
-            rows += hits[start...].enumerated().map {
-                EntryRow(id: start + $0.offset, row: ClipboardRow(hit: $0.element))
+            rows += rows(from: Array(hits[start...])).enumerated().map {
+                EntryRow(id: start + $0.offset, row: $0.element)
             }
         } catch {
             entriesExhausted = true

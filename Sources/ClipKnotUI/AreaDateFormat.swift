@@ -1,7 +1,8 @@
 import Foundation
 
 /// How every table and list of the areas writes a date. One place, so a date reads the same in
-/// each area; the formats are German, like the rest of the window.
+/// each area. Day and time follow the region and clock settings of macOS (date order, 12 or 24
+/// hours); only the relative wording stays German, like the rest of the window.
 ///
 /// - `relative`: "vor 9 Sek.", for how recently something happened. Used where the exact moment
 ///   does not matter.
@@ -20,7 +21,7 @@ enum AreaDateFormat {
 
     private static let days: DateFormatter = {
         let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "de_DE")
+        formatter.locale = .autoupdatingCurrent
         formatter.dateStyle = .medium
         formatter.timeStyle = .none
         return formatter
@@ -28,16 +29,8 @@ enum AreaDateFormat {
 
     private static let times: DateFormatter = {
         let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "de_DE")
+        formatter.locale = .autoupdatingCurrent
         formatter.dateStyle = .none
-        formatter.timeStyle = .short
-        return formatter
-    }()
-
-    private static let absoluteDates: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "de_DE")
-        formatter.dateStyle = .medium
         formatter.timeStyle = .short
         return formatter
     }()
@@ -46,7 +39,11 @@ enum AreaDateFormat {
         relativeDates.localizedString(for: date, relativeTo: now)
     }
 
-    static func absolute(_ date: Date) -> String { absoluteDates.string(from: date) }
+    /// The day and the time in one line, separated by a space only.
+    static func absolute(_ date: Date) -> String {
+        let parts = dayAndTime(date)
+        return "\(parts.day) \(parts.time)"
+    }
 
     static func dayAndTime(_ date: Date) -> (day: String, time: String) {
         (days.string(from: date), times.string(from: date))

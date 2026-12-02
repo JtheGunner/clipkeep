@@ -15,11 +15,6 @@ struct EntryRowMetricsTests {
         #expect(EntryRowMetrics.rowHeight == style.cellMinHeight(hasSubtitle: true))
     }
 
-    @MainActor
-    @Test func theListRowsUseTheSharedIconColumn() {
-        #expect(ClipboardEntryRowView.previewSide == EntryRowMetrics.iconSide)
-    }
-
     @Test func aOneLineRowIsShorterThanATwoLineRow() {
         #expect(EntryRowMetrics.singleLineRowHeight < EntryRowMetrics.rowHeight)
     }

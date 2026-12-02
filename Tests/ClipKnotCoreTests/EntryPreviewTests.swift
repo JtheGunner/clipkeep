@@ -57,7 +57,7 @@ import Testing
         let clipboard = ClipboardRow(
             hit: hit(text: "#f80", kind: "color"))
         #expect(clipboard.preview.colorHex == "#FF8800")
-        #expect(clipboard.subtitle.contains("#FF8800"))
+        #expect(clipboard.sizeLabel == "#FF8800")
     }
 
     @Test func anImageRowAsksForAThumbnail() {

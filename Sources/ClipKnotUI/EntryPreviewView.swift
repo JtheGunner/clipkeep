@@ -53,52 +53,66 @@ struct EntryPreviewView: View {
     }
 }
 
-/// One row of the entry list: the type icon, or the swatch or thumbnail of a colour or image.
-struct ClipboardEntryRowView: View {
-    static let previewSide: CGFloat = EntryRowMetrics.iconSide
-
+/// The first column of a clipboard row: the type icon, or the swatch or thumbnail of a colour or
+/// image, and the title. Showing the last row asks the model for the next page.
+struct ClipboardContentCell: View {
     let model: ClipboardModel
-    let row: ClipboardRow
-    @State private var imageSize: PixelSize?
+    let entry: EntryRow
 
     var body: some View {
-        EntryRowLayout {
-            if row.preview == .none {
-                Image(systemName: row.symbolName)
-                    .foregroundStyle(AreaTone.color(for: row.contentKind))
-                    .help(row.typeName)
-            } else {
-                EntryPreviewView(
-                    thumbnail: { await model.thumbnail(contentID: $0, maxPixel: $1) },
-                    preview: row.preview, contentID: row.contentID,
-                    maxPixel: Int(Self.previewSide) * 2, onPixelSize: { imageSize = $0 }
-                )
+        let row = entry.row
+        AreaPrimaryLayout(
+            hasLeading: true, title: row.title,
+            subtitle: ClipboardModel.detailLine(
+                of: row, imageSize: model.imagePixelSizes[row.contentID])
+        ) {
+            leading(of: row)
+                .frame(width: EntryRowMetrics.iconSide, height: EntryRowMetrics.iconSide)
+        }
+        .onAppear {
+            if entry.id == model.rows.last?.id { model.loadMoreEntries() }
+        }
+    }
+
+    @ViewBuilder private func leading(of row: ClipboardRow) -> some View {
+        if row.preview == .none {
+            Image(systemName: row.symbolName)
+                .foregroundStyle(AreaTone.color(for: row.contentKind))
                 .help(row.typeName)
-            }
-        } content: {
-            HStack(spacing: EntryRowMetrics.spacing) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(row.title).lineLimit(1).truncationMode(.tail)
-                    HStack(spacing: 4) {
-                        if row.isPinned {
-                            Image(systemName: AreaTone.pinned.symbolName)
-                                .foregroundStyle(AreaTone.pinned.color)
-                                .accessibilityLabel("angeheftet")
-                        }
-                        if row.isSecret {
-                            ToneLabel(tone: .secret, text: "Secret")
-                        }
-                        Text(ClipboardModel.subtitle(of: row, imageSize: imageSize))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                    }
-                    .font(AreaFont.detail)
-                }
-                Spacer(minLength: 0)
-                AreaDateCell(date: row.copiedAt, style: .absolute)
-                    .frame(width: AreaColumnWidth.absoluteDate.bounds.ideal, alignment: .leading)
-            }
+        } else {
+            EntryPreviewView(
+                thumbnail: { await model.thumbnail(contentID: $0, maxPixel: $1) },
+                preview: row.preview, contentID: row.contentID,
+                maxPixel: Int(EntryRowMetrics.iconSide) * 2,
+                onPixelSize: { model.setPixelSize($0, for: row.contentID) }
+            )
+            .help(row.typeName)
+        }
+    }
+}
+
+/// The day header line of the clipboard table, in the first column.
+struct ClipboardDayCell: View {
+    let day: Date
+
+    var body: some View {
+        Text(ClipboardFormat().dayTitle(day))
+            .font(AreaFont.detail.weight(.semibold))
+            .foregroundStyle(.secondary)
+    }
+}
+
+/// The entity column of a list row: the repo, ticket or domain, and how many more there are.
+struct ClipboardEntityCell: View {
+    let entity: RowEntity?
+
+    var body: some View {
+        if let entity {
+            Text(entity.value + (entity.othersCount > 0 ? " +\(entity.othersCount)" : ""))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .help("\(entity.kindName): \(entity.value)")
         }
     }
 }
