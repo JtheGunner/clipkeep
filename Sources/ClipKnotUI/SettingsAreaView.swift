@@ -18,6 +18,7 @@ struct SettingsAreaView: View {
             SettingsCaptureSections(model: model)
             SettingsPrivacySections(model: model)
             modulesSection
+            NoteColorsSettingsSection()
             scriptInterfaceSection
             ImportSections(model: importer)
             DataTransferSections(model: transfer)

@@ -63,7 +63,7 @@ public struct NoteView: View {
             .accessibilityLabel("Tabelle einfügen")
             Spacer()
             Menu {
-                ForEach(NoteColor.allCases, id: \.self) { color in
+                ForEach(NoteColorPalette.shared.choices, id: \.self) { color in
                     Toggle(
                         color.displayName,
                         isOn: Binding(

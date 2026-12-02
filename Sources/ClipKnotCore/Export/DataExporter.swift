@@ -233,6 +233,12 @@ public struct DataExporter: Sendable {
         return result
     }
 
+    /// A colour the user created is defined on this Mac only, and its number could mean another
+    /// colour on the Mac that imports the file, so such a note is exported as yellow.
+    static func exportedColor(of color: NoteColor) -> Int {
+        color.isCustom ? NoteColor.yellow.rawValue : color.rawValue
+    }
+
     private func readNotes(includesBinary: Bool) throws -> [ExportDocument.Note] {
         let notes = try NoteStore(database: database).all()
         var result: [ExportDocument.Note] = []
@@ -240,7 +246,7 @@ public struct DataExporter: Sendable {
             let text = NSAttributedString(rtf: note.rtf, documentAttributes: nil)?.string ?? ""
             result.append(
                 ExportDocument.Note(
-                    text: text, color: note.color.rawValue, isOpen: note.isOpen,
+                    text: text, color: Self.exportedColor(of: note.color), isOpen: note.isOpen,
                     x: note.frame.x, y: note.frame.y, width: note.frame.width,
                     height: note.frame.height, createdAt: note.createdAt,
                     updatedAt: note.updatedAt, rtf: includesBinary ? note.rtf : nil))
