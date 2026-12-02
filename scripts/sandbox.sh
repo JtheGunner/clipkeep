@@ -14,7 +14,10 @@
 #   ./scripts/sandbox.sh shots <name>      save a screenshot of every window of the sandbox app
 #                                          (main window, palette, notes, dialogs) as <name>-N.png
 #
-# Environment: SANDBOX_DIR (default build/sandbox/data), SHOT_DIR (default build/sandbox/shots).
+# Environment: SANDBOX_DIR (default build/sandbox/data), SHOT_DIR (default build/sandbox/shots),
+# SANDBOX_APP_INTENTS (1 gives the sandbox app its own actions in the Shortcuts app, default 0).
+# Careful: an action that starts the sandbox app does not set CLIPKNOT_SANDBOX_DIR, so that
+# instance opens the real data. Run such actions only while the sandbox is running.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -46,7 +49,8 @@ case "${1:-}" in
       rm -rf "$data"
     fi
     mkdir -p "$root"
-    APP_PATH="$app" BUNDLE_ID="$bundle_id" CODESIGN_IDENTITY=- ./scripts/bundle-app.sh
+    APP_PATH="$app" BUNDLE_ID="$bundle_id" CODESIGN_IDENTITY=- \
+      APP_INTENTS="${SANDBOX_APP_INTENTS:-0}" REQUIRE_APP_INTENTS= ./scripts/bundle-app.sh
     open -n "$app" --env CLIPKNOT_SANDBOX_DIR="$data"
     ;;
   stop)

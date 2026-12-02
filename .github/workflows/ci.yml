@@ -24,3 +24,15 @@ jobs:
       # Serial, so a heavy import test cannot slow down a test that asserts a latency budget.
       - name: Test (release, enforces timing budgets)
         run: ./scripts/test.sh -c release -Xswiftc -enable-testing --no-parallel
+      # With its own bundle identifier, so a local runner never confuses this bundle with the
+      # installed app. The release runner is GitHub-hosted, so there the metadata is required.
+      - name: Bundle the app and check the App Intents metadata
+        env:
+          APP_PATH: build/ci/ClipKnot.app
+          BUNDLE_ID: li.wuermli.clipknot.ci
+          CODESIGN_IDENTITY: "-"
+          REQUIRE_APP_INTENTS: ${{ runner.environment == 'github-hosted' && '1' || '' }}
+        run: ./scripts/bundle-app.sh
+      - name: Remove the bundle
+        if: always()
+        run: rm -rf build/ci

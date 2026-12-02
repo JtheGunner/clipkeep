@@ -13,11 +13,42 @@
 #                      ./scripts/create-signing-identity.sh has created it, else "-" (ad hoc).
 #                      An ad-hoc signature changes with every build, so macOS asks for the
 #                      Keychain approval and the privacy grants again after each one.
+#   APP_INTENTS        0 leaves out the App Intents metadata, so the bundle offers no actions to
+#                      the Shortcuts app (default 1)
+#   REQUIRE_APP_INTENTS
+#                      non-empty: fail instead of building a bundle without that metadata
+#
+# The metadata is written by appintentsmetadataprocessor, which ships with Xcode only. Without it
+# the build continues with a notice. See docs/app-intents-spike.md.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-swift build -c release
+
+processor=""
+xcode_build=""
+if [[ "${APP_INTENTS:-1}" != 0 ]]; then
+  if ! processor="$(xcrun --find appintentsmetadataprocessor 2>/dev/null)" ||
+    ! xcode_build="$(xcodebuild -version 2>/dev/null | awk '/^Build version/ {print $3}')" ||
+    [[ -z "$xcode_build" ]]; then
+    processor=""
+    echo "Notice: Xcode is not available, so this build has no actions for the Shortcuts app." >&2
+  fi
+fi
+if [[ -z "$processor" && -n "${REQUIRE_APP_INTENTS:-}" ]]; then
+  echo "The App Intents metadata is required, but it cannot be generated." >&2
+  exit 1
+fi
+
 bin_dir="$(swift build -c release --show-bin-path)"
+# The processor reads the constant values the compiler gathers. The "swiftbuild" build system
+# (output below out/Products) emits them by itself, the older native one only when asked.
+swift_flags=()
+if [[ -n "$processor" && "$bin_dir" != */out/Products/* ]]; then
+  swift_flags=(-Xswiftc -emit-const-values
+    -Xswiftc -Xfrontend -Xswiftc -const-gather-protocols-file
+    -Xswiftc -Xfrontend -Xswiftc "$PWD/Resources/appintents-const-protocols.json")
+fi
+swift build -c release ${swift_flags[@]+"${swift_flags[@]}"}
 app="${APP_PATH:-build/ClipKnot.app}"
 bundle_id="${BUNDLE_ID:-li.wuermli.clipknot}"
 version="${VERSION:-0.1.0}"
@@ -63,6 +94,38 @@ resources="$app/Contents/Resources"
 mkdir -p "$resources"
 cp assets/logo/clipknot.icns "$resources/ClipKnot.icns"
 cp assets/logo/png/clipknot-menubar.png assets/logo/png/clipknot-menubar@2x.png "$resources/"
+
+# The metadata of the Shortcuts actions. It is a resource of the bundle, so it goes in before
+# signing.
+if [[ -n "$processor" ]]; then
+  arch="$(uname -m)"
+  if [[ "$bin_dir" == */out/Products/* ]]; then
+    const_values="$(find "${bin_dir%/Products/*}/Intermediates.noindex" \
+      -path "*/Release/*/Objects-normal/$arch/ClipKnot-primary.swiftconstvalues")"
+  else
+    const_values="$bin_dir/ClipKnot.build/ClipKnot.swiftconstvalues"
+  fi
+  if [[ ! -s "$const_values" ]]; then
+    echo "The build left no constant values for the ClipKnot module." >&2
+    exit 1
+  fi
+  lists="$(mktemp -d)"
+  trap 'rm -rf "$lists"' EXIT
+  find "$PWD/Sources/ClipKnot" -name '*.swift' | sort > "$lists/sources"
+  echo "$const_values" > "$lists/const-values"
+  "$processor" \
+    --output "$resources" \
+    --toolchain-dir "${processor%/usr/bin/*}" \
+    --module-name ClipKnot \
+    --sdk-root "$(xcrun --sdk macosx --show-sdk-path)" \
+    --xcode-version "$xcode_build" \
+    --platform-family macOS \
+    --deployment-target 14.0 \
+    --target-triple "$arch-apple-macos14.0" \
+    --source-file-list "$lists/sources" \
+    --swift-const-vals-list "$lists/const-values"
+fi
+
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -101,6 +164,16 @@ done
 if [[ ! -x "$helper" ]]; then
   echo "The bundle is missing an executable Contents/Helpers/clipknot." >&2
   exit 1
+fi
+# The processor also succeeds when it finds nothing, so look for every action.
+if [[ -n "$processor" ]]; then
+  for action in SearchEntriesIntent ReadEntryIntent AddTextIntent CopyEntryIntent; do
+    if ! plutil -extract "actions.$action" json -o /dev/null \
+      "$resources/Metadata.appintents/extract.actionsdata"; then
+      echo "The App Intents metadata is missing the action $action." >&2
+      exit 1
+    fi
+  done
 fi
 codesign --verify --deep --strict "$app"
 echo "Built $app (signed with: $identity)"
