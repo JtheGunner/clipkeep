@@ -79,20 +79,20 @@ struct AreaTableLayoutTests {
         #expect(narrow[0] < wide[0])
     }
 
-    /// A layout stored while the presets still had smaller minimums needs no new storage key.
+    /// A layout stored while the presets still had smaller minimums needs no new storage key: its
+    /// widths are applied, and one below a new minimum is raised to it. The window is narrow
+    /// enough that a table without this layout shares the width differently.
     @Test func aStoredNarrowLayoutGetsTheNewMinimums() throws {
         let stored = """
             {"perColumnState":[
-            {"base":{"explicit":{"_0":"name"}}},{"currentWidth":75,"visibility":{"automatic":{}}},
+            {"base":{"explicit":{"_0":"name"}}},{"currentWidth":150,"visibility":{"automatic":{}}},
             {"base":{"explicit":{"_0":"date"}}},{"currentWidth":112,"visibility":{"automatic":{}}},
             {"base":{"explicit":{"_0":"content"}}},{"currentWidth":300,"visibility":{"automatic":{}}}
             ]}
             """
         let customization = try JSONDecoder().decode(
             TableColumnCustomization<LayoutRow>.self, from: Data(stored.utf8))
-        let hosted = try HostedTable(width: 700, customization: customization)
-        let widths = Array(hosted.widths.dropFirst())
-        #expect(widths.count == others.count)
-        #expect(zip(widths, others).allSatisfy { $0 >= $1 })
+        let hosted = try HostedTable(width: 500, customization: customization)
+        #expect(hosted.widths == [300, 150, AreaColumnWidth.absoluteDate.bounds.min])
     }
 }
