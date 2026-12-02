@@ -38,6 +38,10 @@ struct AreaEmptyState: View, Equatable {
         title: "Keine Einträge", systemImage: "tray",
         description: "Kopiere etwas, dann erscheint es hier.")
 
+    static let pasteboardEntries = AreaEmptyState(
+        title: "Keine Einträge", systemImage: "tray",
+        description: "Füge Einträge in der Zwischenablage über „Pasteboard“ hinzu.")
+
     static let templates = AreaEmptyState(
         title: "Keine Templates", systemImage: "doc.text",
         description: "Lege oben das erste Template an.")

@@ -53,8 +53,33 @@ struct EntryPreviewView: View {
     }
 }
 
-/// The first column of a clipboard row: the type icon, or the swatch or thumbnail of a colour or
-/// image, and the title. Showing the last row asks the model for the next page.
+/// What stands in front of an entry's title in a table: the type icon, or the swatch or thumbnail
+/// of a colour or image. The clipboard and the pasteboards both use it.
+struct EntryLeadingView: View {
+    let contentID: Int64
+    let kind: String
+    let preview: EntryPreview
+    let thumbnail: @MainActor (Int64, Int) async -> Thumbnail?
+    var onPixelSize: (PixelSize?) -> Void = { _ in }
+
+    var body: some View {
+        Group {
+            if preview == .none {
+                Image(systemName: ClipboardRow.symbolName(for: kind))
+                    .foregroundStyle(AreaTone.color(for: ContentKind(rawValue: kind) ?? .text))
+            } else {
+                EntryPreviewView(
+                    thumbnail: thumbnail, preview: preview, contentID: contentID,
+                    maxPixel: Int(EntryRowMetrics.iconSide) * 2, onPixelSize: onPixelSize)
+            }
+        }
+        .frame(width: EntryRowMetrics.iconSide, height: EntryRowMetrics.iconSide)
+        .help(ClipboardRow.typeName(for: kind))
+    }
+}
+
+/// The first column of a clipboard row: the leading view, the title and the line under it.
+/// Showing the last row asks the model for the next page.
 struct ClipboardContentCell: View {
     let model: ClipboardModel
     let entry: EntryRow
@@ -66,27 +91,13 @@ struct ClipboardContentCell: View {
             subtitle: ClipboardModel.detailLine(
                 of: row, imageSize: model.imagePixelSizes[row.contentID])
         ) {
-            leading(of: row)
-                .frame(width: EntryRowMetrics.iconSide, height: EntryRowMetrics.iconSide)
+            EntryLeadingView(
+                contentID: row.contentID, kind: row.kindName, preview: row.preview,
+                thumbnail: { await model.thumbnail(contentID: $0, maxPixel: $1) },
+                onPixelSize: { model.setPixelSize($0, for: row.contentID) })
         }
         .onAppear {
             if entry.id == model.rows.last?.id { model.loadMoreEntries() }
-        }
-    }
-
-    @ViewBuilder private func leading(of row: ClipboardRow) -> some View {
-        if row.preview == .none {
-            Image(systemName: row.symbolName)
-                .foregroundStyle(AreaTone.color(for: row.contentKind))
-                .help(row.typeName)
-        } else {
-            EntryPreviewView(
-                thumbnail: { await model.thumbnail(contentID: $0, maxPixel: $1) },
-                preview: row.preview, contentID: row.contentID,
-                maxPixel: Int(EntryRowMetrics.iconSide) * 2,
-                onPixelSize: { model.setPixelSize($0, for: row.contentID) }
-            )
-            .help(row.typeName)
         }
     }
 }

@@ -94,16 +94,6 @@ struct SplitLayoutTests {
 }
 
 @MainActor
-@Suite("Pasteboard list rows")
-struct PasteboardCountLabelTests {
-    @Test func theLabelNamesTheNumberOfEntries() {
-        #expect(PasteboardsModel.countLabel(0) == "Keine Einträge")
-        #expect(PasteboardsModel.countLabel(1) == "1 Eintrag")
-        #expect(PasteboardsModel.countLabel(7) == "7 Einträge")
-    }
-}
-
-@MainActor
 @Suite("Area list")
 struct AreaListTests {
     @Test func theDotFitsTheLeadingSquare() {

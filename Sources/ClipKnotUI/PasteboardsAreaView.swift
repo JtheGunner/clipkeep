@@ -7,6 +7,10 @@ struct PasteboardsAreaView: View {
     @State private var request: Request?
     /// The pasteboard the open confirmation is about; nil while no deletion is asked.
     @State private var pendingDeletion: NamedPasteboard?
+    /// The entry selected in the lower table.
+    @State private var selectedEntryID: Int64?
+
+    private typealias BoardSort = AreaTableSort<NamedPasteboard, PasteboardSortKey>
 
     /// What the open sheet asks for.
     private enum Request: Identifiable {
@@ -84,9 +88,11 @@ struct PasteboardsAreaView: View {
         AreaTable(
             area: "pasteboards", rows: model.visibleBoards,
             selection: Binding(get: { model.selectedID }, set: { model.selectFromList($0) }),
+            defaultSort: BoardSort(key: .name),
             empty: .searched(
                 total: model.boards.count, visible: model.visibleBoards.count,
                 usual: .pasteboards),
+            onSort: { model.setSort($0.key, ascending: $0.order == .forward) },
             onDelete: askToDeleteSelected,
             onOpen: { _ in },
             menu: { id in
@@ -100,16 +106,21 @@ struct PasteboardsAreaView: View {
                 }
             },
             columns: {
-                TableColumn("Pasteboard") { board in
-                    AreaPrimaryCell(
-                        leading: .symbol("rectangle.stack"), title: board.name,
-                        subtitle: PasteboardsModel.countLabel(board.entryCount))
+                TableColumn("Pasteboard", sortUsing: BoardSort(key: .name)) { board in
+                    AreaPrimaryCell(leading: .symbol("rectangle.stack"), title: board.name)
                 }
                 .disabledCustomizationBehavior(.visibility)
                 .customizationID("title")
-                TableColumn("Angelegt") { AreaDateCell(date: $0.createdAt, style: .absolute) }
-                    .width(.absoluteDate)
-                    .customizationID("created")
+                TableColumn("Einträge", sortUsing: BoardSort(key: .entries, order: .reverse)) {
+                    AreaCountCell(count: $0.entryCount, style: .times)
+                }
+                .width(.total)
+                .customizationID("entries")
+                TableColumn("Angelegt", sortUsing: BoardSort(key: .created, order: .reverse)) {
+                    AreaDateCell(date: $0.createdAt, style: .absolute)
+                }
+                .width(.absoluteDate)
+                .customizationID("created")
                 TableColumn("") { board in
                     AreaRowActionsCell {
                         EntryRowButton(title: "Umbenennen …", systemImage: "pencil") {
@@ -133,53 +144,67 @@ struct PasteboardsAreaView: View {
             ContentUnavailableView(
                 "Kein Pasteboard gewählt", systemImage: "rectangle.stack",
                 description: Text("Wähle oben ein Pasteboard."))
-        } else if model.entries.isEmpty {
-            ContentUnavailableView(
-                "Keine Einträge", systemImage: "tray",
-                description: Text("Füge Einträge in der Zwischenablage über „Pasteboard“ hinzu."))
         } else {
-            List(model.entries, id: \.contentID) { entry in
-                EntryRowLayout(minHeight: EntryRowMetrics.singleLineRowHeight) {
-                    entryIcon(entry)
-                } content: {
-                    Text(PasteboardsModel.title(of: entry.text)).lineLimit(1)
-                    Spacer()
-                    if let shortcut = entry.shortcut {
-                        Text(shortcut)
-                            .font(AreaFont.codeLabel)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(AreaColor.chip.color, in: Capsule())
-                    }
-                }
-                .contextMenu {
-                    EntryMenuButton(title: "Kürzel festlegen …", systemImage: "command") {
-                        open(.shortcut(contentID: entry.contentID))
-                    }
-                    if entry.shortcut != nil {
-                        EntryMenuButton(title: "Kürzel entfernen", systemImage: "xmark.circle") {
-                            model.clearShortcut(for: entry.contentID)
+            AreaTable(
+                area: "pasteboard-entries", rows: model.entries,
+                selection: $selectedEntryID, empty: .pasteboardEntries,
+                onOpen: { _ in },
+                menu: { contentID in
+                    if let entry = model.entries.first(where: { $0.contentID == contentID }) {
+                        EntryMenuButton(title: "Kürzel festlegen …", systemImage: "command") {
+                            open(.shortcut(contentID: entry.contentID))
+                        }
+                        if entry.shortcut != nil {
+                            EntryMenuButton(
+                                title: "Kürzel entfernen", systemImage: "xmark.circle"
+                            ) {
+                                model.clearShortcut(for: entry.contentID)
+                            }
+                        }
+                        EntryDeleteMenuButton("Aus Pasteboard entfernen") {
+                            model.removeEntry(entry.contentID)
                         }
                     }
-                    EntryDeleteMenuButton("Aus Pasteboard entfernen") {
-                        model.removeEntry(entry.contentID)
+                },
+                columns: {
+                    TableColumn("Inhalt") { entry in
+                        AreaPrimaryLayout(
+                            hasLeading: true, title: PasteboardsModel.title(of: entry.text),
+                            subtitle: PasteboardsModel.detailLine(
+                                of: entry, imageSize: model.imagePixelSizes[entry.contentID])
+                        ) {
+                            EntryLeadingView(
+                                contentID: entry.contentID, kind: entry.kind,
+                                preview: EntryPreview(kind: entry.kind, text: entry.text),
+                                thumbnail: model.thumbnailLoader,
+                                onPixelSize: { model.setPixelSize($0, for: entry.contentID) })
+                        }
                     }
-                }
-            }
-        }
-    }
-
-    /// The type icon, or the colour swatch or image thumbnail, like a row of the clipboard list.
-    @ViewBuilder private func entryIcon(_ entry: PasteboardEntry) -> some View {
-        let preview = EntryPreview(kind: entry.kind, text: entry.text)
-        if preview == .none {
-            Image(systemName: ClipboardRow.symbolName(for: entry.kind))
-                .foregroundStyle(AreaTone.color(for: ContentKind(rawValue: entry.kind) ?? .text))
-        } else {
-            EntryPreviewView(
-                thumbnail: model.thumbnailLoader, preview: preview, contentID: entry.contentID,
-                maxPixel: Int(EntryRowMetrics.iconSide) * 2
-            )
+                    .width(min: 200, ideal: 340)
+                    .disabledCustomizationBehavior(.visibility)
+                    .customizationID("content")
+                    TableColumn("Entität") { entry in
+                        ClipboardEntityCell(entity: model.entities[entry.contentID])
+                    }
+                    .width(.name)
+                    .customizationID("entity")
+                    TableColumn("Kürzel") { entry in
+                        if let shortcut = entry.shortcut {
+                            Text(shortcut)
+                                .font(AreaFont.codeLabel)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(AreaColor.chip.color, in: Capsule())
+                        }
+                    }
+                    .width(.name)
+                    .customizationID("shortcut")
+                    TableColumn("Hinzugefügt") {
+                        AreaDateCell(date: $0.addedAt, style: .absolute)
+                    }
+                    .width(.absoluteDate)
+                    .customizationID("added")
+                })
         }
     }
 
