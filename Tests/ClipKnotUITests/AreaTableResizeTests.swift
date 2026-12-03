@@ -233,7 +233,7 @@ private struct HostedRoot: View {
 @MainActor
 @Suite("Area table resizing", .serialized)
 struct AreaTableResizeTests {
-    private func withArea(_ body: (String) async throws -> Void) async throws {
+    private func withArea(_ body: @MainActor (String) async throws -> Void) async throws {
         let area = "resizeTests-\(UUID().uuidString)"
         defer {
             for setting in [AreaTableStore.Setting.sort, .columns] {
