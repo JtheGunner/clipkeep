@@ -7,8 +7,9 @@ import SwiftUI
 /// table. A stored width of a wider window makes them overflow, and from then on no column gives
 /// way and the last ones stay out of sight. So this turns the system's autoresizing off on the
 /// `NSTableView` behind the table and sizes the content column itself, when the table appears and
-/// whenever its visible width changes. A column resized by hand keeps its width; only when the
-/// content column cannot make enough room does it give up width above its minimum.
+/// whenever its visible width or its set of shown columns changes. A column resized by hand keeps
+/// its width; only when the content column cannot make enough room does it give up width above
+/// its minimum.
 ///
 /// The visible width is not the width of the clip view: next to the sidebar of the main window the
 /// system lays the scroll view under that sidebar and covers the difference with a content inset.
@@ -32,7 +33,9 @@ extension View {
 private final class ColumnFitProbe: NSView {
     private var table: NSTableView?
     private var observers: [NSObjectProtocol] = []
-    private var fittedWidth: CGFloat = 0
+    private var visibilityObservations: [NSKeyValueObservation] = []
+    /// What the columns were last fitted to: the visible width and the shown columns.
+    private var fitted: (width: CGFloat, shown: IndexSet)?
     private var attachScheduled = false
 
     override func viewDidMoveToWindow() {
@@ -86,14 +89,21 @@ private final class ColumnFitProbe: NSView {
                 [weak self] _ in MainActor.assumeIsolated { self?.scheduleFit() }
             }
         }
+        // The header menu shows and hides columns without changing the width of the table.
+        visibilityObservations = found.tableColumns.map { column in
+            column.observe(\.isHidden) { [weak self] _, _ in
+                MainActor.assumeIsolated { self?.scheduleFit() }
+            }
+        }
         scheduleFit()
     }
 
     private func detach() {
         for observer in observers { NotificationCenter.default.removeObserver(observer) }
         observers = []
+        visibilityObservations = []
         table = nil
-        fittedWidth = 0
+        fitted = nil
     }
 
     /// Fits after the current layout pass, so the columns are not changed in the middle of it.
@@ -107,13 +117,14 @@ private final class ColumnFitProbe: NSView {
     private func fit() {
         guard let table, let clip = table.enclosingScrollView?.contentView else { return }
         let width = clip.bounds.width - clip.contentInsets.left - clip.contentInsets.right
-        guard width > 0, width != fittedWidth else { return }
-        let shown = table.tableColumns.indices.filter { !table.tableColumns[$0].isHidden }
+        let shown = IndexSet(
+            table.tableColumns.indices.filter { !table.tableColumns[$0].isHidden })
+        guard width > 0, width != fitted?.width || shown != fitted?.shown else { return }
         let columns = shown.map { table.tableColumns[$0] }
         guard let first = shown.first, let last = shown.last,
             let content = columns.max(by: { $0.maxWidth < $1.maxWidth })
         else { return }
-        fittedWidth = width
+        fitted = (width, shown)
         // The inset before the first column is also the one after the last.
         let used = table.rect(ofColumn: last).maxX + table.rect(ofColumn: first).minX
         let wanted = content.width + width - used

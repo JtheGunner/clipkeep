@@ -168,6 +168,19 @@ private struct HostedRoot: View {
         try await settle()
     }
 
+    /// Shows or hides a column by choosing it in the menu of the table header.
+    func toggleColumn(titled title: String) async throws {
+        let header = try #require(table.headerView)
+        let rightClick = try #require(
+            NSEvent.mouseEvent(
+                with: .rightMouseDown, location: header.convert(NSPoint.zero, to: nil),
+                modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil,
+                eventNumber: 0, clickCount: 1, pressure: 1))
+        let menu = try #require(header.menu(for: rightClick))
+        menu.performActionForItem(at: try #require(menu.items.firstIndex { $0.title == title }))
+        try await settle()
+    }
+
     func show(rowCount: Int) async throws {
         host.rootView.table.rowCount = rowCount
         try await settle()
@@ -352,6 +365,29 @@ struct AreaTableResizeTests {
             try await hosted.resize(to: 900)
             expectFitted(hosted, set: .notes)
             #expect(hosted.otherWidths[1] == 128)
+        }
+    }
+
+    /// The topic column of the snippets is hidden until the user picks it in the header menu.
+    @Test func aShownOrHiddenColumnIsFittedAtOnce() async throws {
+        try await withArea { area in
+            let hosted = try await HostedAreaTable(set: .snippets, area: area, width: 1200)
+            let before = hosted.contentWidth
+
+            try await hosted.toggleColumn(titled: "Thema")
+            #expect(!hosted.table.tableColumns[3].isHidden)
+            #expect(hosted.usedWidth == hosted.visibleWidth)
+            #expect(hosted.contentWidth < before)
+
+            try await hosted.toggleColumn(titled: "Thema")
+            #expect(hosted.table.tableColumns[3].isHidden)
+            #expect(hosted.usedWidth == hosted.visibleWidth)
+            #expect(hosted.contentWidth == before)
+
+            try await hosted.toggleColumn(titled: "Varianten")
+            #expect(hosted.table.tableColumns[1].isHidden)
+            #expect(hosted.usedWidth == hosted.visibleWidth)
+            #expect(hosted.contentWidth > before)
         }
     }
 
