@@ -35,5 +35,5 @@ extension HelpTexts {
     }
 
     static let scriptInterface =
-        "Mit dem Befehl „clipknot“ im Terminal oder in Skripten durchsuchst und liest du deine Zwischenablage-Historie, kopierst Einträge in die Zwischenablage und legst neue an. ClipKnot muss dafür laufen."
+        "Mit dem Befehl „clipknot“ im Terminal oder in Skripten durchsuchst und liest du deine Zwischenablage-Historie, kopierst Einträge in die Zwischenablage und legst neue an. ClipKnot muss dafür laufen. Derselbe Schalter gilt für die ClipKnot-Aktionen in der Kurzbefehle-App; für sie startet macOS ClipKnot bei Bedarf."
 }

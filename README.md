@@ -48,7 +48,7 @@ Everything stays on your Mac. There is no cloud, no account and no AI at runtime
 | 📥 | Import | Split a text file into entries, dated by its date headings (the Import section of the Settings area); an import can be deleted again there, with undo |
 | 📤 | Export | A session, a topic or a day as Markdown (clipboard area); all data from the Settings area as a backup ClipKnot can import again (`.clipknot-backup`, with images and formatted notes), as JSON, or as CSV (one file per module). Parked secrets and detected secrets are never exported; a backup merges into existing data and importing it twice adds nothing. CSV cells that start with `=`, `+`, `-` or `@` get a leading apostrophe so spreadsheets do not run them |
 | 🧩 | Modules | Snippets, Notes, Pasteboards and Templates can be switched off in the Settings area. A switched-off module leaves the sidebar, the menus, the palette and the shortcut list, and snippet collection stops; its data stays and returns when the module is switched on again |
-| 💻 | Scripting | The `clipknot` command searches, reads and adds clipboard history entries from the terminal and from scripts. Off by default; see [Scripting](#-scripting) |
+| 💻 | Scripting | The `clipknot` command searches, reads and adds clipboard history entries from the terminal and from scripts, and the Shortcuts app gets matching actions. Off by default; see [Scripting](#-scripting) |
 | 🧹 | Upkeep | Sessions, topics and ranking are maintained in the background |
 
 ---
@@ -120,11 +120,29 @@ clipknot copy 1234
 
 Set `CLIPKNOT_SOCKET` to an absolute path to use a different socket than the default one in `~/Library/Application Support/ClipKnot/run/`.
 
+### Shortcuts app
+
+ClipKnot offers four actions to the Shortcuts app (Kurzbefehle), so a shortcut needs no "Run Shell Script" step:
+
+| | Action | Input | Result |
+|---|---|---|---|
+| 🔎 | Zwischenablage durchsuchen | Search text, maximum count (default 20, at most 100) | A list of entries, each with ID, kind, copy date and a preview of up to 200 characters |
+| 📄 | Eintrag lesen | ID, optional filter name | The text |
+| ➕ | Eintrag hinzufügen | Text | The ID of the new entry, or of the existing one for a duplicate |
+| 📋 | Eintrag kopieren | ID, optional filter name | None; the text is on the clipboard |
+
+- **Same switch, same rules.** The actions are always listed, but each run fails with a fixed message while "Skript-Schnittstelle aktivieren" is off. Secrets are never handed out, exactly as for the `clipknot` command. A filter name has to match exactly.
+- **Refusals are errors.** `clipknot add` prints `not stored: <reason>` and succeeds; the action fails instead when a text is not stored.
+- **The app need not be running.** macOS then starts ClipKnot in the background, without a window, and **clipboard capture starts with it**. This differs from the command line, which exits with code 3. If the database does not open within 15 seconds, the action fails.
+
+> [!NOTE]
+> The actions need a build made with Xcode installed, as the releases are. A build with only the Command Line Tools has no actions; "Run Shell Script" with `clipknot` remains the way there. See [`docs/app-intents-spike.md`](docs/app-intents-spike.md).
+
 ---
 
 ## 🛠️ Build and run
 
-Requirements: macOS 14 or newer and the Xcode Command Line Tools (full Xcode is not needed).
+Requirements: macOS 14 or newer and the Xcode Command Line Tools. Full Xcode is only needed for the actions of the [Shortcuts app](#shortcuts-app), and therefore for `./scripts/release.sh`.
 
 ```bash
 swift build                 # debug build
@@ -226,7 +244,7 @@ The two key errors show a short menu line ("Aufzeichnung inaktiv: Schlüssel pas
 ## 🔒 Privacy
 
 - **Local only.** ClipKnot makes no network connections and uses no AI model.
-- **Scripting interface, off by default.** While "Skript-Schnittstelle aktivieren" is on, every program that runs under your macOS user account can read the non-secret clipboard history and add entries through the socket. Secrets are never handed out: entries marked as secret or flagged by the secret detector cannot be read or copied, and search leaves flagged entries out. In plain output, control characters are written as escapes such as `\x1B` (on a terminal, also in `get` text), so a copied entry cannot drive your terminal; JSON output uses the standard JSON string escapes. The socket is a local file (directory mode 0700, socket 0600) and is removed when the switch goes off or the app quits; the interface makes no network connection.
+- **Scripting interface, off by default.** While "Skript-Schnittstelle aktivieren" is on, every program that runs under your macOS user account can read the non-secret clipboard history and add entries through the socket, and your shortcuts can do the same through the ClipKnot actions. Secrets are never handed out: entries marked as secret or flagged by the secret detector cannot be read or copied, and search leaves flagged entries out. In plain output, control characters are written as escapes such as `\x1B` (on a terminal, also in `get` text), so a copied entry cannot drive your terminal; JSON output uses the standard JSON string escapes. The socket is a local file (directory mode 0700, socket 0600) and is removed when the switch goes off or the app quits; the interface makes no network connection.
 - **Encrypted clipboard history.** The database is SQLCipher-encrypted at `~/Library/Application Support/ClipKnot/clipknot.db`. Its key is stored in the macOS Keychain.
 - **Secrets are parked.** Passwords, tokens and keys that ClipKnot recognises are stored in the Keychain; the database only holds a placeholder and a fingerprint for duplicate detection.
 - **Optional Bitwarden transfer.** If the `bw` command-line client is installed, a parked secret can be handed to your Bitwarden vault. If it is missing and Homebrew is available, the Bitwarden section of the Settings area offers to install it.

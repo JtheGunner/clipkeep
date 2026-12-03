@@ -22,7 +22,7 @@ Never paste real clipboard contents, tokens or passwords into an issue.
 
 ## Local development
 
-Requirements: macOS 14 or newer and the Xcode Command Line Tools (full Xcode is not needed).
+Requirements: macOS 14 or newer and the Xcode Command Line Tools. Full Xcode is only needed for the actions of the Shortcuts app (a bundle built without it has none), and therefore for `./scripts/release.sh`.
 
 ```bash
 swift build                 # debug build
