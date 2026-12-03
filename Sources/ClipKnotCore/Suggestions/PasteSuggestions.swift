@@ -1,7 +1,7 @@
 import Foundation
 
-/// The palette's side of the next-paste suggestions: the rows shown first when it opens, and the
-/// log of what was pasted where that feeds them. Both do nothing while the user has switched
+/// The palette's side of the next-paste suggestions: the rows its suggestion mode shows first, and
+/// the log of what was pasted where that feeds them. Both do nothing while the user has switched
 /// the suggestions off, so no paste is logged then.
 public struct PasteSuggestions: Sendable {
     private let database: Database

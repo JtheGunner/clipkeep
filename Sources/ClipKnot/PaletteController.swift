@@ -5,10 +5,15 @@ import os
 /// What the palette searches.
 enum PaletteMode {
     case clipboard
+    /// Suggested, pinned and starred clipboard history entries.
+    case suggestions
     case snippets
     case templates
     /// The paste queue, in paste order.
     case queue
+
+    /// Whether the rows are clipboard history entries, whose ids can be looked up as such.
+    var showsClipboardEntries: Bool { self == .clipboard || self == .suggestions }
 }
 
 /// The rounded bar behind the palette's search field. Its fill is resolved in `updateLayer`, so it
@@ -39,8 +44,8 @@ private final class PalettePanel: NSPanel {
 }
 
 /// The floating search palette: type to search, arrows to choose, Return to paste, Esc to close,
-/// Tab to switch between clipboard history, snippets and the paste queue, Command+Return to queue an
-/// entry, Command+Delete to delete a snippet or remove a queued entry.
+/// Tab to switch between clipboard history, suggestions, snippets, templates and the paste queue,
+/// Command+Return to queue an entry, Command+Delete to delete a snippet or remove a queued entry.
 @MainActor
 final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSource,
     NSTableViewDelegate, NSWindowDelegate
@@ -52,6 +57,7 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
     private static let visibleRows: CGFloat = 8
 
     private let clipboard: any PaletteSource
+    private let suggested: SuggestionPaletteSearch
     private let snippets: any PaletteSource
     private let templates: any PaletteSource
     private let queueRows: any PaletteSource
@@ -77,7 +83,9 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
     private var rows: [PaletteRow] = []
     private(set) var mode: PaletteMode = .clipboard
     /// The modes in Tab order, which is also the order of the switcher segments.
-    private static let modeOrder: [PaletteMode] = [.clipboard, .snippets, .templates, .queue]
+    private static let modeOrder: [PaletteMode] = [
+        .clipboard, .suggestions, .snippets, .templates, .queue,
+    ]
     /// What the switcher currently shows.
     private var switcherState: PaletteSwitcher<PaletteMode> = PaletteSwitcher(
         order: [], active: .clipboard, isAvailable: { _ in true })
@@ -87,7 +95,7 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
     var customFilters: () -> [CustomFilter] = { [] }
 
     init(
-        clipboard: any PaletteSource, snippets: any PaletteSource, templates: any PaletteSource,
+        clipboard: PaletteSearch, snippets: any PaletteSource, templates: any PaletteSource,
         queue: PasteQueue,
         deleteSnippet: @escaping (Int64) throws -> Void,
         pasteControl: PasteControl, suggestions: PasteSuggestions? = nil,
@@ -98,6 +106,10 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
             writer: OwnCopyWriter(), system: SystemPaste())
     ) {
         self.clipboard = clipboard
+        suggested = SuggestionPaletteSearch(search: clipboard, suggestions: suggestions) { error in
+            Self.logger.error(
+                "Suggestions failed: \(String(describing: error), privacy: .public)")
+        }
         self.snippets = snippets
         self.templates = templates
         self.queue = queue
@@ -303,6 +315,7 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
     private static func placeholder(for mode: PaletteMode) -> String {
         switch mode {
         case .clipboard: "Zwischenablage durchsuchen … (@Pasteboard filtert)"
+        case .suggestions: "Vorschläge (Tippen durchsucht die Zwischenablage)"
         case .snippets: "Snippets durchsuchen …"
         case .templates: "Templates durchsuchen …"
         case .queue: "Warteschlange (⌥↑ ⌥↓ umordnen, ⌘⌫ entfernen)"
@@ -312,6 +325,7 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
     private static func title(for mode: PaletteMode) -> String {
         switch mode {
         case .clipboard: "Zwischenablage"
+        case .suggestions: "Vorschläge"
         case .snippets: "Snippets"
         case .templates: "Templates"
         case .queue: "Warteschlange"
@@ -344,8 +358,8 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
         panel.makeFirstResponder(field)
     }
 
-    /// Cycles clipboard history, snippets, templates and queue. The query stays, so the same words search the
-    /// next source (the queue ignores it).
+    /// Cycles clipboard history, suggestions, snippets, templates and queue. The query stays, so the
+    /// same words search the next source (the queue ignores it).
     private func switchMode() {
         let order = Self.modeOrder
         let start = order.firstIndex(of: mode) ?? 0
@@ -370,6 +384,7 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
         let source: any PaletteSource =
             switch mode {
             case .clipboard: clipboard
+            case .suggestions: suggested.targeting(pasteTarget?.bundleID)
             case .snippets: snippets
             case .templates: templates
             case .queue: queueRows
@@ -380,30 +395,12 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
             Self.logger.error("Search failed: \(String(describing: error), privacy: .public)")
             rows = []
         }
-        if mode == .clipboard, query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            let suggested = suggestedRows(now: now)
-            let suggestedIDs = Set(suggested.map(\.contentID))
-            rows = suggested + rows.filter { !suggestedIDs.contains($0.contentID) }
-        }
         imagePreview.hide()
         table.reloadData()
         if !rows.isEmpty {
             table.selectRowIndexes([min(index, rows.count - 1)], byExtendingSelection: false)
         }
         if panel.isVisible { resizePanel() }
-    }
-
-    /// The entries to paste next, shown above the list when the palette opens. A failure only
-    /// costs the suggestions, never the list.
-    private func suggestedRows(now: Date) -> [PaletteRow] {
-        guard let suggestions else { return [] }
-        do {
-            return try suggestions.rows(targetBundleID: pasteTarget?.bundleID, now: now)
-        } catch {
-            Self.logger.error(
-                "Suggestions failed: \(String(describing: error), privacy: .public)")
-            return []
-        }
     }
 
     func controlTextDidChange(_ notification: Notification) {
@@ -446,7 +443,7 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
         let row = rows[index]
         let target = pasteTarget
         let restorePrevious = pasteControl.restoresClipboard
-        let loggedID = mode == .clipboard ? rows[index].contentID : nil
+        let loggedID = mode.showsClipboardEntries ? row.contentID : nil
         if row.isImage {
             // An image row's text is only its label, so the stored image is pasted instead. The
             // palette stays open when the image cannot be read.
@@ -491,15 +488,15 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
         }
     }
 
-    /// The text of a clipboard history row with the formatting it was copied with. Rows of the other modes
-    /// carry ids of snippets, templates or queue places, which must never be looked up as
-    /// entries, and a filter changes the text, so formatting would no longer match it.
+    /// The text of a clipboard history row with the formatting it was copied with. Rows of the
+    /// snippet, template and queue modes carry ids that must never be looked up as entries, and a
+    /// filter changes the text, so formatting would no longer match it.
     private func pastedContent(
         of row: PaletteRow, text: String, filter: ((String) throws -> String)?
     )
         -> PasteContent
     {
-        guard mode == .clipboard, filter == nil else { return .text(text) }
+        guard mode.showsClipboardEntries, filter == nil else { return .text(text) }
         do {
             let flavours = try loadFlavours(row.contentID)
             return flavours.isEmpty ? .text(text) : .richText(text, flavours)
