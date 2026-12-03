@@ -239,15 +239,17 @@ private final class ProbingScriptClipboard: ScriptClipboard, @unchecked Sendable
     }
 
     @Test func actionFailsAtOnceWhenTheDatabaseCannotBeOpened() async {
-        // Half the timeout leaves room for a slow runner and still catches an action that waits.
-        let actions = ScriptActions(readinessTimeout: 600)
+        // A loaded CI runner can stall the debug test run for minutes (more than 300 s measured),
+        // so the bound is far above such a stall. An action that waits despite markUnavailable()
+        // takes the whole timeout, twice the bound, and still fails the test.
+        let actions = ScriptActions(readinessTimeout: 3600)
         actions.markUnavailable()
         let started = Date()
 
         let refusal = await error { _ = try await actions.search("", limit: 20) }
 
         #expect(refusal == .unavailable)
-        #expect(Date().timeIntervalSince(started) < 300)
+        #expect(Date().timeIntervalSince(started) < 1800)
     }
 
     @MainActor
