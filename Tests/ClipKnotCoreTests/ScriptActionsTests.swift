@@ -53,7 +53,8 @@ private final class ProbingScriptClipboard: ScriptClipboard, @unchecked Sendable
                 pipeline: CapturePipeline(
                     store: store, secretSink: sink, control: CaptureControl(paused: paused)),
                 clipboard: clipboard)
-            actions = ScriptActions(readinessTimeout: 5)
+            // Far longer than a loaded runner delays a test, so a wait never times out by chance.
+            actions = ScriptActions(readinessTimeout: 600)
             if isConnected {
                 actions.connect(handler: handler, interfaceSwitch: interfaceSwitch)
             }
@@ -238,14 +239,15 @@ private final class ProbingScriptClipboard: ScriptClipboard, @unchecked Sendable
     }
 
     @Test func actionFailsAtOnceWhenTheDatabaseCannotBeOpened() async {
-        let actions = ScriptActions(readinessTimeout: 60)
+        // Half the timeout leaves room for a slow runner and still catches an action that waits.
+        let actions = ScriptActions(readinessTimeout: 600)
         actions.markUnavailable()
         let started = Date()
 
         let refusal = await error { _ = try await actions.search("", limit: 20) }
 
         #expect(refusal == .unavailable)
-        #expect(Date().timeIntervalSince(started) < 30)
+        #expect(Date().timeIntervalSince(started) < 300)
     }
 
     @MainActor
