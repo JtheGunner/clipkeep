@@ -62,8 +62,10 @@ its title under or next to the symbol, like the buttons in a Finder window.
 
 Jobs run on local self-hosted runners for pull requests from this repository (Linux jobs on the
 Linux runner, macOS jobs on the macOS runners). Pull requests from forks and jobs that use secrets,
-such as the release, run on GitHub-hosted runners. Add new jobs the same way. See
-[`docs/ci-runner.md`](docs/ci-runner.md) for the runners and the `runs-on` expressions.
+such as the release, run on GitHub-hosted runners. The macOS build and test job additionally runs on
+`macos-15` for pull requests from this repository, with the compiler that `main` is built with. Add
+new jobs the same way. See [`docs/ci-runner.md`](docs/ci-runner.md) for the runners and the
+`runs-on` expressions.
 
 ## Code and language conventions
 
