@@ -84,7 +84,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         captureItem.target = self
         captureItem.action = #selector(showCaptureProblemDetail)
         pasteboardItem.target = self
-        pasteboardItem.action = #selector(openSettings)
+        pasteboardItem.action = #selector(openPermissionSettings)
 
         menu.addItem(.separator())
         let quit = NSMenuItem(
@@ -204,6 +204,11 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     @objc private func openSettings() {
         DispatchQueue.main.async { [mainWindow] in mainWindow.show(.settings) }
+    }
+
+    /// The clipboard access hint is explained under the system permissions of the general pane.
+    @objc private func openPermissionSettings() {
+        DispatchQueue.main.async { [mainWindow] in mainWindow.showSettings(.general) }
     }
 
     @objc private func togglePause() {

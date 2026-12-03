@@ -88,4 +88,23 @@ import Testing
         state.goBack(available: AppArea.allCases)
         #expect(state.selectedArea == .templates)
     }
+
+    @Test func theSettingsOpenOnTheGeneralPane() {
+        let defaults = Self.makeDefaults()
+        let state = MainWindowState(defaults: defaults)
+        #expect(state.selectedSettingsPane == .general)
+        #expect(defaults.object(forKey: MainWindowState.selectedSettingsPaneKey) == nil)
+    }
+
+    @Test func theSettingsPaneIsRestored() {
+        let defaults = Self.makeDefaults()
+        MainWindowState(defaults: defaults).selectedSettingsPane = .notes
+        #expect(MainWindowState(defaults: defaults).selectedSettingsPane == .notes)
+    }
+
+    @Test func anUnknownStoredSettingsPaneFallsBackToGeneral() {
+        let defaults = Self.makeDefaults()
+        defaults.set("future", forKey: MainWindowState.selectedSettingsPaneKey)
+        #expect(MainWindowState(defaults: defaults).selectedSettingsPane == .general)
+    }
 }

@@ -1,11 +1,13 @@
 import Foundation
 import Observation
 
-/// What the main window remembers between launches: the selected sidebar area.
+/// What the main window remembers between launches: the selected sidebar area and the selected
+/// pane of the settings.
 @MainActor
 @Observable
 public final class MainWindowState {
     public static let selectedAreaKey = "mainWindow.selectedArea"
+    public static let selectedSettingsPaneKey = "mainWindow.selectedSettingsPane"
 
     private let defaults: UserDefaults
     private var history: NavigationHistory
@@ -22,13 +24,24 @@ public final class MainWindowState {
         }
     }
 
-    /// An unreadable stored value (another version, a corrupted default) opens the default area.
+    /// The pane shown in the settings area, written through to `defaults`.
+    public var selectedSettingsPane: SettingsPane {
+        didSet {
+            defaults.set(selectedSettingsPane.rawValue, forKey: Self.selectedSettingsPaneKey)
+        }
+    }
+
+    /// An unreadable stored value (another version, a corrupted default) opens the default area
+    /// or the general pane.
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         let restoredArea =
             defaults.string(forKey: Self.selectedAreaKey).flatMap(AppArea.init(rawValue:))
             ?? .default
         selectedArea = restoredArea
+        selectedSettingsPane =
+            defaults.string(forKey: Self.selectedSettingsPaneKey)
+            .flatMap(SettingsPane.init(rawValue:)) ?? .general
         history = NavigationHistory(startingAt: restoredArea)
     }
 

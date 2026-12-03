@@ -20,7 +20,7 @@ struct BitwardenSettingsSection: View {
             if let message = model.message {
                 Text(message).font(AreaFont.note).foregroundStyle(.secondary)
             }
-            HStack {
+            WrappingLayout {
                 if model.canInstall {
                     Button("Bitwarden-CLI installieren …") { confirmsInstall = true }
                 }

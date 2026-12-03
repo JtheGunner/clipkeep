@@ -27,6 +27,12 @@ public final class MainWindowCoordinator {
         presentWindow?()
     }
 
+    /// Opens the settings on `pane`, for entries that point at one of its sections.
+    public func showSettings(_ pane: SettingsPane) {
+        state.selectedSettingsPane = pane
+        show(.settings)
+    }
+
     /// Whether an earlier area is reachable. The history lives as long as the coordinator, so it
     /// survives closing and reopening the window.
     public var canGoBack: Bool { state.canGoBack(available: services.availableAreas) }

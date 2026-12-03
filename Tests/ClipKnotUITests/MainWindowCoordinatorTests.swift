@@ -35,6 +35,25 @@ import Testing
         #expect(areaWhenPresented == .pasteboards)
     }
 
+    @Test func showingASettingsPaneSelectsItBeforePresenting() {
+        let coordinator = Self.makeCoordinator()
+        coordinator.state.selectedSettingsPane = .notes
+        var shown: (AppArea, SettingsPane)?
+        coordinator.presentWindow = {
+            shown = (coordinator.state.selectedArea, coordinator.state.selectedSettingsPane)
+        }
+        coordinator.showSettings(.general)
+        #expect(shown?.0 == .settings)
+        #expect(shown?.1 == .general)
+    }
+
+    @Test func showingTheSettingsAreaKeepsTheLastPane() {
+        let coordinator = Self.makeCoordinator()
+        coordinator.state.selectedSettingsPane = .snippets
+        coordinator.show(.settings)
+        #expect(coordinator.state.selectedSettingsPane == .snippets)
+    }
+
     @Test(arguments: [
         (AppArea.clipboard, "Zwischenablage"),
         (.snippets, "Snippets"),

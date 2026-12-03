@@ -1,10 +1,9 @@
 import SwiftUI
 
-/// What is ignored, which system permissions apply and how parked secrets are handled.
-struct SettingsPrivacySections: View {
+/// Which apps and contents are not recorded.
+struct SettingsIgnoringSection: View {
     @Bindable var model: SettingsModel
     @State private var newRule = ""
-    @State private var exceptionText = ""
 
     var body: some View {
         Section("Ignorieren") {
@@ -53,29 +52,20 @@ struct SettingsPrivacySections: View {
             )
             .font(AreaFont.note).foregroundStyle(.secondary)
         }
-        Section("Systemberechtigungen") {
-            if let hint = model.pasteboardHint {
-                Button(hint) { model.openPasteboardSettings() }
-                    .buttonStyle(.link)
-            }
-            LabeledContent("Fenstertitel (Bedienungshilfen)") {
-                if model.accessibilityGranted {
-                    Text("Erlaubt")
-                } else {
-                    Button("Erlauben …") { model.askForAccessibility() }
-                }
-            }
-            LabeledContent("Browser-Adressen (Automation)") {
-                if model.automationTitle == "Erlaubt" {
-                    Text("Erlaubt")
-                } else {
-                    Button(model.automationTitle) { model.askForAutomation() }
-                }
-            }
-            Toggle(
-                "Safari-Kontext lesen (private Fenster nicht erkennbar)",
-                isOn: Binding(get: { model.readsSafari }, set: { model.setReadsSafari($0) }))
-        }
+    }
+
+    private func addRule() {
+        guard !newRule.isEmpty else { return }
+        if model.addRule(newRule) { newRule = "" }
+    }
+}
+
+/// Which texts are not treated as secrets.
+struct SettingsSecretsSection: View {
+    @Bindable var model: SettingsModel
+    @State private var exceptionText = ""
+
+    var body: some View {
         Section("Secrets") {
             HStack {
                 InputField(
@@ -108,13 +98,5 @@ struct SettingsPrivacySections: View {
                 }
             }
         }
-        if model.bitwarden.isAvailable {
-            BitwardenSettingsSection(model: model.bitwarden)
-        }
-    }
-
-    private func addRule() {
-        guard !newRule.isEmpty else { return }
-        if model.addRule(newRule) { newRule = "" }
     }
 }
