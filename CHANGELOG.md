@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- A double click on an entry in the Zwischenablage or Notizen list copies it, as it already did for snippets. A clipboard entry is copied like with "Kopieren" (formatting and images included, secrets excluded), a note as plain text, including changes not yet saved.
 - The language and the topic of a snippet can be changed in the Snippets area, in the detail view and in the context menu ("Sprache ändern", "Thema festlegen …"). A new language recomputes the structure of the snippet and is refused when another snippet already has that structure, with a button to show it. A chosen topic replaces the one read from the text until "Automatisch" is picked, and is part of backups and the CSV export.
 
 ## [0.4.0] - 2026-11-29

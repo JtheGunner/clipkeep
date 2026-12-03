@@ -60,11 +60,12 @@ final class NotesController {
     }
 
     /// Connects the notes area, which lists every stored note, to the panels: the area shows
-    /// which notes are open as panels and can bring one to the front.
+    /// which notes are open as panels, can bring one to the front and reads the text typed in it.
     func attach(area: NotesAreaModel) {
         self.area = area
         area.showPanel = { [weak self] id in self?.panels[id]?.focus() }
         area.detachPanel = { [weak self] id in self?.detach(noteID: id) }
+        area.panelText = { [weak self] id in self?.panels[id]?.editor.currentText }
         area.openPanelIDs = Set(panels.keys)
     }
 
