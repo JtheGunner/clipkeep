@@ -5,6 +5,25 @@ import Testing
 
 @testable import ClipKnotUI
 
+/// The area alone, or next to a sidebar of the default width as the main window holds it.
+private struct HostedRoot: View {
+    let model: PasteboardsModel
+    let hasSidebar: Bool
+
+    var body: some View {
+        if hasSidebar {
+            NavigationSplitView {
+                List { Text("Pasteboards") }
+                    .navigationSplitViewColumnWidth(200)
+            } detail: {
+                PasteboardsAreaView(model: model)
+            }
+        } else {
+            PasteboardsAreaView(model: model)
+        }
+    }
+}
+
 /// The pasteboards area in a window that is never shown, with one pasteboard holding one entry.
 @MainActor private struct HostedPasteboardsArea {
     let model: PasteboardsModel
@@ -12,7 +31,7 @@ import Testing
     let window: NSWindow
     let entries: NSTableView
 
-    init() async throws {
+    init(width: CGFloat = 900, hasSidebar: Bool = false) async throws {
         let path = FileManager.default.temporaryDirectory
             .appendingPathComponent("PasteboardsAreaViewTests-\(UUID().uuidString).db").path
         let database = try Database(path: path, key: Data(repeating: 7, count: 32))
@@ -24,18 +43,30 @@ import Testing
         model = PasteboardsModel(store: store)
 
         window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 900, height: 600),
+            contentRect: NSRect(x: 0, y: 0, width: width, height: 520),
             styleMask: [.titled, .resizable], backing: .buffered, defer: true)
         window.isReleasedWhenClosed = false
-        let host = NSHostingView(rootView: PasteboardsAreaView(model: model))
+        let host = NSHostingView(rootView: HostedRoot(model: model, hasSidebar: hasSidebar))
         host.sizingOptions = []
         window.contentView = host
+        window.setContentSize(NSSize(width: width, height: 520))
         try await Self.settle(window)
         // The pasteboard table is on top, the entry table below it.
         entries = try #require(
             Self.tables(in: host).first { table in
                 table.tableColumns.contains { $0.title == "Inhalt" }
             })
+    }
+
+    /// The width of the part of the entry table that no sidebar covers.
+    var visibleWidth: CGFloat {
+        guard let clip = entries.enclosingScrollView?.contentView else { return 0 }
+        return clip.bounds.width - clip.contentInsets.left - clip.contentInsets.right
+    }
+
+    /// Where the columns end, with the same inset after the last one as before the first.
+    var usedWidth: CGFloat {
+        entries.rect(ofColumn: entries.numberOfColumns - 1).maxX + entries.rect(ofColumn: 0).minX
     }
 
     static func settle(_ window: NSWindow) async throws {
@@ -57,7 +88,16 @@ struct PasteboardsAreaViewTests {
         let area = try await HostedPasteboardsArea()
         let last = try #require(area.entries.tableColumns.last)
         #expect(last.title == "")
-        #expect(last.width == AreaColumnWidth.actions.bounds.ideal)
+        #expect(last.width == AreaColumnWidth.rowAction.bounds.ideal)
+    }
+
+    /// At the minimum width of the main window every column of the entry table, and so the remove
+    /// button, is in sight. Only from macOS 26 on does the table lie under the sidebar.
+    @available(macOS 26, *)
+    @Test func theEntryTableFitsTheNarrowestMainWindow() async throws {
+        let area = try await HostedPasteboardsArea(width: 760, hasSidebar: true)
+        #expect(area.entries.tableColumns.allSatisfy { !$0.isHidden })
+        #expect(area.usedWidth <= area.visibleWidth)
     }
 
     @Test func theDeleteKeyRemovesTheSelectedEntry() async throws {

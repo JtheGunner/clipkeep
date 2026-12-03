@@ -182,25 +182,25 @@ struct PasteboardsAreaView: View {
                                 onPixelSize: { model.setPixelSize($0, for: entry.contentID) })
                         }
                     }
-                    .width(min: 200, ideal: 340)
+                    .width(min: 160, ideal: 340)
                     .disabledCustomizationBehavior(.visibility)
                     .customizationID("content")
                     TableColumn("Entität") { entry in
                         ClipboardEntityCell(entity: model.entities[entry.contentID])
                     }
-                    .width(.name)
+                    .width(.compactName)
                     .customizationID("entity")
                     TableColumn("Kürzel") { entry in
                         if let shortcut = entry.shortcut {
                             AreaShortcutCell(shortcut: shortcut)
                         }
                     }
-                    .width(.name)
+                    .width(.compactName)
                     .customizationID("shortcut")
                     TableColumn("Hinzugefügt") {
-                        AreaDateCell(date: $0.addedAt, style: .absolute)
+                        AreaDateCell(date: $0.addedAt, style: .dayAndTime)
                     }
-                    .width(.absoluteDate)
+                    .width(.stackedDate)
                     .customizationID("added")
                     TableColumn("") { entry in
                         AreaRowActionsCell {
@@ -212,7 +212,7 @@ struct PasteboardsAreaView: View {
                             }
                         }
                     }
-                    .width(.actions)
+                    .width(.rowAction)
                     .disabledCustomizationBehavior(.all)
                     .customizationID("actions")
                 })
