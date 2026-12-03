@@ -164,6 +164,9 @@ import Testing
         (SnippetLanguage.shell, "Shell", "terminal"),
         (SnippetLanguage.sql, "SQL", "chevron.left.forwardslash.chevron.right"),
         (SnippetLanguage.yaml, "YAML", "chevron.left.forwardslash.chevron.right"),
+        (SnippetLanguage.hcl, "HCL (Terraform)", "chevron.left.forwardslash.chevron.right"),
+        (SnippetLanguage.powershell, "PowerShell", "terminal"),
+        (SnippetLanguage.plaintext, "Klartext", "text.alignleft"),
     ])
     func theLanguageNamesTheRowAndPicksTheIcon(
         language: SnippetLanguage, name: String, symbol: String

@@ -2,7 +2,8 @@ import Foundation
 
 /// The subject of a snippet: the one the user chose, or else the one read from its text: the
 /// program of a shell command, the first table of a SQL statement, the kind or first key of a
-/// YAML document. It is lower case so the same subject groups together however it was typed.
+/// YAML document; other languages have none of their own. It is lower case so the same subject
+/// groups together however it was typed.
 public enum SnippetTopic {
     /// Words that run another program and are not the subject themselves.
     private static let wrappers: Set<String> = [
@@ -23,6 +24,10 @@ public enum SnippetTopic {
         case .shell: shellTopic(text)
         case .sql: sqlTopic(text)
         case .yaml: yamlTopic(text)
+        case .c, .cpp, .csharp, .css, .dockerfile, .go, .hcl, .html, .ini, .java, .javascript,
+            .json, .kotlin, .markdown, .php, .plaintext, .powershell, .python, .ruby, .rust,
+            .scss, .swift, .toml, .typescript, .xml:
+            nil
         }
     }
 

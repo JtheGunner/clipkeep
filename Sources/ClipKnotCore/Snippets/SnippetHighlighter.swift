@@ -23,7 +23,7 @@ public struct SnippetToken: Sendable, Equatable {
     }
 }
 
-/// A small hand-written lexer per snippet language, used to colour the explorer's detail view.
+/// Small hand-written lexers, used to colour the explorer's detail view. Plain text stays as is.
 ///
 /// Lexing is best effort: unknown input stays untokenised, nothing throws, and every scanner makes
 /// a single forward pass, so the cost is linear in the text length. Tokens are sorted by location,
@@ -52,13 +52,47 @@ public enum SnippetHighlighter {
         case .yaml:
             var lexer = YAMLLexer(units)
             return lexer.run()
+        case .c: return CodeLexer.tokens(units, .c)
+        case .cpp: return CodeLexer.tokens(units, .cpp)
+        case .csharp: return CodeLexer.tokens(units, .csharp)
+        case .go: return CodeLexer.tokens(units, .go)
+        case .hcl: return CodeLexer.tokens(units, .hcl)
+        case .java: return CodeLexer.tokens(units, .java)
+        case .javascript: return CodeLexer.tokens(units, .javascript)
+        case .json: return CodeLexer.tokens(units, .json)
+        case .kotlin: return CodeLexer.tokens(units, .kotlin)
+        case .php: return CodeLexer.tokens(units, .php)
+        case .powershell: return CodeLexer.tokens(units, .powershell)
+        case .python: return CodeLexer.tokens(units, .python)
+        case .ruby: return CodeLexer.tokens(units, .ruby)
+        case .rust: return CodeLexer.tokens(units, .rust)
+        case .swift: return CodeLexer.tokens(units, .swift)
+        case .toml: return CodeLexer.tokens(units, .toml)
+        case .typescript: return CodeLexer.tokens(units, .typescript)
+        case .css, .scss:
+            var lexer = StylesheetLexer(units, allowsLineComments: language == .scss)
+            return lexer.run()
+        case .html, .xml:
+            var lexer = MarkupLexer(units, hasRawTextElements: language == .html)
+            return lexer.run()
+        case .dockerfile:
+            var lexer = DockerfileLexer(units)
+            return lexer.run()
+        case .ini:
+            var lexer = INILexer(units)
+            return lexer.run()
+        case .markdown:
+            var lexer = MarkdownLexer(units)
+            return lexer.run()
+        case .plaintext:
+            return []
         }
     }
 }
 
 // MARK: - Shared scanning helpers
 
-private enum Char {
+enum Char {
     static let tab: UInt16 = 9
     static let newline: UInt16 = 10
     static let carriageReturn: UInt16 = 13
@@ -81,8 +115,11 @@ private enum Char {
     static let lessThan: UInt16 = 60
     static let equals: UInt16 = 61
     static let greaterThan: UInt16 = 62
+    static let question: UInt16 = 63
+    static let at: UInt16 = 64
     static let openBracket: UInt16 = 91
     static let backslash: UInt16 = 92
+    static let closeBracket: UInt16 = 93
     static let backtick: UInt16 = 96
     static let openBrace: UInt16 = 123
     static let pipe: UInt16 = 124
@@ -101,7 +138,7 @@ private enum Char {
     }
 }
 
-private struct TokenSink {
+struct TokenSink {
     private(set) var tokens: [SnippetToken] = []
 
     mutating func add(_ kind: SnippetTokenKind, _ start: Int, _ end: Int) {
@@ -113,7 +150,7 @@ private struct TokenSink {
 
 extension Array where Element == UInt16 {
     /// The index of the next line break at or after `index`, or the end of the text.
-    fileprivate func endOfLine(from index: Int) -> Int {
+    func endOfLine(from index: Int) -> Int {
         var position = index
         while position < count, !Char.isLineBreak(self[position]) { position += 1 }
         return position
@@ -121,7 +158,7 @@ extension Array where Element == UInt16 {
 
     /// The end of a quoted run that opens at `start`, backslash escapes honoured when `escapes` is
     /// set; an unterminated run ends at `limit`.
-    fileprivate func endOfQuote(from start: Int, limit: Int, escapes: Bool) -> Int {
+    func endOfQuote(from start: Int, limit: Int, escapes: Bool) -> Int {
         let quote = self[start]
         var position = start + 1
         while position < limit {
@@ -134,6 +171,51 @@ extension Array where Element == UInt16 {
             position += 1
         }
         return limit
+    }
+
+    /// A run of digits with an optional fraction is a number. A digit run glued to word characters
+    /// (`2fa`, `0xFF`, `1_000`, `10px`, `1e3`) is one identifier-like word and not a number. The
+    /// returned end is always past `start`.
+    func scanDigitLedWord(from start: Int) -> (end: Int, isNumber: Bool) {
+        var position = start
+        var seenDot = false
+        while position < count {
+            let unit = self[position]
+            if Char.isDigit(unit) {
+                position += 1
+            } else if unit == Char.dot, !seenDot, position + 1 < count,
+                Char.isDigit(self[position + 1])
+            {
+                seenDot = true
+                position += 1
+            } else {
+                break
+            }
+        }
+        guard position < count, Char.isWordUnit(self[position]) else {
+            return (position, true)
+        }
+        while position < count, Char.isWordUnit(self[position]) { position += 1 }
+        return (position, false)
+    }
+
+    /// Whether the text continues with `sequence` at `index`.
+    func matches(_ sequence: [UInt16], at index: Int) -> Bool {
+        guard index + sequence.count <= count else { return false }
+        for offset in sequence.indices where self[index + offset] != sequence[offset] {
+            return false
+        }
+        return true
+    }
+
+    /// The index of the first `sequence` at or after `index`.
+    func firstIndex(of sequence: [UInt16], from index: Int) -> Int? {
+        var position = index
+        while position + sequence.count <= count {
+            if matches(sequence, at: position) { return position }
+            position += 1
+        }
+        return nil
     }
 }
 
@@ -310,7 +392,7 @@ private struct SQLLexer {
             } else if unit == Char.doubleQuote || unit == Char.backtick {
                 index = units.endOfQuote(from: index, limit: count, escapes: false)
             } else if Char.isDigit(unit) {
-                let scanned = scanDigitLedWord(from: index)
+                let scanned = units.scanDigitLedWord(from: index)
                 if scanned.isNumber { sink.add(.number, index, scanned.end) }
                 // Always move forward, whatever the scan returned.
                 index = max(scanned.end, index + 1)
@@ -363,32 +445,6 @@ private struct SQLLexer {
             position += 1
         }
         return units.count
-    }
-
-    /// A run of digits with an optional fraction is a number. A digit run glued to word characters
-    /// (`2fa`, `0xFF`, `1_000`, `10px`, `1e3`) is one identifier-like word and not a number. The
-    /// returned end is always past `start`.
-    private func scanDigitLedWord(from start: Int) -> (end: Int, isNumber: Bool) {
-        var position = start
-        var seenDot = false
-        while position < units.count {
-            let unit = units[position]
-            if Char.isDigit(unit) {
-                position += 1
-            } else if unit == Char.dot, !seenDot, position + 1 < units.count,
-                Char.isDigit(units[position + 1])
-            {
-                seenDot = true
-                position += 1
-            } else {
-                break
-            }
-        }
-        guard position < units.count, Char.isWordUnit(units[position]) else {
-            return (position, true)
-        }
-        while position < units.count, Char.isWordUnit(units[position]) { position += 1 }
-        return (position, false)
     }
 
     private mutating func scanWord(at start: Int) -> Int {

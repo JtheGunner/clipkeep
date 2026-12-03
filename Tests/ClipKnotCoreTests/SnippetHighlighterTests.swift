@@ -146,7 +146,14 @@ import Testing
         }
     }
 
-    @Test(arguments: SnippetLanguage.allCases)
+    // One language per kind of lexer, one at a time: all of them would take minutes, and the
+    // opener test of the code lexers covers every language.
+    @Test(
+        .serialized,
+        arguments: [
+            SnippetLanguage.shell, .sql, .yaml, .swift, .rust, .csharp, .ruby, .powershell, .toml,
+            .scss, .html, .markdown, .ini, .dockerfile,
+        ])
     func adversarialLargeInputsTerminate(language: SnippetLanguage) {
         let megabyte = 1_048_576
         let inputs = [

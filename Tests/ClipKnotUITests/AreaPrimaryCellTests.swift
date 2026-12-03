@@ -21,9 +21,9 @@ struct AreaPrimaryCellTests {
         #expect(AreaListLeading.tile("SQL") == AreaListLeading.tile("SQL"))
     }
 
-    @MainActor @Test func snippetLanguagesHaveShortTileCodes() {
-        #expect(SnippetsModel.languageCode(.shell) == "SH")
-        #expect(SnippetsModel.languageCode(.sql) == "SQL")
-        #expect(SnippetsModel.languageCode(.yaml) == "YML")
+    @Test func snippetLanguagesHaveShortTileCodes() {
+        #expect(SnippetLanguage.shell.shortCode == "SH")
+        #expect(SnippetLanguage.sql.shortCode == "SQL")
+        #expect(SnippetLanguage.yaml.shortCode == "YML")
     }
 }
