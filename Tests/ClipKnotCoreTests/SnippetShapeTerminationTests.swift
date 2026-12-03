@@ -66,7 +66,8 @@ import Testing
         #expect(SnippetShape.of("echo $(ls -la)", language: .shell) == "echo $(ls -la)")
     }
 
-    @Test(arguments: SnippetLanguage.allCases)
+    // One language per shape rule; `plaintext` stands for every language that stays literal.
+    @Test(.serialized, arguments: [SnippetLanguage.shell, .sql, .yaml, .plaintext])
     func adversarialMegabyteInputsTerminate(language: SnippetLanguage) {
         let megabyte = 1_048_576
         let inputs = [

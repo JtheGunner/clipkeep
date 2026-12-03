@@ -9,7 +9,6 @@ struct ClipboardAreaView: View {
     @Bindable var model: ClipboardModel
     @State private var sheet: Sheet?
     @State private var choosesExportFolder = false
-    @State private var asksAboutSnippetLanguage = false
     @State private var asksAboutNotSecret = false
 
     private enum Sheet: Identifiable {
@@ -17,10 +16,12 @@ struct ClipboardAreaView: View {
         case renameTopic(TopicSummary)
         case mergeTopic(TopicSummary, [TopicSummary])
         case moveSession(sessionID: Int64, [TopicSummary])
+        case snippetLanguage
 
         var id: String {
             switch self {
             case .newPasteboard: "newPasteboard"
+            case .snippetLanguage: "snippetLanguage"
             case .renameTopic(let topic): "rename-\(topic.id)"
             case .mergeTopic(let topic, _): "merge-\(topic.id)"
             case .moveSession(let sessionID, _): "move-\(sessionID)"
@@ -36,14 +37,6 @@ struct ClipboardAreaView: View {
         }
         .toolbar { toolbar }
         .sheet(item: $sheet) { sheet in sheetContent(sheet) }
-        .confirmationDialog("Sprache des Snippets", isPresented: $asksAboutSnippetLanguage) {
-            Button("Shell") { model.saveAsSnippet(language: .shell) }
-            Button("SQL") { model.saveAsSnippet(language: .sql) }
-            Button("YAML") { model.saveAsSnippet(language: .yaml) }
-            Button("Abbrechen", role: .cancel) {}
-        } message: {
-            Text("ClipKnot erkennt die Sprache dieses Eintrags nicht. Bitte wählen.")
-        }
         .confirmationDialog("Als „Kein Secret“ markieren?", isPresented: $asksAboutNotSecret) {
             Button("Markieren") { model.markNotSecret() }
             Button("Abbrechen", role: .cancel) {}
@@ -72,7 +65,7 @@ struct ClipboardAreaView: View {
             newPasteboard: { sheet = .newPasteboard },
             export: { choosesExportFolder = true },
             saveImage: saveImage,
-            chooseSnippetLanguage: { asksAboutSnippetLanguage = true },
+            chooseSnippetLanguage: { sheet = .snippetLanguage },
             confirmNotSecret: { asksAboutNotSecret = true },
             renameTopic: {
                 if let topic = model.shownTopic() { sheet = .renameTopic(topic) }
@@ -267,6 +260,8 @@ struct ClipboardAreaView: View {
                 detail: "Die Session bleibt danach in diesem Thema.",
                 confirmTitle: "Verschieben", choices: choices
             ) { model.moveSession(sessionID, toTopic: $0) }
+        case .snippetLanguage:
+            SnippetLanguageSheet { model.saveAsSnippet(language: $0) }
         }
     }
 }

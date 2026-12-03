@@ -41,19 +41,12 @@ struct SnippetClassificationRow: View {
         VStack(alignment: .leading, spacing: AreaSpacing.heading) {
             HStack {
                 Text("Sprache").font(AreaFont.detail).foregroundStyle(.secondary)
-                Picker(
-                    "Sprache",
+                SnippetLanguagePicker(
                     selection: Binding(
                         get: { snippet.language },
                         set: { model.changeLanguage(of: snippet.id, to: $0) })
-                ) {
-                    ForEach(SnippetLanguage.allCases, id: \.self) {
-                        Text(SnippetsModel.languageName($0)).tag($0)
-                    }
-                }
+                )
                 .labelsHidden()
-                .pickerStyle(.menu)
-                .fixedSize()
                 .help("Die Sprache des Snippets ändern; Aufbau und Syntaxprüfung folgen ihr")
                 Spacer(minLength: 0)
             }

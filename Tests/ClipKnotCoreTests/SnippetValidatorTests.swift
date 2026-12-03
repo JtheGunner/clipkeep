@@ -227,7 +227,53 @@ import Testing
         #expect(SnippetValidator.check(text, language: .yaml) == .valid)
     }
 
+    // MARK: - JSON
+
+    @Test(arguments: [
+        "{}", "[]", #"{"a": [1, -2.5e+3, true, false, null], "b": {"c": "d"}}"#, "42",
+        #""text \" \u00e9 \n \/""#, "\u{FEFF}{\"a\": 1}\n", "[\n  {\"a\": \"<API_KEY>\"}\n]",
+        #"{"ü": "😀"}"#,
+    ])
+    func wellFormedJSONIsValid(text: String) {
+        #expect(SnippetValidator.check(text, language: .json) == .valid)
+    }
+
+    @Test(arguments: [
+        "{", "[1, 2", #"{"a": 1,}"#, "[1,]", #"{"a" 1}"#, "{a: 1}", "{'a': 1}", #"{"a": }"#,
+        "[1 2]", #"{"a": 1]"#, "]", #""abc"#, "{\"a\": \"b\n\"}", #""\x""#, #""\u12""#, "01",
+        "1.", "-", "1e", #"{"a": tru}"#, "[,1]", "{,}", #"{"a": 1} }"#, #"{"a": 1} x"#,
+        "{\"a\": \"\t\"}",
+    ])
+    func brokenJSONIsInvalid(text: String) {
+        #expect(isInvalid(SnippetValidator.check(text, language: .json)))
+    }
+
+    /// Comments, fragments, JSON lines, placeholders and templates are common in snippets and
+    /// get no verdict rather than a wrong one.
+    @Test(arguments: [
+        "// c\n{}", "{ /* c */ }", #""name": "x""#, #""a": {"b": 1},"#, "{}\n{}", "[1]\n[2]",
+        #"{"a": <PASSWORD>}"#, #"{"a": {{ value }}}"#, #"{"a": ${VALUE}}"#, "[1, ...]", "NaN",
+        "[Infinity]", "{...}",
+    ])
+    func unmodelledJSONIsNotChecked(text: String) {
+        #expect(SnippetValidator.check(text, language: .json) == .notChecked)
+    }
+
+    @Test func theJSONHintNamesTheProblemWithoutTheSnippet() {
+        #expect(
+            SnippetValidator.check(#"{"s3cr3tValue": 1"#, language: .json)
+                == .invalid(hint: "Klammer { nicht geschlossen"))
+    }
+
     // MARK: - All languages
+
+    @Test(arguments: SnippetLanguage.allCases)
+    func languagesWithoutACheckReportNothing(language: SnippetLanguage) {
+        guard ![.shell, .sql, .yaml, .json].contains(language) else { return }
+        for text in ["{ ( [ \"", "fn main() {}", "a:\n\tb: [1,"] {
+            #expect(SnippetValidator.check(text, language: language) == .notChecked)
+        }
+    }
 
     @Test(arguments: SnippetLanguage.allCases)
     func emptyTextIsNotChecked(language: SnippetLanguage) {
@@ -276,7 +322,8 @@ import Testing
         }
     }
 
-    @Test(arguments: SnippetLanguage.allCases)
+    // One language at a time, so the long list does not multiply the load on the runner.
+    @Test(.serialized, arguments: SnippetLanguage.allCases)
     func adversarialLargeInputsTerminate(language: SnippetLanguage) {
         let megabyte = 1_048_576
         let inputs = [

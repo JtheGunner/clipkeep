@@ -117,7 +117,7 @@ struct AreaColumnFitTests {
 
     @Test func theLongestValuesOfAFixedFormatFit() {
         for language in SnippetLanguage.allCases {
-            let name = SnippetsModel.languageName(language)
+            let name = language.displayName
             #expect(width(Text(name)) <= AreaColumnWidth.shortLabel.bounds.min)
         }
         #expect(

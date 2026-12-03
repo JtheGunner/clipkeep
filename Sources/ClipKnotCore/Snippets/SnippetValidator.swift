@@ -29,9 +29,10 @@ public enum SnippetCheck: Sendable, Equatable {
 }
 
 /// Checks the structure of a snippet without ever running it: quotes, brackets, dangling operators
-/// and a few per-language rules. Each language has a hand-written single-pass scanner that knows a
-/// deliberately small subset of the language. Anything outside that subset makes the whole check
-/// `notChecked`, because a false "invalid" on working code is worse than no verdict.
+/// and a few per-language rules. Shell, SQL, YAML and JSON each have a hand-written single-pass
+/// scanner that knows a deliberately small subset of the language. Anything outside that subset
+/// makes the whole check `notChecked`, because a false "invalid" on working code is worse than no
+/// verdict. Other languages are never checked.
 public enum SnippetValidator {
     /// Snippets are capped at 32 KB, so this leaves a wide margin. Longer text is not checked, so
     /// the check never costs the main thread noticeable time.
@@ -58,6 +59,13 @@ public enum SnippetValidator {
             case .yaml:
                 var checker = YAMLSyntaxChecker(bytes)
                 return try checker.run()
+            case .json:
+                var checker = JSONSyntaxChecker(bytes)
+                return try checker.run()
+            case .c, .cpp, .csharp, .css, .dockerfile, .go, .hcl, .html, .ini, .java,
+                .javascript, .kotlin, .markdown, .php, .plaintext, .powershell, .python, .ruby,
+                .rust, .scss, .swift, .toml, .typescript, .xml:
+                return .notChecked
             }
         } catch {
             switch error {

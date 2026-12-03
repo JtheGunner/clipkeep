@@ -9,16 +9,21 @@ public enum SnippetShape {
     public static let version = 1
 
     /// The normalised text. Lines are shaped one by one and keep their count and order. Any
-    /// line break counts, `\r\n` (one `Character`) included.
+    /// line break counts, `\r\n` (one `Character`) included. Only shell, SQL and YAML have
+    /// rules for what is a value; in any other language the lines stay literal, so snippets
+    /// merge only when they are the same text.
     public static func of(_ text: String, language: SnippetLanguage) -> String {
         let lines = text.trimmingCharacters(in: .whitespacesAndNewlines)
             .split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
-            .map(Array.init)
         let shaped: [String] =
             switch language {
-            case .shell: lines.map(ShellShape.line)
-            case .sql: lines.map(SQLShape.line)
-            case .yaml: lines.map(YAMLShape.line)
+            case .shell: lines.map { ShellShape.line(Array($0)) }
+            case .sql: lines.map { SQLShape.line(Array($0)) }
+            case .yaml: lines.map { YAMLShape.line(Array($0)) }
+            case .c, .cpp, .csharp, .css, .dockerfile, .go, .hcl, .html, .ini, .java,
+                .javascript, .json, .kotlin, .markdown, .php, .plaintext, .powershell, .python,
+                .ruby, .rust, .scss, .swift, .toml, .typescript, .xml:
+                lines.map { String($0) }
             }
         return shaped.joined(separator: "\n")
     }

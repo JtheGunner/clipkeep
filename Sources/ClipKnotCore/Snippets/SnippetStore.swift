@@ -1,11 +1,5 @@
 import Foundation
 
-public enum SnippetLanguage: String, Sendable, CaseIterable {
-    case shell
-    case sql
-    case yaml
-}
-
 public enum SnippetOrigin: String, Sendable {
     /// Captured automatically from the clipboard.
     case auto

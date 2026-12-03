@@ -19,21 +19,13 @@ struct SnippetCreateSheet: View {
             Text("Text").font(AreaFont.detail).foregroundStyle(.secondary)
             InputTextArea(text: $text, accessibilityTitle: "Text", minHeight: 180)
             SyntaxStatusView(check: SnippetValidator.check(text, language: language))
-            Picker(
-                "Sprache",
+            SnippetLanguagePicker(
                 selection: Binding(
                     get: { language },
                     set: {
                         language = $0
                         languageChosenByUser = true
-                    })
-            ) {
-                ForEach(SnippetLanguage.allCases, id: \.self) {
-                    Text(SnippetsModel.languageName($0)).tag($0)
-                }
-            }
-            .pickerStyle(.menu)
-            .fixedSize()
+                    }))
             Text("Kommentar").font(AreaFont.detail).foregroundStyle(.secondary)
             InputField(text: $comment, prompt: "Kommentar hinzufügen")
             if let problem {

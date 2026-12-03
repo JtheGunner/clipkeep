@@ -75,8 +75,16 @@ public struct PaletteRow: Sendable, Equatable {
     /// `age · language · count× · N Varianten` (the variants only when several texts merged).
     public init(snippet: Snippet, now: Date = Date(), calendar: Calendar = .current) {
         contentID = snippet.id
-        typeName = Self.languageName(snippet.language)
-        let kind: ContentKind = snippet.language == .shell ? .command : .code
+        typeName = snippet.language.displayName
+        let kind: ContentKind =
+            switch snippet.language {
+            case .shell, .powershell: .command
+            case .plaintext: .text
+            case .c, .cpp, .csharp, .css, .dockerfile, .go, .hcl, .html, .ini, .java,
+                .javascript, .json, .kotlin, .markdown, .php, .python, .ruby, .rust, .scss, .sql,
+                .swift, .toml, .typescript, .xml, .yaml:
+                .code
+            }
         symbolName = ClipboardRow.symbolName(for: kind.rawValue)
         isSuggested = false
         text = snippet.text
@@ -122,14 +130,6 @@ public struct PaletteRow: Sendable, Equatable {
         let count = template.fields.count
         subtitle =
             count == 0 ? "Template" : "Template · \(count) \(count == 1 ? "Feld" : "Felder")"
-    }
-
-    static func languageName(_ language: SnippetLanguage) -> String {
-        switch language {
-        case .shell: "Shell"
-        case .sql: "SQL"
-        case .yaml: "YAML"
-        }
     }
 
     /// The first non-empty line, cut to fit one row.
