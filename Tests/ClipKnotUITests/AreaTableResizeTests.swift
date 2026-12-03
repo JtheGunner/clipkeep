@@ -304,7 +304,9 @@ struct AreaTableResizeTests {
     }
 
     /// In the main window only the part next to the sidebar can be seen; the columns have to fit
-    /// into that, also with widths stored while the window was wide.
+    /// into that, also with widths stored while the window was wide. Only from macOS 26 on does
+    /// the table lie under the sidebar.
+    @available(macOS 26, *)
     @Test(arguments: ColumnSet.allCases)
     private func theColumnsFitNextToTheSidebar(set: ColumnSet) async throws {
         try await withArea { area in
@@ -325,6 +327,7 @@ struct AreaTableResizeTests {
     }
 
     /// Dragging the sidebar changes what is covered, not the size of the scroll view.
+    @available(macOS 26, *)
     @Test func aWiderSidebarNarrowsTheContentColumn() async throws {
         try await withArea { area in
             let hosted = try await HostedAreaTable(
