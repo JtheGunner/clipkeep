@@ -72,9 +72,9 @@ struct AreaTableTests {
         }
     }
 
-    @Test func theActionsColumnHasAFixedWidth() {
-        let bounds = AreaColumnWidth.actions.bounds
-        #expect(bounds.min == bounds.max)
+    @Test(arguments: [AreaColumnWidth.actions, .rowAction])
+    func theActionsColumnsHaveAFixedWidth(preset: AreaColumnWidth) {
+        #expect(preset.bounds.min == preset.bounds.max)
     }
 }
 
@@ -105,6 +105,8 @@ struct AreaColumnFitTests {
             ("Geändert", true, .relativeDate), ("Kopiert", false, .absoluteDate),
             ("Angelegt", true, .absoluteDate), ("Hinzugefügt", false, .absoluteDate),
             ("Einträge", true, .total), ("Häufigkeit", true, .total),
+            ("Entität", false, .compactName), ("Kürzel", false, .compactName),
+            ("Hinzugefügt", false, .stackedDate),
         ]
         for column in columns {
             #expect(
@@ -131,6 +133,19 @@ struct AreaColumnFitTests {
                 width(AreaDateCell(date: date)) <= AreaColumnWidth.relativeDate.bounds.min,
                 "\(AreaDateFormat.relative(date))")
         }
+    }
+
+    @Test func theLongestDayAndTimeOfAStackedDateFit() {
+        for part in [
+            "May 28, 2028", "Sep 28, 2028", "30 sept. 2028", "28.02.2028", "12:48 AM", "22:48",
+        ] {
+            #expect(width(Text(part)) <= AreaColumnWidth.stackedDate.bounds.min, "\(part)")
+        }
+    }
+
+    @Test func theColumnForOneRowActionHoldsItsButton() {
+        let button = EntryRowButton(title: "Entfernen", systemImage: "trash") {}
+        #expect(width(button) <= AreaColumnWidth.rowAction.bounds.min)
     }
 
     /// The date follows the region settings, so the widest common one is checked: English (US)

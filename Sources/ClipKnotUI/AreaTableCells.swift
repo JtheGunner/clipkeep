@@ -27,6 +27,12 @@ enum AreaColumnWidth: CaseIterable {
     case total
     /// The icon buttons at the end of a row; fixed, so they do not move between rows.
     case actions
+    /// A name or topic in a table with many columns, cut earlier than `name`.
+    case compactName
+    /// A date written out with the time below the day, for a table with many columns.
+    case stackedDate
+    /// A single icon button at the end of a row; fixed like `actions`.
+    case rowAction
 
     var bounds: (min: CGFloat, ideal: CGFloat, max: CGFloat?) {
         switch self {
@@ -38,6 +44,9 @@ enum AreaColumnWidth: CaseIterable {
         case .absoluteDate: (146, 146, 150)
         case .total: (84, 84, 92)
         case .actions: (64, 64, 64)
+        case .compactName: (84, 84, 160)
+        case .stackedDate: (90, 90, 100)
+        case .rowAction: (36, 36, 36)
         }
     }
 }

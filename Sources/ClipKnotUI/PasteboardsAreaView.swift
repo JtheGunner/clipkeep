@@ -7,8 +7,6 @@ struct PasteboardsAreaView: View {
     @State private var request: Request?
     /// The pasteboard the open confirmation is about; nil while no deletion is asked.
     @State private var pendingDeletion: NamedPasteboard?
-    /// The entry selected in the lower table.
-    @State private var selectedEntryID: Int64?
 
     private typealias BoardSort = AreaTableSort<NamedPasteboard, PasteboardSortKey>
 
@@ -148,7 +146,8 @@ struct PasteboardsAreaView: View {
         } else {
             AreaTable(
                 area: "pasteboard-entries", rows: model.entries,
-                selection: $selectedEntryID, empty: .pasteboardEntries,
+                selection: $model.selectedEntryID, empty: .pasteboardEntries,
+                onDelete: model.removeSelectedEntry,
                 onOpen: { _ in },
                 menu: { contentID in
                     if let entry = model.entries.first(where: { $0.contentID == contentID }) {
@@ -162,7 +161,8 @@ struct PasteboardsAreaView: View {
                                 model.clearShortcut(for: entry.contentID)
                             }
                         }
-                        EntryDeleteMenuButton("Aus Pasteboard entfernen") {
+                        EntryDeleteMenuButton(LocalizedStringKey(PasteboardsModel.removeEntryTitle))
+                        {
                             model.removeEntry(entry.contentID)
                         }
                     }
@@ -182,26 +182,39 @@ struct PasteboardsAreaView: View {
                                 onPixelSize: { model.setPixelSize($0, for: entry.contentID) })
                         }
                     }
-                    .width(min: 200, ideal: 340)
+                    .width(min: 160, ideal: 340)
                     .disabledCustomizationBehavior(.visibility)
                     .customizationID("content")
                     TableColumn("Entität") { entry in
                         ClipboardEntityCell(entity: model.entities[entry.contentID])
                     }
-                    .width(.name)
+                    .width(.compactName)
                     .customizationID("entity")
                     TableColumn("Kürzel") { entry in
                         if let shortcut = entry.shortcut {
                             AreaShortcutCell(shortcut: shortcut)
                         }
                     }
-                    .width(.name)
+                    .width(.compactName)
                     .customizationID("shortcut")
                     TableColumn("Hinzugefügt") {
-                        AreaDateCell(date: $0.addedAt, style: .absolute)
+                        AreaDateCell(date: $0.addedAt, style: .dayAndTime)
                     }
-                    .width(.absoluteDate)
+                    .width(.stackedDate)
                     .customizationID("added")
+                    TableColumn("") { entry in
+                        AreaRowActionsCell {
+                            EntryRowButton(
+                                title: LocalizedStringKey(PasteboardsModel.removeEntryTitle),
+                                systemImage: "trash", role: .destructive
+                            ) {
+                                model.removeEntry(entry.contentID)
+                            }
+                        }
+                    }
+                    .width(.rowAction)
+                    .disabledCustomizationBehavior(.all)
+                    .customizationID("actions")
                 })
         }
     }

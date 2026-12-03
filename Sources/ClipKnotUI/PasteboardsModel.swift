@@ -14,12 +14,16 @@ public final class PasteboardsModel {
     private nonisolated static let logger = Logger(
         subsystem: "li.wuermli.clipknot", category: "pasteboards")
     private static let titleLength = 48
+    /// The title of every way to remove an entry. It says that the entry itself is not deleted.
+    static let removeEntryTitle = "Aus Pasteboard entfernen (bleibt in der Zwischenablage)"
 
     public private(set) var boards: [NamedPasteboard] = []
     /// What the list is filtered by; not stored. Survives `reload()`.
     public var searchText = ""
     public private(set) var selectedID: Int64?
     public private(set) var entries: [PasteboardEntry] = []
+    /// The entry selected in the entry table; the Delete key acts on it.
+    public var selectedEntryID: Int64?
     /// The entity of each entry's content that has one, for the entity column.
     public private(set) var entities: [Int64: RowEntity] = [:]
     /// The pixel size of each image whose thumbnail has been made, for the line under its title.
@@ -136,6 +140,12 @@ public final class PasteboardsModel {
         change { try store.remove(contentID: contentID, from: selectedID) }
     }
 
+    /// The Delete key: removes the selected entry from the pasteboard, if there is one.
+    public func removeSelectedEntry() {
+        guard let selectedEntryID else { return }
+        removeEntry(selectedEntryID)
+    }
+
     /// The line under an entry's title: its size, or its type until an image's pixel size is known.
     public static func detailLine(of entry: PasteboardEntry, imageSize: PixelSize?) -> String {
         let preview = EntryPreview(kind: entry.kind, text: entry.text)
@@ -175,6 +185,7 @@ public final class PasteboardsModel {
         guard let selectedID else {
             entries = []
             entities = [:]
+            selectedEntryID = nil
             return
         }
         do {
@@ -185,6 +196,7 @@ public final class PasteboardsModel {
             entries = []
             problem = "Die Einträge konnten nicht geladen werden."
         }
+        if !entries.contains(where: { $0.contentID == selectedEntryID }) { selectedEntryID = nil }
         entities = entityLoader(entries.map(\.contentID))
     }
 
