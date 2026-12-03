@@ -41,6 +41,29 @@ public struct Snippet: Sendable, Equatable {
     public let shapeHash: String
     /// The folded text of every variant and the comment, as indexed for search.
     public let searchText: String
+    /// The topic the user chose, normalised as `SnippetTopic.normalised` gives it. Without one,
+    /// the topic is derived from the text (`SnippetTopic.of`).
+    public let topicOverride: String?
+
+    public init(
+        id: Int64, text: String, language: SnippetLanguage, origin: SnippetOrigin,
+        appName: String?, createdAt: Date, lastCopiedAt: Date, copyCount: Int, comment: String?,
+        variantCount: Int, shapeHash: String, searchText: String, topicOverride: String? = nil
+    ) {
+        self.id = id
+        self.text = text
+        self.language = language
+        self.origin = origin
+        self.appName = appName
+        self.createdAt = createdAt
+        self.lastCopiedAt = lastCopiedAt
+        self.copyCount = copyCount
+        self.comment = comment
+        self.variantCount = variantCount
+        self.shapeHash = shapeHash
+        self.searchText = searchText
+        self.topicOverride = topicOverride
+    }
 }
 
 /// One exact text of a snippet.
@@ -75,7 +98,7 @@ public struct SnippetStore: Sendable {
         s.id, s.text, s.language, s.origin, s.app_name, s.created_at, s.last_copied_at, \
         s.copy_count, s.comment, \
         (SELECT count(*) FROM snippet_variants v WHERE v.snippet_id = s.id), \
-        s.shape_hash, s.search_text
+        s.shape_hash, s.search_text, s.topic_override
         """
     private let database: Database
 
@@ -282,6 +305,64 @@ public struct SnippetStore: Sendable {
         }
     }
 
+    /// Sets or clears the topic a snippet is filed under, stored as `SnippetTopic.normalised`
+    /// gives it. A topic equal to the derived one is stored anyway, so it stays when the text is
+    /// edited later. Returns whether a snippet with this id existed. Internal on purpose: the
+    /// app writes topics through `SnippetCreator.setTopic`, which anonymises them first. The
+    /// topic is not part of the search text: the explorer adds it in memory.
+    func setTopic(id: Int64, topic: String?) throws -> Bool {
+        let stored = SnippetTopic.normalised(topic)
+        return try database.write { connection in
+            let exists = try connection.query(
+                "SELECT 1 FROM snippets WHERE id = ?", [.int(id)]
+            ) { $0.int(0) }
+            guard !exists.isEmpty else { return false }
+            try connection.execute(
+                "UPDATE snippets SET topic_override = ? WHERE id = ?",
+                [SQLValue(stored), .int(id)])
+            return true
+        }
+    }
+
+    /// Moves a snippet to another language and recomputes its structure hash under it. The
+    /// syntax verdict is not stored, so it follows by itself. Every variant must keep sharing
+    /// one structure under the new language, and no other snippet may already own that
+    /// language and structure. A chosen topic is kept. Later captures look snippets up by
+    /// language and structure, so the same structure copied in the old language becomes a
+    /// separate snippet; the exact same text still matches through its hash. Internal on
+    /// purpose: the app changes the language through `SnippetCreator.changeLanguage`.
+    func changeLanguage(
+        of id: Int64, to language: SnippetLanguage
+    ) throws -> SnippetLanguageChangeOutcome {
+        try database.write { connection in
+            let owner = try connection.query(
+                "SELECT language FROM snippets WHERE id = ?", [.int(id)]
+            ) { $0.text(0) }
+            guard let currentName = owner.first else { return .notFound }
+            if currentName == language.rawValue { return .unchanged }
+
+            let texts = try connection.query(
+                "SELECT text FROM snippet_variants WHERE snippet_id = ?", [.int(id)]
+            ) { $0.text(0) }
+            let shapes = Set(texts.map { SnippetShape.hash(of: $0, language: language) })
+            guard shapes.count == 1, let newShape = shapes.first else { return .differentShape }
+
+            let taken = try connection.query(
+                "SELECT id FROM snippets WHERE language = ? AND shape_hash = ? AND id != ? LIMIT 1",
+                [.text(language.rawValue), .text(newShape), .int(id)]
+            ) { $0.int(0) }
+            if let existing = taken.first { return .shapeTaken(existing) }
+
+            try connection.execute(
+                "UPDATE snippets SET language = ?, shape_hash = ?, shape_version = ? WHERE id = ?",
+                [
+                    .text(language.rawValue), .text(newShape), .int(Int64(SnippetShape.version)),
+                    .int(id),
+                ])
+            return .changed
+        }
+    }
+
     /// Replaces the text of one variant and keeps the snippet's aggregates and search text in
     /// step. The text must be new among all variants. A snippet with several variants keeps its
     /// structure (`SnippetShape`); one with a single variant may take a new structure as long
@@ -420,7 +501,8 @@ public struct SnippetStore: Sendable {
             createdAt: Date(timeIntervalSince1970: row.double(5)),
             lastCopiedAt: Date(timeIntervalSince1970: row.double(6)), copyCount: Int(row.int(7)),
             comment: row.optionalText(8), variantCount: Int(row.int(9)),
-            shapeHash: row.text(10), searchText: row.text(11))
+            shapeHash: row.text(10), searchText: row.text(11),
+            topicOverride: row.optionalText(12))
     }
 
     /// Wraps a term as an FTS5 string so operators and punctuation in the query stay literal.

@@ -1,11 +1,24 @@
 import AppKit
 import ClipKnotCore
+import ClipKnotUI
 
 /// The table of the palette. It reports which row the mouse is over, so the palette can show a
-/// larger preview of an image next to it; the row index is -1 when the mouse is over no row or
-/// has left the table.
+/// larger preview of an image next to it and highlight that row; the row index is -1 when the
+/// mouse is over no row or has left the table.
+///
+/// The hover follows the row that is really under the pointer, also after the list scrolled or
+/// was reloaded without the mouse moving. It never changes the keyboard selection.
 final class PaletteTableView: NSTableView {
     var onHover: ((Int) -> Void)?
+    private var hover = RowHoverTracker()
+    nonisolated(unsafe) private var scrollObserver: NSObjectProtocol?
+
+    /// The row that currently shows the hover highlight.
+    var hoveredRow: Int? { hover.hoveredRow }
+
+    deinit {
+        if let scrollObserver { NotificationCenter.default.removeObserver(scrollObserver) }
+    }
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
@@ -17,14 +30,78 @@ final class PaletteTableView: NSTableView {
                 owner: self, userInfo: nil))
     }
 
+    override func viewDidMoveToSuperview() {
+        super.viewDidMoveToSuperview()
+        if let scrollObserver { NotificationCenter.default.removeObserver(scrollObserver) }
+        scrollObserver = nil
+        guard let clip = superview as? NSClipView else { return }
+        clip.postsBoundsChangedNotifications = true
+        scrollObserver = NotificationCenter.default.addObserver(
+            forName: NSView.boundsDidChangeNotification, object: clip, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshHoverFromPointer() }
+        }
+    }
+
     override func mouseMoved(with event: NSEvent) {
         super.mouseMoved(with: event)
-        onHover?(row(at: convert(event.locationInWindow, from: nil)))
+        setHover(row(at: convert(event.locationInWindow, from: nil)))
     }
 
     override func mouseExited(with event: NSEvent) {
         super.mouseExited(with: event)
-        onHover?(-1)
+        setHover(-1)
+    }
+
+    override func reloadData() {
+        super.reloadData()
+        hover.clear()
+        refreshHoverFromPointer()
+    }
+
+    /// Takes the row under the pointer as the hovered one, after a scroll or a reload.
+    private func refreshHoverFromPointer() {
+        guard let window, window.isVisible else { return setHover(-1) }
+        let point = convert(window.mouseLocationOutsideOfEventStream, from: nil)
+        setHover(visibleRect.contains(point) ? row(at: point) : -1)
+    }
+
+    private func setHover(_ index: Int) {
+        let changed = hover.hover(row: index)
+        guard !changed.isEmpty else { return }
+        for row in changed {
+            (rowView(atRow: row, makeIfNecessary: false) as? PaletteRowView)?.isHovered =
+                row == hover.hoveredRow
+        }
+        onHover?(index)
+    }
+}
+
+/// A palette row that fills softly while the mouse is over it and the row is not selected, and
+/// more strongly while it is selected. It draws the selection itself: the system's fill covers the
+/// whole row with square corners here.
+final class PaletteRowView: IconAwareRowView {
+    var isHovered = false {
+        didSet { if isHovered != oldValue { needsDisplay = true } }
+    }
+
+    override func drawBackground(in dirtyRect: NSRect) {
+        super.drawBackground(in: dirtyRect)
+        let opacity = RowHoverTracker.fillOpacity(isHovered: isHovered, isSelected: isSelected)
+        guard opacity > 0 else { return }
+        fill(opacity: opacity)
+    }
+
+    override func drawSelection(in dirtyRect: NSRect) {
+        fill(opacity: RowHoverTracker.selectionOpacity)
+    }
+
+    private func fill(opacity: Double) {
+        NSColor.labelColor.withAlphaComponent(opacity).setFill()
+        let radius = RowHoverTracker.cornerRadius
+        NSBezierPath(
+            roundedRect: RowHoverTracker.fillRect(in: bounds), xRadius: radius, yRadius: radius
+        ).fill()
     }
 }
 

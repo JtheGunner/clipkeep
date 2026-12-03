@@ -1,13 +1,16 @@
 import ClipKnotCore
 import SwiftUI
 
-/// The pasteboards area: the pasteboards on the left, the entries of the selected one on the
-/// right. Entries are added to a pasteboard from the clipboard history.
+/// The pasteboards area: the pasteboards on top, the entries of the selected one below. Entries are added to a pasteboard from the clipboard history.
 struct PasteboardsAreaView: View {
     @Bindable var model: PasteboardsModel
     @State private var request: Request?
     /// The pasteboard the open confirmation is about; nil while no deletion is asked.
     @State private var pendingDeletion: NamedPasteboard?
+    /// The entry selected in the lower table.
+    @State private var selectedEntryID: Int64?
+
+    private typealias BoardSort = AreaTableSort<NamedPasteboard, PasteboardSortKey>
 
     /// What the open sheet asks for.
     private enum Request: Identifiable {
@@ -25,7 +28,7 @@ struct PasteboardsAreaView: View {
     }
 
     var body: some View {
-        AreaColumns(area: "pasteboards", isEmpty: model.boards.isEmpty) {
+        AreaListDetail(area: "pasteboards", isEmpty: model.boards.isEmpty) {
             AreaEmptyState.pasteboards
         } list: {
             boards
@@ -82,86 +85,124 @@ struct PasteboardsAreaView: View {
     }
 
     private var boards: some View {
-        AreaList(
-            items: model.visibleBoards, id: \.id,
+        AreaTable(
+            area: "pasteboards", rows: model.visibleBoards,
             selection: Binding(get: { model.selectedID }, set: { model.selectFromList($0) }),
-            onDelete: askToDeleteSelected,
+            defaultSort: BoardSort(key: .name),
             empty: .searched(
                 total: model.boards.count, visible: model.visibleBoards.count,
-                usual: .pasteboards)
-        ) { board in
-            AreaListRowContent(
-                leading: .symbol("rectangle.stack"), title: board.name,
-                subtitle: PasteboardsModel.countLabel(board.entryCount))
-        } rowActions: { board in
-            EntryRowButton(title: "Umbenennen …", systemImage: "pencil") {
-                open(.rename(id: board.id, current: board.name))
-            }
-            EntryRowButton(title: "Löschen …", systemImage: "trash", role: .destructive) {
-                pendingDeletion = board
-            }
-        } menu: { board in
-            EntryMenuButton(title: "Umbenennen …", systemImage: "pencil") {
-                open(.rename(id: board.id, current: board.name))
-            }
-            EntryDeleteMenuButton {
-                pendingDeletion = board
-            }
-        }
+                usual: .pasteboards),
+            onSort: { model.setSort($0.key, ascending: $0.order == .forward) },
+            onDelete: askToDeleteSelected,
+            onOpen: { _ in },
+            menu: { id in
+                if let board = model.visibleBoards.first(where: { $0.id == id }) {
+                    EntryMenuButton(title: "Umbenennen …", systemImage: "pencil") {
+                        open(.rename(id: board.id, current: board.name))
+                    }
+                    EntryDeleteMenuButton {
+                        pendingDeletion = board
+                    }
+                }
+            },
+            columns: {
+                TableColumn("Pasteboard", sortUsing: BoardSort(key: .name)) { board in
+                    AreaPrimaryCell(leading: .symbol("rectangle.stack"), title: board.name)
+                }
+                .width(min: 160, ideal: 340)
+                .disabledCustomizationBehavior(.visibility)
+                .customizationID("title")
+                TableColumn("Einträge", sortUsing: BoardSort(key: .entries, order: .reverse)) {
+                    AreaCountCell(count: $0.entryCount, style: .times)
+                }
+                .width(.total)
+                .customizationID("entries")
+                TableColumn("Angelegt", sortUsing: BoardSort(key: .created, order: .reverse)) {
+                    AreaDateCell(date: $0.createdAt, style: .absolute)
+                }
+                .width(.absoluteDate)
+                .customizationID("created")
+                TableColumn("") { board in
+                    AreaRowActionsCell {
+                        EntryRowButton(title: "Umbenennen …", systemImage: "pencil") {
+                            open(.rename(id: board.id, current: board.name))
+                        }
+                        EntryRowButton(
+                            title: "Löschen …", systemImage: "trash", role: .destructive
+                        ) {
+                            pendingDeletion = board
+                        }
+                    }
+                }
+                .width(.actions)
+                .disabledCustomizationBehavior(.all)
+                .customizationID("actions")
+            })
     }
 
     @ViewBuilder private var entries: some View {
         if selectedBoard == nil {
             ContentUnavailableView(
                 "Kein Pasteboard gewählt", systemImage: "rectangle.stack",
-                description: Text("Wähle links ein Pasteboard."))
-        } else if model.entries.isEmpty {
-            ContentUnavailableView(
-                "Keine Einträge", systemImage: "tray",
-                description: Text("Füge Einträge in der Zwischenablage über „Pasteboard“ hinzu."))
+                description: Text("Wähle oben ein Pasteboard."))
         } else {
-            List(model.entries, id: \.contentID) { entry in
-                EntryRowLayout {
-                    entryIcon(entry)
-                } content: {
-                    Text(PasteboardsModel.title(of: entry.text)).lineLimit(1)
-                    Spacer()
-                    if let shortcut = entry.shortcut {
-                        Text(shortcut)
-                            .font(AreaFont.codeLabel)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(.quaternary, in: Capsule())
-                    }
-                }
-                .contextMenu {
-                    EntryMenuButton(title: "Kürzel festlegen …", systemImage: "command") {
-                        open(.shortcut(contentID: entry.contentID))
-                    }
-                    if entry.shortcut != nil {
-                        EntryMenuButton(title: "Kürzel entfernen", systemImage: "xmark.circle") {
-                            model.clearShortcut(for: entry.contentID)
+            AreaTable(
+                area: "pasteboard-entries", rows: model.entries,
+                selection: $selectedEntryID, empty: .pasteboardEntries,
+                onOpen: { _ in },
+                menu: { contentID in
+                    if let entry = model.entries.first(where: { $0.contentID == contentID }) {
+                        EntryMenuButton(title: "Kürzel festlegen …", systemImage: "command") {
+                            open(.shortcut(contentID: entry.contentID))
+                        }
+                        if entry.shortcut != nil {
+                            EntryMenuButton(
+                                title: "Kürzel entfernen", systemImage: "xmark.circle"
+                            ) {
+                                model.clearShortcut(for: entry.contentID)
+                            }
+                        }
+                        EntryDeleteMenuButton("Aus Pasteboard entfernen") {
+                            model.removeEntry(entry.contentID)
                         }
                     }
-                    EntryDeleteMenuButton("Aus Pasteboard entfernen") {
-                        model.removeEntry(entry.contentID)
+                },
+                columns: {
+                    TableColumn("Inhalt") { entry in
+                        AreaPrimaryLayout(
+                            hasLeading: true, title: PasteboardsModel.title(of: entry.text),
+                            subtitle: PasteboardsModel.detailLine(
+                                of: entry, imageSize: model.imagePixelSizes[entry.contentID]),
+                            fullText: entry.text
+                        ) {
+                            EntryLeadingView(
+                                contentID: entry.contentID, kind: entry.kind,
+                                preview: EntryPreview(kind: entry.kind, text: entry.text),
+                                thumbnail: model.thumbnailLoader,
+                                onPixelSize: { model.setPixelSize($0, for: entry.contentID) })
+                        }
                     }
-                }
-            }
-        }
-    }
-
-    /// The type icon, or the colour swatch or image thumbnail, like a row of the clipboard list.
-    @ViewBuilder private func entryIcon(_ entry: PasteboardEntry) -> some View {
-        let preview = EntryPreview(kind: entry.kind, text: entry.text)
-        if preview == .none {
-            Image(systemName: ClipboardRow.symbolName(for: entry.kind))
-                .foregroundStyle(AreaTone.color(for: ContentKind(rawValue: entry.kind) ?? .text))
-        } else {
-            EntryPreviewView(
-                thumbnail: model.thumbnailLoader, preview: preview, contentID: entry.contentID,
-                maxPixel: Int(ClipboardEntryRowView.previewSide) * 2
-            )
+                    .width(min: 200, ideal: 340)
+                    .disabledCustomizationBehavior(.visibility)
+                    .customizationID("content")
+                    TableColumn("Entität") { entry in
+                        ClipboardEntityCell(entity: model.entities[entry.contentID])
+                    }
+                    .width(.name)
+                    .customizationID("entity")
+                    TableColumn("Kürzel") { entry in
+                        if let shortcut = entry.shortcut {
+                            AreaShortcutCell(shortcut: shortcut)
+                        }
+                    }
+                    .width(.name)
+                    .customizationID("shortcut")
+                    TableColumn("Hinzugefügt") {
+                        AreaDateCell(date: $0.addedAt, style: .absolute)
+                    }
+                    .width(.absoluteDate)
+                    .customizationID("added")
+                })
         }
     }
 

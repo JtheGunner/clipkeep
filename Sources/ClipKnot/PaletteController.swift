@@ -295,6 +295,9 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
         frame.origin.y += frame.height - height
         frame.size = NSSize(width: Self.width, height: height)
         panel.setFrame(frame, display: true)
+        // A column wider than the list would push the right end of every row out of sight.
+        panel.contentView?.layoutSubtreeIfNeeded()
+        table.sizeLastColumnToFit()
     }
 
     private static func placeholder(for mode: PaletteMode) -> String {
@@ -746,7 +749,9 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
     func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
 
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
-        IconAwareRowView()
+        let view = PaletteRowView()
+        view.isHovered = (tableView as? PaletteTableView)?.hoveredRow == row
+        return view
     }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int)

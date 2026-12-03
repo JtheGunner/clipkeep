@@ -97,6 +97,18 @@ import Testing
         #expect(again.templates.map(\.body) == ["Hallo {{name}}"])
     }
 
+    @Test func aNoteWithACustomColourIsExportedAsYellow() throws {
+        let fixture = try Fixture()
+        let store = NoteStore(database: fixture.database)
+        _ = try store.create(color: NoteColor(rawValue: 1000))
+        _ = try store.create(color: .green)
+
+        let colours = try DataExporter(database: fixture.database).document(includesBinary: false)
+            .notes.map(\.color)
+
+        #expect(Set(colours) == [NoteColor.yellow.rawValue, NoteColor.green.rawValue])
+    }
+
     @Test func importingTheSameBackupTwiceAddsNothing() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
@@ -232,6 +244,47 @@ import Testing
         let clipboard = try String(
             contentsOf: result.url.appendingPathComponent("clipboard.csv"), encoding: .utf8)
         #expect(clipboard.contains("Hello, \"\"world\"\""))
+    }
+
+    @Test func aSnippetWhoseTopicHoldsASecretIsHeldBack() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let snippets = SnippetStore(database: fixture.database)
+        _ = try snippets.add(text: "ls -la /a/", language: .shell, origin: .auto, appName: nil)
+        _ = try snippets.add(text: "git status", language: .shell, origin: .auto, appName: nil)
+        // Written around the creator, as a topic from an older or damaged database could be.
+        let secret = "gh" + "p_" + "aB3dE5fG7hJ9kL1mN2pQ4rS6tU8vW0xYzAB"
+        try fixture.database.write {
+            try $0.execute(
+                "UPDATE snippets SET topic_override = ? WHERE text = 'ls -la /a/'",
+                [.text(secret)])
+        }
+
+        let document = try DataExporter(database: fixture.database)
+            .document(includesBinary: false)
+
+        #expect(document.withheldSecrets == 1)
+        #expect(document.snippets.map { $0.variants.map(\.text) } == [["git status"]])
+    }
+
+    @Test func theSnippetCSVCarriesTheTopicColumn() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let snippets = SnippetStore(database: fixture.database)
+        _ = try snippets.add(text: "docker ps", language: .shell, origin: .auto, appName: nil)
+        let chosen = try #require(try snippets.list(limit: 5).first { $0.text == "docker ps" }).id
+        _ = try snippets.add(text: "git status", language: .shell, origin: .auto, appName: nil)
+        _ = try SnippetCreator(store: snippets).setTopic(id: chosen, topic: "Deployment")
+
+        let result = try DataExporter(database: fixture.database).export(.csv, to: fixture.output)
+
+        let csv = try String(
+            contentsOf: result.url.appendingPathComponent("snippets.csv"), encoding: .utf8)
+        let lines = csv.trimmingCharacters(in: CharacterSet(charactersIn: "\u{FEFF}"))
+            .split(whereSeparator: \.isNewline).map(String.init)
+        #expect(lines.first?.hasPrefix("language,topic,comment,variant") == true)
+        #expect(lines.contains { $0.hasPrefix("shell,deployment,,docker ps,") })
+        #expect(lines.contains { $0.hasPrefix("shell,,,git status,") })
     }
 
     @Test func aTextDeclaredNotASecretIsExportedAndImported() throws {

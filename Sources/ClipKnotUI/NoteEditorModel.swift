@@ -3,19 +3,6 @@ import ClipKnotCore
 import Observation
 import os
 
-extension NoteColor {
-    /// Pastel paper colours; the text is always dark, whatever the system appearance.
-    public var paperColor: NSColor {
-        switch self {
-        case .yellow: NSColor(srgbRed: 1.00, green: 0.95, blue: 0.64, alpha: 1)
-        case .green: NSColor(srgbRed: 0.79, green: 0.94, blue: 0.71, alpha: 1)
-        case .blue: NSColor(srgbRed: 0.75, green: 0.88, blue: 1.00, alpha: 1)
-        case .pink: NSColor(srgbRed: 1.00, green: 0.79, blue: 0.86, alpha: 1)
-        case .purple: NSColor(srgbRed: 0.86, green: 0.79, blue: 1.00, alpha: 1)
-        }
-    }
-}
-
 /// One note being edited, in a floating panel or in the notes area: its text view, its colour
 /// and the debounced saving. Text and position are written a moment after every change; a note
 /// that was only viewed is never rewritten.
@@ -45,6 +32,9 @@ public final class NoteEditorModel {
     }
 
     public var color: NoteColor { note.color }
+
+    /// The text as typed, saved or not; the stored text while no text view is loaded.
+    public var currentText: String { textView?.string ?? loadedText().string }
 
     /// Whether the note holds nothing but whitespace.
     public var isEmpty: Bool {

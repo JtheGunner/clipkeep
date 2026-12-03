@@ -39,15 +39,9 @@ struct EntryInfoView: View {
 
     private func block(_ section: EntryInfo.Section) -> some View {
         let look = appearance(of: section)
-        return VStack(alignment: .leading, spacing: AreaSpacing.heading) {
-            Label(look.title, systemImage: look.symbol)
-                .font(AreaFont.heading)
-                .foregroundStyle(look.tint)
+        return AreaInfoBlock(title: look.title, symbol: look.symbol, tint: look.tint) {
             content(of: section)
         }
-        .padding(AreaSpacing.inset)
-        .frame(maxWidth: .infinity, alignment: .topLeading)
-        .areaCard(look.tint.opacity(0.08))
     }
 
     @ViewBuilder

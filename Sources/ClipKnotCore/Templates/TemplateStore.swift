@@ -1,6 +1,6 @@
 import Foundation
 
-public struct Template: Sendable, Equatable {
+public struct Template: Sendable, Equatable, Identifiable {
     public let id: Int64
     public let name: String
     public let body: String

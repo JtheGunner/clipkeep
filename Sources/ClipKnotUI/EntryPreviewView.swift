@@ -18,7 +18,7 @@ struct EntryPreviewView: View {
     var body: some View {
         content
             .clipShape(RoundedRectangle(cornerRadius: 4))
-            .overlay(RoundedRectangle(cornerRadius: 4).stroke(.separator))
+            .overlay(RoundedRectangle(cornerRadius: 4).stroke(AreaColor.separator.color))
             .task(id: contentID) {
                 made = nil
                 onPixelSize(nil)
@@ -41,7 +41,7 @@ struct EntryPreviewView: View {
             .accessibilityLabel("Farbe \(swatch.hex)")
         case .image:
             ZStack {
-                Rectangle().fill(.quaternary)
+                Rectangle().fill(AreaColor.placeholder.color)
                 if let made {
                     Image(decorative: made.image, scale: 1)
                         .resizable()
@@ -53,47 +53,83 @@ struct EntryPreviewView: View {
     }
 }
 
-/// One row of the entry list: the type icon, or the swatch or thumbnail of a colour or image.
-struct ClipboardEntryRowView: View {
-    static let previewSide: CGFloat = EntryRowMetrics.iconSide
-
-    let model: ClipboardModel
-    let row: ClipboardRow
-    @State private var imageSize: PixelSize?
+/// What stands in front of an entry's title in a table: the type icon, or the swatch or thumbnail
+/// of a colour or image. The clipboard and the pasteboards both use it.
+struct EntryLeadingView: View {
+    let contentID: Int64
+    let kind: String
+    let preview: EntryPreview
+    let thumbnail: @MainActor (Int64, Int) async -> Thumbnail?
+    var onPixelSize: (PixelSize?) -> Void = { _ in }
 
     var body: some View {
-        EntryRowLayout {
-            if row.preview == .none {
-                Image(systemName: row.symbolName)
-                    .foregroundStyle(AreaTone.color(for: row.contentKind))
-                    .help(row.typeName)
+        Group {
+            if preview == .none {
+                Image(systemName: ClipboardRow.symbolName(for: kind))
+                    .foregroundStyle(AreaTone.color(for: ContentKind(rawValue: kind) ?? .text))
             } else {
                 EntryPreviewView(
-                    thumbnail: { await model.thumbnail(contentID: $0, maxPixel: $1) },
-                    preview: row.preview, contentID: row.contentID,
-                    maxPixel: Int(Self.previewSide) * 2, onPixelSize: { imageSize = $0 }
-                )
-                .help(row.typeName)
+                    thumbnail: thumbnail, preview: preview, contentID: contentID,
+                    maxPixel: Int(EntryRowMetrics.iconSide) * 2, onPixelSize: onPixelSize)
             }
-        } content: {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(row.title).lineLimit(1).truncationMode(.tail)
-                HStack(spacing: 4) {
-                    if row.isPinned {
-                        Image(systemName: AreaTone.pinned.symbolName)
-                            .foregroundStyle(AreaTone.pinned.color)
-                            .accessibilityLabel("angeheftet")
-                    }
-                    if row.isSecret {
-                        ToneLabel(tone: .secret, text: "Secret")
-                    }
-                    Text(ClipboardModel.subtitle(of: row, imageSize: imageSize))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                }
-                .font(AreaFont.detail)
-            }
+        }
+        .frame(width: EntryRowMetrics.iconSide, height: EntryRowMetrics.iconSide)
+        .help(ClipboardRow.typeName(for: kind))
+    }
+}
+
+/// The first column of a clipboard row: the leading view, the title and the line under it.
+/// Showing the last row asks the model for the next page.
+struct ClipboardContentCell: View {
+    let model: ClipboardModel
+    let entry: EntryRow
+
+    /// The row's content and tooltip, built from the list row only: a secret has its placeholder
+    /// label there, never the secret itself.
+    var layout: AreaPrimaryLayout<EntryLeadingView> {
+        let row = entry.row
+        return AreaPrimaryLayout(
+            hasLeading: true, title: row.title,
+            subtitle: ClipboardModel.detailLine(
+                of: row, imageSize: model.imagePixelSizes[row.contentID]),
+            fullText: row.text
+        ) {
+            EntryLeadingView(
+                contentID: row.contentID, kind: row.kindName, preview: row.preview,
+                thumbnail: { await model.thumbnail(contentID: $0, maxPixel: $1) },
+                onPixelSize: { model.setPixelSize($0, for: row.contentID) })
+        }
+    }
+
+    var body: some View {
+        layout.onAppear {
+            if entry.id == model.rows.last?.id { model.loadMoreEntries() }
+        }
+    }
+}
+
+/// The day header line of the clipboard table, in the first column.
+struct ClipboardDayCell: View {
+    let day: Date
+
+    var body: some View {
+        Text(ClipboardFormat().dayTitle(day))
+            .font(AreaFont.detail.weight(.semibold))
+            .foregroundStyle(.secondary)
+    }
+}
+
+/// The entity column of a list row: the repo, ticket or domain, and how many more there are.
+struct ClipboardEntityCell: View {
+    let entity: RowEntity?
+
+    var body: some View {
+        if let entity {
+            Text(entity.value + (entity.othersCount > 0 ? " +\(entity.othersCount)" : ""))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .help("\(entity.kindName): \(entity.value)")
         }
     }
 }

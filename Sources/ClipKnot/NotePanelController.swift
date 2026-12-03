@@ -1,6 +1,7 @@
 import AppKit
 import ClipKnotCore
 import ClipKnotUI
+import Observation
 import SwiftUI
 
 /// A panel that can take the keyboard although it floats above other apps' windows.
@@ -30,8 +31,10 @@ final class NotePanelController: NSObject, NSWindowDelegate {
         super.init()
         configurePanel()
         panel.contentView = NSHostingView(
-            rootView: NoteView(model: editor, reservesWindowButtons: true).ignoresSafeArea())
+            rootView: NoteView(model: editor, leadingInset: Self.windowButtonsWidth(of: panel))
+                .ignoresSafeArea())
         applyColor()
+        observeColor()
         editor.onColorChanged = { [weak self] in self?.applyColor() }
         editor.onDeleted = { [weak self] in self?.closeAfterDeletion() }
         isLoading = false
@@ -68,6 +71,16 @@ final class NotePanelController: NSObject, NSWindowDelegate {
         }
     }
 
+    /// How far the window buttons reach from the leading edge, plus a margin, so the toolbar of
+    /// the note starts after the last of them.
+    private static func windowButtonsWidth(of panel: NSPanel) -> CGFloat {
+        let reach = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton]
+            .compactMap { panel.standardWindowButton($0)?.frame.maxX }
+            .max()
+        guard let reach, reach > 0 else { return NoteView.fallbackWindowButtonsWidth }
+        return reach + 8
+    }
+
     private func configurePanel() {
         panel.level = .floating
         panel.isFloatingPanel = true
@@ -85,6 +98,21 @@ final class NotePanelController: NSObject, NSWindowDelegate {
 
     private func applyColor() {
         panel.backgroundColor = editor.color.paperColor
+    }
+
+    /// A colour created in the settings can change or go away while the note is open, so the window
+    /// follows the palette, not only the note's own colour menu. One observation is pending at a
+    /// time: it is armed once and re-armed only when it fires.
+    private func observeColor() {
+        withObservationTracking {
+            _ = editor.color.paperColor
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                self.applyColor()
+                self.observeColor()
+            }
+        }
     }
 
     private func closeAfterDeletion() {

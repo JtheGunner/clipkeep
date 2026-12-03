@@ -1,13 +1,15 @@
 import ClipKnotCore
 import SwiftUI
 
-/// The notes area: every note in a list, the selected one next to it.
+/// The notes area: every note in a list, the selected one below it.
 struct NotesAreaView: View {
     @Bindable var model: NotesAreaModel
     @State private var confirmsDeletion = false
 
+    private typealias NoteSort = AreaTableSort<Note, NoteSortKey>
+
     var body: some View {
-        AreaColumns(area: "notes", isEmpty: model.notes.isEmpty) {
+        AreaListDetail(area: "notes", isEmpty: model.notes.isEmpty) {
             AreaEmptyState.notes(loadFailed: model.loadFailed)
         } list: {
             list
@@ -43,36 +45,74 @@ struct NotesAreaView: View {
     }
 
     private var list: some View {
-        AreaList(
-            items: model.visibleNotes, id: \.id,
+        AreaTable(
+            area: "notes", rows: model.visibleNotes,
             selection: Binding(get: { model.selectedID }, set: { model.selectFromList($0) }),
+            defaultSort: NoteSort(key: .updated, order: .reverse),
             empty: .searched(
                 total: model.notes.count, visible: model.visibleNotes.count,
-                usual: .notes(loadFailed: model.loadFailed))
-        ) { note in
-            AreaListRowContent(
-                leading: .dot(Color(nsColor: note.color.paperColor)),
-                title: NotesAreaModel.title(of: note),
-                subtitle: SnippetsModel.relativeDate(note.updatedAt))
-        } rowActions: { note in
-            // The button of an open note shows the same macwindow symbol the old status
-            // accessory did, so that accessory is gone.
-            switch model.rowAction(for: note.id) {
-            case .bringForward:
-                EntryRowButton(title: "Fenster nach vorn holen", systemImage: "macwindow") {
-                    model.performRowAction(for: note.id)
+                usual: .notes(loadFailed: model.loadFailed)),
+            onSort: { model.setSort($0.key, ascending: $0.order == .forward) },
+            onOpen: { model.copyNote($0) },
+            menu: { id in
+                if let note = model.visibleNotes.first(where: { $0.id == id }) {
+                    rowMenu(for: note)
                 }
-            case .detach:
-                EntryRowButton(
-                    title: "Als schwebende Notiz lösen", systemImage: "macwindow.badge.plus"
-                ) {
-                    model.performRowAction(for: note.id)
+            },
+            columns: {
+                TableColumn("Notiz", sortUsing: NoteSort(key: .title)) { note in
+                    AreaPrimaryCell(
+                        leading: .dot(Color(nsColor: note.color.paperColor)),
+                        title: NotesAreaModel.title(of: note),
+                        subtitle: model.lengthLabel(of: note.id),
+                        fullText: model.text(of: note.id))
                 }
-            case .unavailable:
-                EmptyView()
+                .width(min: 160, ideal: 260)
+                .disabledCustomizationBehavior(.visibility)
+                .customizationID("title")
+                TableColumn("Fenster", sortUsing: NoteSort(key: .window, order: .reverse)) { note in
+                    if model.isWindow(note.id) {
+                        Label("Offen", systemImage: "macwindow")
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+                .width(.state)
+                .customizationID("window")
+                TableColumn("Geändert", sortUsing: NoteSort(key: .updated, order: .reverse)) {
+                    AreaDateCell(date: $0.updatedAt)
+                }
+                .width(.relativeDate)
+                .customizationID("updated")
+                TableColumn("Angelegt", sortUsing: NoteSort(key: .created, order: .reverse)) {
+                    AreaDateCell(date: $0.createdAt, style: .absolute)
+                }
+                .width(.absoluteDate)
+                .customizationID("created")
+                TableColumn("") { note in
+                    AreaRowActionsCell { rowAction(for: note) }
+                }
+                .width(.actions)
+                .disabledCustomizationBehavior(.all)
+                .customizationID("actions")
+            })
+    }
+
+    /// The button of an open note shows the same macwindow symbol the old status accessory did.
+    @ViewBuilder private func rowAction(for note: Note) -> some View {
+        switch model.rowAction(for: note.id) {
+        case .bringForward:
+            EntryRowButton(title: "Fenster nach vorn holen", systemImage: "macwindow") {
+                model.performRowAction(for: note.id)
             }
-        } menu: { note in
-            rowMenu(for: note)
+        case .detach:
+            EntryRowButton(
+                title: "Als schwebende Notiz lösen", systemImage: "macwindow.badge.plus"
+            ) {
+                model.performRowAction(for: note.id)
+            }
+        case .unavailable:
+            EmptyView()
         }
     }
 
@@ -115,7 +155,7 @@ struct NotesAreaView: View {
         } else {
             ContentUnavailableView(
                 "Keine Notiz gewählt", systemImage: "note.text",
-                description: Text("Wähle links eine Notiz."))
+                description: Text("Wähle oben eine Notiz."))
         }
     }
 }

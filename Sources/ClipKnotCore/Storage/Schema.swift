@@ -1,9 +1,10 @@
 public enum Schema {
-    public static let latestVersion = 22
+    public static let latestVersion = 23
     public static let migrations = [
         version1, version2, version3, version4, version5, version6, version7, version8, version9,
         version10, version11, version12, version13, version14, version15, version16, version17,
         version18, version19, version20, version21, version22,
+        version23,
     ]
     public static let migrator = Migrator(migrations: migrations)
 
@@ -544,4 +545,10 @@ public enum Schema {
     /// the ones that now collide are merged (see `CanonicalHashMigration`).
     private static let version22 = Migration(
         version: 22, statements: [], step: CanonicalHashMigration.run)
+
+    /// A topic the user chose for a snippet. Without one the topic is derived from the text (see
+    /// `SnippetTopic`). No backfill: existing rows stay unset and keep their derived topic.
+    private static let version23 = Migration(
+        version: 23,
+        statements: ["ALTER TABLE snippets ADD COLUMN topic_override TEXT"])
 }

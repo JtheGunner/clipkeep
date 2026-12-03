@@ -74,7 +74,7 @@ struct InputField: View {
         .padding(.horizontal, InputMetrics.horizontalInset)
         .frame(minHeight: InputMetrics.fieldHeight)
         .frame(width: width)
-        .background(.quaternary.opacity(0.5), in: Capsule())
+        .background(AreaColor.field.color, in: Capsule())
     }
 
     @ViewBuilder private var entry: some View {
@@ -114,7 +114,9 @@ struct InputTextArea: View {
     @FocusState private var isFocused: Bool
 
     /// Whether a Return key press with these modifiers sends the field instead of a newline.
-    static func submits(modifiers: EventModifiers) -> Bool {
+    /// Pure logic, so it is `nonisolated`: older SDKs isolate `View` members to the main actor,
+    /// which a plain test could not call.
+    nonisolated static func submits(modifiers: EventModifiers) -> Bool {
         modifiers == .command
     }
 
@@ -147,13 +149,14 @@ struct InputTextArea: View {
                         .accessibilityHidden(true)
                 }
             }
-            .background(Color(nsColor: .textBackgroundColor), in: shape)
+            .background(AreaColor.textInput.color, in: shape)
             .overlay(
-                shape.strokeBorder(.separator, lineWidth: InputMetrics.textAreaBorderWidth)
+                shape.strokeBorder(
+                    AreaColor.separator.color, lineWidth: InputMetrics.textAreaBorderWidth)
             )
             .overlay(
                 shape.strokeBorder(
-                    Color.accentColor.opacity(0.5), lineWidth: InputMetrics.textAreaFocusRingWidth
+                    AreaColor.focusRing.color, lineWidth: InputMetrics.textAreaFocusRingWidth
                 )
                 .opacity(isFocused ? 1 : 0)
             )

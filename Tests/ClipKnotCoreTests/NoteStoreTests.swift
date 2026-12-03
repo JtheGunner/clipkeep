@@ -190,6 +190,19 @@ import Testing
         #expect(NoteColor(storedValue: 5) == .yellow)
         #expect(NoteColor(storedValue: Int64.max) == .yellow)
     }
+
+    @Test func storedValuesInTheCustomRangeKeepTheirNumber() {
+        #expect(NoteColor(storedValue: 1000).rawValue == 1000)
+        #expect(NoteColor(storedValue: 1999).isCustom)
+        #expect(NoteColor(storedValue: 2000) == .yellow)
+        #expect(NoteColor(storedValue: 999) == .yellow)
+        #expect(!NoteColor.pink.isCustom)
+    }
+
+    @Test func builtInColoursHaveANameAndCustomOnesNone() {
+        #expect(NoteColor.allCases.allSatisfy { !$0.builtInName.isEmpty })
+        #expect(NoteColor(rawValue: 1000).builtInName.isEmpty)
+    }
 }
 
 @Suite struct NoteFrameTests {

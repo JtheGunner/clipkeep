@@ -3,8 +3,8 @@ import ClipKnotCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The clipboard history area: sessions by day or topic on the left, the entries of the selection in the
-/// middle, one entry with its context and score explanation below.
+/// The clipboard history area: the entries that pass the day, topic and other filters of the
+/// header bar on top, grouped by day, one entry with its context and score explanation below.
 struct ClipboardAreaView: View {
     @Bindable var model: ClipboardModel
     @State private var sheet: Sheet?
@@ -16,43 +16,23 @@ struct ClipboardAreaView: View {
         case newPasteboard
         case renameTopic(TopicSummary)
         case mergeTopic(TopicSummary, [TopicSummary])
-        case moveSession(SessionSummary, [TopicSummary])
+        case moveSession(sessionID: Int64, [TopicSummary])
 
         var id: String {
             switch self {
             case .newPasteboard: "newPasteboard"
             case .renameTopic(let topic): "rename-\(topic.id)"
             case .mergeTopic(let topic, _): "merge-\(topic.id)"
-            case .moveSession(let session, _): "move-\(session.id)"
+            case .moveSession(let sessionID, _): "move-\(sessionID)"
             }
         }
     }
 
     var body: some View {
-        AreaColumns(area: "clipboard", isEmpty: false) {
-            EmptyView()
-        } list: {
-            ClipboardSidebarView(
-                model: model,
-                onRenameTopic: { sheet = .renameTopic($0) },
-                onMergeTopic: { topic in
-                    if let choices = model.topicChoices(excluding: [topic.id]) {
-                        sheet = .mergeTopic(topic, choices)
-                    }
-                },
-                onMoveSession: { session in
-                    let current = model.topicID(ofSession: session.id)
-                    if let choices = model.topicChoices(excluding: current.map { [$0] } ?? []) {
-                        sheet = .moveSession(session, choices)
-                    }
-                }
-            )
+        AreaListDetail(area: "clipboard", listShare: 0.45) {
+            entries
         } detail: {
-            VSplitView {
-                entries.frame(minHeight: 160)
-                ClipboardDetailView(model: model, handlers: handlers)
-                    .frame(minHeight: 220)
-            }
+            ClipboardDetailView(model: model, handlers: handlers)
         }
         .toolbar { toolbar }
         .sheet(item: $sheet) { sheet in sheetContent(sheet) }
@@ -93,7 +73,23 @@ struct ClipboardAreaView: View {
             export: { choosesExportFolder = true },
             saveImage: saveImage,
             chooseSnippetLanguage: { asksAboutSnippetLanguage = true },
-            confirmNotSecret: { asksAboutNotSecret = true })
+            confirmNotSecret: { asksAboutNotSecret = true },
+            renameTopic: {
+                if let topic = model.shownTopic() { sheet = .renameTopic(topic) }
+            },
+            mergeTopic: {
+                guard let topic = model.shownTopic(),
+                    let choices = model.topicChoices(excluding: [topic.id])
+                else { return }
+                sheet = .mergeTopic(topic, choices)
+            },
+            moveSession: {
+                guard let sessionID = model.detailSessionID else { return }
+                let current = model.detailTopicID.map { [$0] } ?? []
+                if let choices = model.topicChoices(excluding: current) {
+                    sheet = .moveSession(sessionID: sessionID, choices)
+                }
+            })
     }
 
     /// Asks where to put the image of the shown entry and writes it there.
@@ -122,29 +118,51 @@ struct ClipboardAreaView: View {
                     .padding(.top, 8)
                     .textSelection(.enabled)
             }
-            List(
-                selection: Binding<Int?>(
-                    get: { model.selectedRowID }, set: { model.selectRow($0) })
-            ) {
-                ForEach(model.rows) { entry in
-                    ClipboardEntryRowView(model: model, row: entry.row)
-                        .tag(entry.id)
-                        .onAppear {
-                            if entry.id == model.rows.last?.id { model.loadMoreEntries() }
+            AreaTable(
+                area: "clipboard", rows: ClipboardTableItem.items(from: model.groups),
+                selection: Binding(
+                    get: { model.selectedRowID },
+                    set: { id in
+                        // A day header cannot be selected.
+                        if let id, id < 0 { return }
+                        model.selectRow(id)
+                    }),
+                empty: model.trimmedQuery.isEmpty ? .clipboard : .noResults,
+                isEntry: { $0.entry != nil },
+                onOpen: { model.copyRow($0) },
+                menu: { id in
+                    // The menu acts on the row that was clicked, which may not be the selected one.
+                    if let state = model.actionState(forRow: id) {
+                        ClipboardEntryActions(
+                            model: model, state: state, handlers: handlers,
+                            prepare: {
+                                if model.selectedRowID != id { model.selectRow(id) }
+                            })
+                    }
+                },
+                columns: {
+                    TableColumn("Inhalt") { item in
+                        switch item.content {
+                        case .day(let day): ClipboardDayCell(day: day)
+                        case .entry(let entry): ClipboardContentCell(model: model, entry: entry)
                         }
-                }
-            }
-            .contextMenu(forSelectionType: Int.self) { ids in
-                // The menu acts on the row that was clicked, which may not be the selected one;
-                // over empty space there is no menu.
-                if let id = ids.first, let state = model.actionState(forRow: id) {
-                    ClipboardEntryActions(
-                        model: model, state: state, handlers: handlers,
-                        prepare: {
-                            if model.selectedRowID != id { model.selectRow(id) }
-                        })
-                }
-            }
+                    }
+                    .width(min: 200, ideal: 340)
+                    .disabledCustomizationBehavior(.visibility)
+                    .customizationID("content")
+                    TableColumn("Entität") { item in
+                        if let entry = item.entry { ClipboardEntityCell(entity: entry.row.entity) }
+                    }
+                    .width(.name)
+                    .customizationID("entity")
+                    TableColumn("Kopiert") { item in
+                        if let entry = item.entry {
+                            AreaDateCell(date: entry.row.copiedAt, style: .absolute)
+                        }
+                    }
+                    .width(.absoluteDate)
+                    .customizationID("copied")
+                })
         }
     }
 
@@ -155,17 +173,28 @@ struct ClipboardAreaView: View {
         AreaToolbar(
             search: AreaToolbarSearch(
                 text: Binding(get: { model.query }, set: { model.setQuery($0) }),
-                prompt: "In der Auswahl suchen"),
+                prompt: "In den Einträgen suchen"),
             filtersOnly: {
                 Picker(
-                    "Ansicht",
-                    selection: Binding(get: { model.mode }, set: { model.setMode($0) })
+                    "Tag",
+                    selection: Binding(get: { model.dayFilter }, set: { model.setDayFilter($0) })
                 ) {
-                    Label("Nach Tag", systemImage: "calendar").tag(ClipboardMode.days)
-                    Label("Nach Themen", systemImage: "tag").tag(ClipboardMode.topics)
+                    Text("Alle Tage").tag(Date?.none)
+                    ForEach(MonthOfDays.group(model.dayChoices)) { month in
+                        Section(ClipboardFormat().monthTitle(month.month)) {
+                            ForEach(month.days, id: \.day) {
+                                Text(
+                                    "\(ClipboardFormat().dayTitle($0.day)) (\($0.sessionCount))"
+                                )
+                                .tag(Date?.some($0.day))
+                            }
+                        }
+                    }
                 }
-                .pickerStyle(.segmented)
-                .labelStyle(.iconOnly)
+                .help(
+                    "Nur Einträge, die an diesem Tag kopiert wurden, zusammen mit den anderen Filtern"
+                )
+                .areaToolbarPicker()
                 Picker(
                     "Filter",
                     selection: Binding(
@@ -232,12 +261,12 @@ struct ClipboardAreaView: View {
                     "Alle Sessions von „\(topic.label)“ wandern in das gewählte Thema, das alte verschwindet.",
                 confirmTitle: "Zusammenführen", choices: choices
             ) { model.mergeTopic(topic.id, into: $0) }
-        case .moveSession(let session, let choices):
+        case .moveSession(let sessionID, let choices):
             TopicChoiceSheet(
                 title: "Session verschieben",
                 detail: "Die Session bleibt danach in diesem Thema.",
                 confirmTitle: "Verschieben", choices: choices
-            ) { model.moveSession(session.id, toTopic: $0) }
+            ) { model.moveSession(sessionID, toTopic: $0) }
         }
     }
 }

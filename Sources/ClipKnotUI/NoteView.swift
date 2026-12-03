@@ -10,15 +10,15 @@ public struct NoteView: View {
     let leadingInset: CGFloat
     @State private var confirmsDeletion = false
 
-    /// - Parameter reservesWindowButtons: set for the floating panel: the toolbar then starts
-    ///   after the close button instead of under it.
-    public init(model: NoteEditorModel, reservesWindowButtons: Bool = false) {
+    /// - Parameter leadingInset: for the floating panel, the width of its window buttons (close,
+    ///   minimise, zoom) plus a margin: the toolbar then starts after them instead of under them.
+    public init(model: NoteEditorModel, leadingInset: CGFloat = 0) {
         self.model = model
-        leadingInset = reservesWindowButtons ? Self.windowButtonsWidth : 0
+        self.leadingInset = leadingInset
     }
 
-    /// Width of the close button of a utility panel plus its margin.
-    static let windowButtonsWidth: CGFloat = 30
+    /// The room for the three window buttons of a panel when their frames cannot be measured.
+    public static let fallbackWindowButtonsWidth: CGFloat = 72
 
     public var body: some View {
         VStack(spacing: 2) {
@@ -29,7 +29,10 @@ public struct NoteView: View {
                 .frame(height: 28)
             NoteEditorView(model: model)
         }
-        .background(Color(nsColor: model.color.paperColor))
+        // The paper stays inside the view. In the notes area the safe area reaches under the
+        // translucent sidebar, so a background that ignored it would tint the sidebar; the
+        // floating panel ignores the safe area itself.
+        .background(Color(nsColor: model.color.paperColor), ignoresSafeAreaEdges: [])
         .environment(\.colorScheme, .light)
         .confirmationDialog("Notiz löschen?", isPresented: $confirmsDeletion) {
             Button("Löschen", role: .destructive) { model.delete() }
@@ -60,7 +63,7 @@ public struct NoteView: View {
             .accessibilityLabel("Tabelle einfügen")
             Spacer()
             Menu {
-                ForEach(NoteColor.allCases, id: \.self) { color in
+                ForEach(NoteColorPalette.shared.choices, id: \.self) { color in
                     Toggle(
                         color.displayName,
                         isOn: Binding(

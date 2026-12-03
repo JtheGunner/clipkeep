@@ -8,6 +8,9 @@ struct ClipboardActionHandlers {
     var saveImage: () -> Void
     var chooseSnippetLanguage: () -> Void
     var confirmNotSecret: () -> Void
+    var renameTopic: () -> Void
+    var mergeTopic: () -> Void
+    var moveSession: () -> Void
 }
 
 /// The actions on one clipboard entry. The buttons above the detail and the context menu of a list
@@ -41,6 +44,7 @@ struct ClipboardEntryActions: View {
         }
         .disabled(!state.hasEntry)
         if model.pasteboardsEnabled { pasteboardMenu }
+        topicMenu
         Button("Als Snippet speichern", systemImage: "chevron.left.forwardslash.chevron.right") {
             prepare()
             if model.saveAsSnippet() { handlers.chooseSnippetLanguage() }
@@ -81,6 +85,31 @@ struct ClipboardEntryActions: View {
             }
             .disabled(model.isWorkingOnSecret)
         }
+    }
+
+    /// The session and the topic of the entry: where the actions of the former sidebar live.
+    private var topicMenu: some View {
+        Menu("Thema", systemImage: "tag") {
+            Button("Thema umbenennen …") {
+                prepare()
+                handlers.renameTopic()
+            }
+            Button("Mit anderem Thema zusammenführen …") {
+                prepare()
+                handlers.mergeTopic()
+            }
+            Divider()
+            Button("Session in anderes Thema verschieben …") {
+                prepare()
+                handlers.moveSession()
+            }
+            Button("Eigenes Thema aus der Session machen") {
+                prepare()
+                model.splitShownSession()
+            }
+        }
+        .fixedSize()
+        .disabled(!state.hasEntry)
     }
 
     private var pasteboardMenu: some View {

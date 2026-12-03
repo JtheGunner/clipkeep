@@ -35,7 +35,7 @@ enum AreaSpacing {
 
 extension View {
     /// A card on the area background: the text editors, code views and notes of every area.
-    func areaCard(_ fill: some ShapeStyle = .background.secondary) -> some View {
+    func areaCard(_ fill: some ShapeStyle = AreaColor.card.color) -> some View {
         background(fill, in: RoundedRectangle(cornerRadius: AreaShape.cornerRadius))
     }
 }

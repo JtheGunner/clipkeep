@@ -185,7 +185,7 @@ public struct DataExporter: Sendable {
         let snippets = try database.read { connection in
             try connection.query(
                 """
-                SELECT id, language, origin, app_name, comment, created_at
+                SELECT id, language, origin, app_name, comment, created_at, topic_override
                 FROM snippets ORDER BY id
                 """
             ) { row in
@@ -194,6 +194,7 @@ public struct DataExporter: Sendable {
                     ExportDocument.Snippet(
                         language: row.text(1), origin: row.text(2),
                         appName: row.optionalText(3), comment: row.optionalText(4),
+                        topic: row.optionalText(6),
                         createdAt: Date(timeIntervalSince1970: row.double(5)), variants: [])
                 )
             }
@@ -221,7 +222,7 @@ public struct DataExporter: Sendable {
             let own = (byID[id] ?? []).map(\.1)
             let safe = own.filter { !flagged($0.text) }
             withheld += own.count - safe.count
-            if flagged(snippet.comment) {
+            if flagged(snippet.comment) || flagged(snippet.topic) {
                 withheld += 1
                 continue
             }
@@ -232,6 +233,12 @@ public struct DataExporter: Sendable {
         return result
     }
 
+    /// A colour the user created is defined on this Mac only, and its number could mean another
+    /// colour on the Mac that imports the file, so such a note is exported as yellow.
+    static func exportedColor(of color: NoteColor) -> Int {
+        color.isCustom ? NoteColor.yellow.rawValue : color.rawValue
+    }
+
     private func readNotes(includesBinary: Bool) throws -> [ExportDocument.Note] {
         let notes = try NoteStore(database: database).all()
         var result: [ExportDocument.Note] = []
@@ -239,7 +246,7 @@ public struct DataExporter: Sendable {
             let text = NSAttributedString(rtf: note.rtf, documentAttributes: nil)?.string ?? ""
             result.append(
                 ExportDocument.Note(
-                    text: text, color: note.color.rawValue, isOpen: note.isOpen,
+                    text: text, color: Self.exportedColor(of: note.color), isOpen: note.isOpen,
                     x: note.frame.x, y: note.frame.y, width: note.frame.width,
                     height: note.frame.height, createdAt: note.createdAt,
                     updatedAt: note.updatedAt, rtf: includesBinary ? note.rtf : nil))

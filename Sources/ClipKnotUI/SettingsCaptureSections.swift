@@ -93,19 +93,18 @@ struct SettingsCaptureSections: View {
                 Text("Snippets werden übernommen …").foregroundStyle(.secondary)
             }
         }
+        .confirmationDialog(
+            "Snippets aus der Zwischenablage übernehmen?", isPresented: $confirmsBackfill
+        ) {
+            Button("Übernehmen") { model.startBackfill() }
+            Button("Abbrechen", role: .cancel) {}
+        } message: {
+            Text(
+                "ClipKnot durchsucht die Zwischenablage nach Shell-, SQL- und YAML-Befehlen und übernimmt sie anonymisiert als Snippets. Gelöschte Snippets kommen nicht zurück, die Zwischenablage bleibt unverändert."
+            )
+        }
         if case .finished(let text) = model.backfill {
             Text(text).font(AreaFont.note).foregroundStyle(.secondary)
         }
-        Color.clear.frame(height: 0)
-            .confirmationDialog(
-                "Snippets aus der Zwischenablage übernehmen?", isPresented: $confirmsBackfill
-            ) {
-                Button("Übernehmen") { model.startBackfill() }
-                Button("Abbrechen", role: .cancel) {}
-            } message: {
-                Text(
-                    "ClipKnot durchsucht die Zwischenablage nach Shell-, SQL- und YAML-Befehlen und übernimmt sie anonymisiert als Snippets. Gelöschte Snippets kommen nicht zurück, die Zwischenablage bleibt unverändert."
-                )
-            }
     }
 }

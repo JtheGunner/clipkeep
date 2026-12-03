@@ -19,7 +19,7 @@ extension HelpTexts {
         + templateFields
 
     static let snippets =
-        "Snippets sind gesammelte Shell-, SQL- und YAML-Texte. Secrets sind darin durch Platzhalter ersetzt; Texte, die sich nur in Werten wie Pfaden oder Zahlen unterscheiden, bilden ein Snippet mit mehreren Varianten. Mit ⌃⌥S öffnest du die Palette auf den Snippets. Über das Plus legst du ein Snippet von Hand an."
+        "Snippets sind gesammelte Shell-, SQL- und YAML-Texte. Secrets sind darin durch Platzhalter ersetzt; Texte, die sich nur in Werten wie Pfaden oder Zahlen unterscheiden, bilden ein Snippet mit mehreren Varianten. Mit ⌃⌥S öffnest du die Palette auf den Snippets. Über das Plus legst du ein Snippet von Hand an. Sprache und Thema änderst du im Detail oder per Rechtsklick auf eine Zeile; ohne eigenes Thema gilt das aus dem Text gelesene."
 
     static let notes =
         "Notizen sind Texte, die du in ClipKnot festhältst. Lege oben mit dem Plus oder mit ⌃⌥K eine an. Über das Fenster-Symbol rechts in der Zeile lässt sich eine Notiz als schwebende Notiz in einem eigenen Fenster lösen."
