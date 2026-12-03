@@ -174,6 +174,64 @@ import Testing
         #expect(fixture.model.boards.first?.entryCount == 0)
     }
 
+    @Test func removingAnEntryKeepsItInTheClipboardHistory() throws {
+        let fixture = try Fixture()
+        let (_, contentID) = try fixture.board("Alpha", entry: "eins")
+        fixture.model.reload()
+        let id = try #require(contentID)
+        fixture.model.removeEntry(id)
+        #expect(try fixture.contents.occurrenceCount(contentID: id) == 1)
+    }
+
+    @Test func removingTheSelectedEntryTakesItOutAndClearsTheSelection() throws {
+        let fixture = try Fixture()
+        let (_, contentID) = try fixture.board("Alpha", entry: "eins")
+        fixture.model.reload()
+        fixture.model.selectedEntryID = contentID
+        fixture.model.removeSelectedEntry()
+        #expect(fixture.model.entries.isEmpty)
+        #expect(fixture.model.selectedEntryID == nil)
+        #expect(fixture.model.problem == nil)
+    }
+
+    @Test func removingTheSelectedEntryWithoutASelectionChangesNothing() throws {
+        let fixture = try Fixture()
+        _ = try fixture.board("Alpha", entry: "eins")
+        fixture.model.reload()
+        fixture.model.removeSelectedEntry()
+        #expect(fixture.model.entries.map(\.text) == ["eins"])
+        #expect(fixture.model.problem == nil)
+    }
+
+    @Test func removingAnotherEntryKeepsTheSelection() throws {
+        let fixture = try Fixture()
+        let (board, first) = try fixture.board("Alpha", entry: "eins")
+        let second = try fixture.contents.record(text: "zwei").contentID
+        try fixture.store.add(contentID: second, to: board)
+        fixture.model.reload()
+        fixture.model.selectedEntryID = second
+        fixture.model.removeEntry(try #require(first))
+        #expect(fixture.model.selectedEntryID == second)
+    }
+
+    @Test func switchingThePasteboardDropsAnEntrySelectionItDoesNotHold() throws {
+        let fixture = try Fixture()
+        let (_, first) = try fixture.board("Alpha", entry: "eins")
+        let (other, _) = try fixture.board("Beta", entry: "zwei")
+        fixture.model.reload()
+        fixture.model.selectedEntryID = first
+        fixture.model.select(other)
+        #expect(fixture.model.selectedEntryID == nil)
+        fixture.model.removeSelectedEntry()
+        #expect(fixture.model.entries.map(\.text) == ["zwei"])
+    }
+
+    @Test func theRemovalLabelSaysThatTheEntryStaysInTheClipboard() {
+        #expect(
+            PasteboardsModel.removeEntryTitle
+                == "Aus Pasteboard entfernen (bleibt in der Zwischenablage)")
+    }
+
     @Test func entryTitlesUseTheFirstLineAndAreShortened() {
         #expect(PasteboardsModel.title(of: "  erste\nzweite") == "erste")
         #expect(PasteboardsModel.title(of: String(repeating: "x", count: 100)).count == 48)
