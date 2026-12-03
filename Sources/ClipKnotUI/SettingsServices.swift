@@ -1,7 +1,14 @@
 import ClipKnotCore
 import Foundation
 
-/// The collaborators of the settings area: the controls that hold each preference, plus the few
+/// The system's answer to ClipKnot showing notifications.
+public enum NotificationPermission: Equatable, Sendable {
+    case allowed
+    case denied
+    case notAsked
+}
+
+/// The collaborators of the settings area:the controls that hold each preference, plus the few
 /// things only the app shell can do. Every default is an in-memory stand-in, so previews and
 /// tests build without a database.
 public struct SettingsServices {
@@ -50,6 +57,23 @@ public struct SettingsServices {
         }
     }
 
+    /// Whether the system lets ClipKnot show notifications, and the way to ask for it. The
+    /// permission is nil when it cannot be read, as for a build without an app bundle.
+    public struct NotificationPermissionAccess: Sendable {
+        let current: @Sendable () async -> NotificationPermission?
+        let request: @Sendable () async -> Void
+
+        public init(
+            current: @escaping @Sendable () async -> NotificationPermission? = { nil },
+            request: @escaping @Sendable () async -> Void = {}
+        ) {
+            self.current = current
+            self.request = request
+        }
+    }
+
+    let copyNotification: CopyNotificationControl
+    let notificationPermission: NotificationPermissionAccess
     let capture: CaptureControl
     let limits: CaptureLimits
     let retention: ClipboardRetention
@@ -86,6 +110,8 @@ public struct SettingsServices {
         queue: PasteQueue = PasteQueue(),
         imageText: ImageTextAccess = ImageTextAccess(),
         scriptInterface: ScriptInterfaceAccess = ScriptInterfaceAccess(),
+        copyNotification: CopyNotificationControl = CopyNotificationControl(),
+        notificationPermission: NotificationPermissionAccess = NotificationPermissionAccess(),
         appearance: AppearanceAccess = AppearanceAccess(),
         launchAtLogin: LaunchAtLoginController? = nil,
         promoter: SnippetPromoter? = nil,
@@ -103,6 +129,8 @@ public struct SettingsServices {
         onShowFilterEditor: @escaping @MainActor @Sendable () -> Void = {},
         onImageTextEnabled: @escaping @MainActor @Sendable () -> Void = {}
     ) {
+        self.copyNotification = copyNotification
+        self.notificationPermission = notificationPermission
         self.capture = capture
         self.limits = limits
         self.retention = retention

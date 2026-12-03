@@ -47,6 +47,8 @@ public final class NotesAreaModel {
     @ObservationIgnored public var detachPanel: ((Int64) -> Void)?
     /// The text shown in the panel of an open note, nil when it has none. Set by the app.
     @ObservationIgnored public var panelText: ((Int64) -> String?)?
+    /// Called after a note was copied.
+    @ObservationIgnored public var onCopied: @MainActor (CopiedItem) -> Void = { _ in }
 
     private let store: NoteStore
     private let copyWriter: OwnCopyWriter
@@ -212,9 +214,11 @@ public final class NotesAreaModel {
     @discardableResult
     public func copyNote(_ id: Int64) -> Bool {
         guard let text = currentText(of: id),
-            !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+            copyWriter.copy(text)
         else { return false }
-        return copyWriter.copy(text)
+        onCopied(.note)
+        return true
     }
 
     /// The newest text of a note: from its panel, else from the editor here, else as stored.

@@ -417,6 +417,51 @@ import Testing
         #expect(fixture.model.detail != nil)
     }
 
+    // MARK: - Copy confirmation
+
+    @Test func copyingReportsTheKindOfTheEntry() throws {
+        let fixture = try Fixture()
+        try fixture.store.record(text: "https://example.com", kind: .url)
+        fixture.model.open()
+        var copied: [CopiedItem] = []
+        fixture.model.onCopied = { copied.append($0) }
+        let row = try #require(fixture.model.rows.first)
+
+        #expect(fixture.model.copyRow(row.id))
+        #expect(fixture.model.copySelected())
+
+        #expect(copied == [.entry(.url), .entry(.url)])
+    }
+
+    @Test func copyingAnImageReportsAnImage() throws {
+        let image = PasteboardImage(data: try pngData(width: 4, height: 4), format: .png)
+        let fixture = try Fixture(loadImage: { _ in image })
+        try fixture.store.recordImage(image)
+        fixture.model.open()
+        var copied: [CopiedItem] = []
+        fixture.model.onCopied = { copied.append($0) }
+
+        #expect(fixture.model.copyRow(try #require(fixture.model.rows.first).id))
+
+        #expect(copied == [.entry(.image)])
+    }
+
+    @Test func nothingIsReportedWhenNothingIsCopied() throws {
+        let fixture = try Fixture(loadImage: { _ in nil })
+        try fixture.store.record(text: "[Secret]", context: CopyContext(), kind: .secret)
+        try fixture.store.recordImage(PasteboardImage(data: Data([1]), format: .png))
+        fixture.model.open()
+        var copied: [CopiedItem] = []
+        fixture.model.onCopied = { copied.append($0) }
+
+        for row in fixture.model.rows {
+            #expect(!fixture.model.copyRow(row.id))
+        }
+
+        #expect(fixture.model.rows.count == 2)
+        #expect(copied.isEmpty)
+    }
+
     // MARK: - Actions on a row
 
     @Test func theActionsOfARowFollowTheRowAndNotTheSelection() throws {

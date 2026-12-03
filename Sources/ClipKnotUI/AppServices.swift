@@ -19,7 +19,8 @@ public final class AppServices: Sendable {
     public init(
         database: Database, clipboard clipboardServices: ClipboardServices = ClipboardServices(),
         importer textImporter: TextImporter? = nil,
-        settings settingsServices: SettingsServices = SettingsServices()
+        settings settingsServices: SettingsServices = SettingsServices(),
+        onCopied: @escaping @MainActor (CopiedItem) -> Void = { _ in }
     ) {
         self.database = database
         templates = TemplatesModel(store: TemplateStore(database: database))
@@ -37,6 +38,9 @@ public final class AppServices: Sendable {
         clipboard.notesEnabled = settingsServices.modules.isEnabled(.notes)
         let notesArea = notes
         clipboard.onNoteCreated = { notesArea.reload() }
+        clipboard.onCopied = onCopied
+        snippets.onCopied = onCopied
+        notes.onCopied = onCopied
         let thumbnailSource = clipboard
         pasteboards.thumbnailLoader = {
             await thumbnailSource.thumbnail(contentID: $0, maxPixel: $1)

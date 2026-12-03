@@ -14,6 +14,7 @@ public struct ScriptCommandHandler: Sendable {
     private let clipboard: any ScriptClipboard
     private let detector: SecretDetector
     private let isException: @Sendable (String) -> Bool
+    private let onCopied: @Sendable (CopiedItem) -> Void
 
     /// How many times the requested number of search hits is fetched, to make up for dropped ones.
     private static let overFetchFactor = 3
@@ -23,14 +24,17 @@ public struct ScriptCommandHandler: Sendable {
     ///     what the capture did not. The exporters do the same.
     ///   - isException: whether the user declared a text "not a secret"; the detector's verdict
     ///     is then ignored for that text.
+    ///   - onCopied: told after a `copy` request really wrote to the clipboard.
     public init(
         database: Database, search: SearchService,
         filters: @escaping @Sendable () throws -> [CustomFilter], pipeline: CapturePipeline,
         clipboard: any ScriptClipboard, detector: SecretDetector = SecretDetector(),
-        isException: @escaping @Sendable (String) -> Bool = { _ in false }
+        isException: @escaping @Sendable (String) -> Bool = { _ in false },
+        onCopied: @escaping @Sendable (CopiedItem) -> Void = { _ in }
     ) {
         self.detector = detector
         self.isException = isException
+        self.onCopied = onCopied
         self.search = search
         self.filters = filters
         self.reader = ScriptEntryReader(database: database)
@@ -44,7 +48,7 @@ public struct ScriptCommandHandler: Sendable {
             return searchEntries(query: query, kind: kind, limit: limit)
         case .get(let id, let filter):
             switch readableText(forID: id, filterName: filter) {
-            case .success(let text): return .text(text)
+            case .success(let text, _): return .text(text)
             case .failure(let code): return .failure(code)
             }
         case .filters:
@@ -76,8 +80,10 @@ public struct ScriptCommandHandler: Sendable {
 
     private func copyEntry(id: Int64, filterName: String?) -> ScriptReply {
         switch readableText(forID: id, filterName: filterName) {
-        case .success(let text):
-            return clipboard.write(text) ? .copied : .failure(.invalidArgument)
+        case .success(let text, let kind):
+            guard clipboard.write(text) else { return .failure(.invalidArgument) }
+            onCopied(.entry(kind))
+            return .copied
         case .failure(let code):
             return .failure(code)
         }
@@ -120,7 +126,7 @@ public struct ScriptCommandHandler: Sendable {
     }
 
     private enum Readable {
-        case success(String)
+        case success(String, kind: ContentKind?)
         case failure(ScriptErrorCode)
     }
 
@@ -165,7 +171,7 @@ public struct ScriptCommandHandler: Sendable {
             return .failure(.tooLarge)
         }
         guard !isFlagged(result) else { return .failure(.secret) }
-        return .success(result)
+        return .success(result, kind: entry.kind)
     }
 
     private func listFilters() -> ScriptReply {

@@ -100,6 +100,21 @@ import Testing
         #expect(fixture.pasteboard.string(forType: .string) == "echo hallo")
     }
 
+    @Test func copyingReportsASnippetAndNothingWithoutASelection() throws {
+        let fixture = try Fixture()
+        let id = try fixture.add("echo hallo")
+        fixture.model.reload()
+        var copied: [CopiedItem] = []
+        fixture.model.onCopied = { copied.append($0) }
+
+        fixture.model.copySelected()
+        #expect(copied.isEmpty)
+
+        fixture.model.select(id)
+        fixture.model.copySelected()
+        #expect(copied == [.snippet])
+    }
+
     @Test func deletingRemovesTheSnippetAndClearsTheSelection() throws {
         let fixture = try Fixture()
         let id = try fixture.add("echo hallo")

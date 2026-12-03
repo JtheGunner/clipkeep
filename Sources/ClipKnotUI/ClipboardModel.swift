@@ -154,6 +154,9 @@ public final class ClipboardModel {
     /// Called after an entry became a note, so the notes area shows it.
     @ObservationIgnored public var onNoteCreated: () -> Void = {}
 
+    /// Called after an entry was copied.
+    @ObservationIgnored public var onCopied: @MainActor (CopiedItem) -> Void = { _ in }
+
     public var pasteboardFilter: NamedPasteboard? {
         pasteboardChoices.first { $0.id == pasteboardFilterID }
     }

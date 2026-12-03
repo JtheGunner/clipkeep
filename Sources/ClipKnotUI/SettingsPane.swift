@@ -41,8 +41,8 @@ public enum SettingsPane: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .general:
             [
-                .start, .tools, .appearance, .permissions, .scriptInterface, .textImport,
-                .dataTransfer,
+                .start, .notifications, .tools, .appearance, .permissions, .scriptInterface,
+                .textImport, .dataTransfer,
             ]
         case .clipboard: [.paste, .capture, .retention, .ignoring, .secrets, .bitwarden]
         case .snippets: [.snippetCapture]
@@ -59,7 +59,8 @@ public enum SettingsPane: String, CaseIterable, Identifiable, Sendable {
 
 /// A group of settings that belongs to exactly one pane.
 enum SettingsSection: CaseIterable {
-    case start, tools, appearance, permissions, scriptInterface, textImport, dataTransfer
+    case start, notifications, tools, appearance, permissions, scriptInterface, textImport
+    case dataTransfer
     case paste, capture, retention, ignoring, secrets, bitwarden
     case snippetCapture
     case noteColors

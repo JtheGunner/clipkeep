@@ -12,6 +12,20 @@ import Testing
         return AppServices(database: try Database(path: path, key: Data(repeating: 7, count: 32)))
     }
 
+    @Test func everyAreaThatCopiesReportsToTheSameReceiver() throws {
+        let path = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppServicesModelTests-\(UUID().uuidString).db").path
+        let database = try Database(path: path, key: Data(repeating: 7, count: 32))
+        var copied: [CopiedItem] = []
+        let services = AppServices(database: database, onCopied: { copied.append($0) })
+
+        services.clipboard.onCopied(.entry(.text))
+        services.snippets.onCopied(.snippet)
+        services.notes.onCopied(.note)
+
+        #expect(copied == [.entry(.text), .snippet, .note])
+    }
+
     @Test func startsInStartingState() {
         let model = AppServicesModel()
         #expect(model.status == .starting)

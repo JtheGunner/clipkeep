@@ -34,6 +34,9 @@ public final class SnippetsModel {
         didSet { if query != oldValue { queryChanged(from: oldValue) } }
     }
 
+    /// Called after a snippet was copied.
+    @ObservationIgnored public var onCopied: @MainActor (CopiedItem) -> Void = { _ in }
+
     private let store: SnippetStore
     private let creator: SnippetCreator
     private let copyWriter: OwnCopyWriter
@@ -162,8 +165,8 @@ public final class SnippetsModel {
     // MARK: - Actions
 
     public func copySelected() {
-        guard selected != nil else { return }
-        copyWriter.copy(displayedText)
+        guard selected != nil, copyWriter.copy(displayedText) else { return }
+        onCopied(.snippet)
     }
 
     public func deleteSelected() {
