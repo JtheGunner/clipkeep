@@ -7,7 +7,7 @@ which job runs where and how the local runners are set up.
 
 | Workflow | Pull requests from this repository | Everything else | Why |
 | --- | --- | --- | --- |
-| [`ci.yml`](../.github/workflows/ci.yml) | Local macOS runners | `macos-15` (GitHub-hosted): fork pull requests and pushes to `main` | Builds and tests the Swift package, so it needs macOS. |
+| [`ci.yml`](../.github/workflows/ci.yml) | Local macOS runners **and** `macos-15` (GitHub-hosted) | `macos-15` (GitHub-hosted): fork pull requests and pushes to `main` | Builds and tests the Swift package, so it needs macOS. |
 | [`docs-drift.yml`](../.github/workflows/docs-drift.yml) | Local Linux runner | `ubuntu-latest` (GitHub-hosted): fork pull requests | Needs only Go and git. |
 | [`release.yml`](../.github/workflows/release.yml) | `macos-15` (GitHub-hosted), always | | Signs `ClipKnot.app` with the release identity and publishes it. It uses the signing secrets and runs on a clean runner for every release. |
 
@@ -101,14 +101,25 @@ runner from where the pull request comes from. For `docs-drift.yml`:
 runs-on: ${{ github.event.pull_request.head.repo.full_name == github.repository && fromJSON('["self-hosted","local","debian"]') || 'ubuntu-latest' }}
 ```
 
-`ci.yml` also runs for pushes to `main`, which have no pull request, so it checks the event too:
+`ci.yml` also runs for pushes to `main`, which have no pull request, so it checks the event too. It
+builds pull requests from this repository twice, with a matrix of check names:
+
+| Check | Pull requests from this repository | Fork pull requests and pushes to `main` |
+| --- | --- | --- |
+| `build-test` | Local macOS runners | `macos-15` |
+| `build-test-macos-15` | `macos-15` | Does not run |
 
 ```yaml
-runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && fromJSON('["self-hosted","macOS"]') || 'macos-15' }}
+check: ${{ fromJSON(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && '["build-test","build-test-macos-15"]' || '["build-test"]') }}
+runs-on: ${{ matrix.check == 'build-test' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && fromJSON('["self-hosted","macOS"]') || 'macos-15' }}
 ```
 
-Pull requests from this repository run on the local runners. Everything else runs on GitHub-hosted
-runners, so code from outside never runs on the local machines.
+The local runners and `macos-15` have different Swift compilers. Pushes to `main` build only on
+`macos-15`, so the second run shows before the merge what that older compiler rejects. The ruleset of
+`main` requires `build-test`; renaming that check needs the ruleset changed too.
+
+Only pull requests from this repository run on the local runners. Everything else runs only on
+GitHub-hosted runners, so code from outside never runs on the local machines.
 
 > [!WARNING]
 > The Linux runner container mounts the Docker socket of the host. A job on it can start containers
@@ -118,8 +129,8 @@ runners, so code from outside never runs on the local machines.
 ## Adding a job
 
 1. If the job runs on Linux, use the `docs-drift.yml` expression. If it needs macOS, use the `ci.yml`
-   expression. For a workflow that never runs for fork pull requests (for example `push` to
-   `main`), the label set alone is enough.
+   `runs-on` expression without the `matrix.check` condition. For a workflow that never runs for
+   fork pull requests (for example `push` to `main`), the label set alone is enough.
 2. Keep jobs that use secrets, such as signing keys or tokens, on a GitHub-hosted runner.
 3. Add the job to the table at the top of this page.
 

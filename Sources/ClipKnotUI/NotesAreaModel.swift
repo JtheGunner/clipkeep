@@ -45,23 +45,28 @@ public final class NotesAreaModel {
     @ObservationIgnored public var showPanel: ((Int64) -> Void)?
     /// Opens a stored note as a floating panel. Set by the app.
     @ObservationIgnored public var detachPanel: ((Int64) -> Void)?
+    /// The text shown in the panel of an open note, nil when it has none. Set by the app.
+    @ObservationIgnored public var panelText: ((Int64) -> String?)?
 
     private let store: NoteStore
-    /// The folded plain text, title and length of each note for the search and the sort, so a
-    /// keystroke or a click on a header never parses RTF. An entry is reused while the note's
-    /// `updatedAt` and RTF size are unchanged.
+    private let copyWriter: OwnCopyWriter
+    /// The plain text, its folded form, title and length of each note for the search, the sort and
+    /// the tooltip, so a keystroke, a click on a header or a tooltip never parses RTF. An entry
+    /// is reused while the note's `updatedAt` and RTF size are unchanged.
     @ObservationIgnored private var searchIndex: [Int64: IndexedText] = [:]
 
     private struct IndexedText {
         let updatedAt: Date
         let rtfSize: Int
+        let plain: String
         let folded: String
         let title: String
         let characterCount: Int
     }
 
-    public init(store: NoteStore) {
+    public init(store: NoteStore, copyWriter: OwnCopyWriter = OwnCopyWriter()) {
         self.store = store
+        self.copyWriter = copyWriter
     }
 
     /// The notes whose text matches the search, in the order of the table. Text typed in the open
@@ -82,6 +87,9 @@ public final class NotesAreaModel {
         sortKey = key
         self.ascending = ascending
     }
+
+    /// The note's whole text without formatting, for the tooltip of its row.
+    public func text(of id: Int64) -> String { searchIndex[id]?.plain ?? "" }
 
     /// How many characters the note's text has, for the length column.
     public func characterCount(of id: Int64) -> Int { searchIndex[id]?.characterCount ?? 0 }
@@ -197,6 +205,25 @@ public final class NotesAreaModel {
         showPanel?(selectedID)
     }
 
+    // MARK: - Copying
+
+    /// Puts the plain text of a note on the pasteboard, including what is typed but not saved yet.
+    /// A note holding only whitespace leaves the pasteboard alone. Returns whether text was copied.
+    @discardableResult
+    public func copyNote(_ id: Int64) -> Bool {
+        guard let text = currentText(of: id),
+            !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        else { return false }
+        return copyWriter.copy(text)
+    }
+
+    /// The newest text of a note: from its panel, else from the editor here, else as stored.
+    private func currentText(of id: Int64) -> String? {
+        if let text = panelText?(id) { return text }
+        if let editor, editor.note.id == id { return editor.currentText }
+        return notes.first { $0.id == id }.map(Self.plainText(of:))
+    }
+
     // MARK: - Titles
 
     /// The first line of the note's text, or a stand-in for an empty note.
@@ -230,7 +257,7 @@ public final class NotesAreaModel {
             } else {
                 let text = Self.plainText(of: note)
                 index[note.id] = IndexedText(
-                    updatedAt: note.updatedAt, rtfSize: note.rtf.count,
+                    updatedAt: note.updatedAt, rtfSize: note.rtf.count, plain: text,
                     folded: SearchText.fold(text), title: Self.title(of: text),
                     characterCount: text.count)
             }

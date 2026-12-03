@@ -31,6 +31,15 @@ import Testing
         #expect(row(text: "", kind: "image").sizeLabel == nil)
     }
 
+    // MARK: - Text
+
+    @Test func aRowKeepsTheStoredTextWithItsLineBreaks() {
+        let text = "first\n    second"
+        let base = row(text: text, kind: "text")
+        #expect(base.text == text)
+        #expect(base.with(isPinned: true, isStarred: true).with(entity: nil).text == text)
+    }
+
     // MARK: - Entity
 
     @Test func aRowHasNoEntityUntilOneIsSet() {

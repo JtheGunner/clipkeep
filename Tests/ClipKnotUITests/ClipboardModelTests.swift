@@ -14,10 +14,12 @@ import Testing
         let directory: URL
 
         let notes: NoteStore
+        let pasteboard: NSPasteboard
 
-        init(loadImage: @escaping @Sendable (Int64) throws -> PasteboardImage? = { _ in nil })
-            throws
-        {
+        init(
+            loadImage: @escaping @Sendable (Int64) throws -> PasteboardImage? = { _ in nil },
+            loadFlavours: @escaping @Sendable (Int64) throws -> [String: Data] = { _ in [:] }
+        ) throws {
             directory = FileManager.default.temporaryDirectory
                 .appendingPathComponent("ClipboardModelTests-\(UUID().uuidString)")
             try FileManager.default.createDirectory(
@@ -28,8 +30,13 @@ import Testing
             try Schema.migrator.migrate(database)
             store = ContentStore(database: database)
             notes = NoteStore(database: database)
+            pasteboard = NSPasteboard(
+                name: NSPasteboard.Name("clipboard-test-\(UUID().uuidString)"))
             model = ClipboardModel(
-                database: database, services: ClipboardServices(notes: notes, loadImage: loadImage),
+                database: database,
+                services: ClipboardServices(
+                    notes: notes, loadImage: loadImage, loadFlavours: loadFlavours,
+                    copyWriter: OwnCopyWriter(pasteboard: pasteboard)),
                 thumbnails: ThumbnailCache())
         }
 
@@ -342,6 +349,72 @@ import Testing
         let missing = fixture.directory.appendingPathComponent("no/such/dir/x.png")
         #expect(!fixture.model.saveImage(to: missing))
         #expect(fixture.model.header.contains("nicht gespeichert"))
+    }
+
+    // MARK: - Double click
+
+    @Test func doubleClickingATextRowCopiesItWithItsFormatting() throws {
+        let html = Data("<b>eins</b>".utf8)
+        let fixture = try Fixture(loadFlavours: { _ in ["public.html": html] })
+        try fixture.copy(["eins", "zwei"])
+        fixture.model.open()
+        let first = try #require(fixture.model.rows.first { $0.row.title == "eins" })
+        let second = try #require(fixture.model.rows.first { $0.row.title == "zwei" })
+        fixture.model.selectRow(second.id)
+
+        #expect(fixture.model.copyRow(first.id))
+
+        #expect(fixture.pasteboard.string(forType: .string) == "eins")
+        #expect(fixture.pasteboard.data(forType: .html) == html)
+        #expect(
+            fixture.pasteboard.types?.contains(.init(OwnCopyWriter.markerType)) == true)
+        #expect(fixture.model.selectedRowID == first.id)
+    }
+
+    @Test func doubleClickingAnImageRowCopiesTheImage() throws {
+        let data = try pngData(width: 4, height: 4)
+        let image = PasteboardImage(data: data, format: .png)
+        let fixture = try Fixture(loadImage: { _ in image })
+        try fixture.store.recordImage(image)
+        fixture.model.open()
+
+        #expect(fixture.model.copyRow(try #require(fixture.model.rows.first).id))
+
+        #expect(fixture.pasteboard.data(forType: .png) == data)
+    }
+
+    @Test func doubleClickingASecretRowCopiesNothing() throws {
+        let fixture = try Fixture()
+        try fixture.copy(["vorher"], daysAgo: 1)
+        try fixture.store.record(
+            text: "[Secret]", copiedAt: Date().addingTimeInterval(-60), context: CopyContext(),
+            kind: .secret)
+        fixture.model.open()
+        let plain = try #require(fixture.model.rows.first { !$0.row.isSecret })
+        let secret = try #require(fixture.model.rows.first { $0.row.isSecret })
+        fixture.model.selectRow(plain.id)
+        let before = fixture.pasteboard.changeCount
+
+        #expect(!fixture.model.copyRow(secret.id))
+
+        #expect(fixture.pasteboard.changeCount == before)
+    }
+
+    @Test func doubleClickingADayHeaderDoesNothing() throws {
+        let fixture = try Fixture()
+        try fixture.copy(["eins"])
+        fixture.model.open()
+        let row = try #require(fixture.model.rows.first)
+        fixture.model.selectRow(row.id)
+        let header = try #require(
+            ClipboardTableItem.items(from: fixture.model.groups).first { $0.entry == nil })
+        let before = fixture.pasteboard.changeCount
+
+        #expect(!fixture.model.copyRow(header.id))
+
+        #expect(fixture.pasteboard.changeCount == before)
+        #expect(fixture.model.selectedRowID == row.id)
+        #expect(fixture.model.detail != nil)
     }
 
     // MARK: - Actions on a row

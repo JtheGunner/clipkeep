@@ -109,6 +109,7 @@ struct PasteboardsAreaView: View {
                 TableColumn("Pasteboard", sortUsing: BoardSort(key: .name)) { board in
                     AreaPrimaryCell(leading: .symbol("rectangle.stack"), title: board.name)
                 }
+                .width(min: 160, ideal: 340)
                 .disabledCustomizationBehavior(.visibility)
                 .customizationID("title")
                 TableColumn("Einträge", sortUsing: BoardSort(key: .entries, order: .reverse)) {
@@ -171,7 +172,8 @@ struct PasteboardsAreaView: View {
                         AreaPrimaryLayout(
                             hasLeading: true, title: PasteboardsModel.title(of: entry.text),
                             subtitle: PasteboardsModel.detailLine(
-                                of: entry, imageSize: model.imagePixelSizes[entry.contentID])
+                                of: entry, imageSize: model.imagePixelSizes[entry.contentID]),
+                            fullText: entry.text
                         ) {
                             EntryLeadingView(
                                 contentID: entry.contentID, kind: entry.kind,
@@ -190,11 +192,7 @@ struct PasteboardsAreaView: View {
                     .customizationID("entity")
                     TableColumn("Kürzel") { entry in
                         if let shortcut = entry.shortcut {
-                            Text(shortcut)
-                                .font(AreaFont.codeLabel)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(AreaColor.chip.color, in: Capsule())
+                            AreaShortcutCell(shortcut: shortcut)
                         }
                     }
                     .width(.name)

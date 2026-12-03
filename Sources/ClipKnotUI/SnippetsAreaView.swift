@@ -133,7 +133,7 @@ struct SnippetsAreaView: View {
                     AreaPrimaryCell(
                         leading: .tile(SnippetsModel.languageCode($0.language)),
                         title: PaletteRow(snippet: $0).title, subtitle: model.topic(of: $0),
-                        titleStyle: .code)
+                        titleStyle: .code, fullText: $0.text, tooltipIncludesSubtitle: true)
                 }
                 .width(min: 200, ideal: 340)
                 .disabledCustomizationBehavior(.visibility)
@@ -154,7 +154,8 @@ struct SnippetsAreaView: View {
                 .width(.shortLabel)
                 .customizationID("language")
                 TableColumn("Thema", sortUsing: SnippetSort(key: .topic)) {
-                    AreaTextCell(text: model.topic(of: $0) ?? "–")
+                    AreaTextCell(
+                        text: model.topic(of: $0) ?? "–", tooltip: model.topic(of: $0))
                 }
                 .width(.name)
                 // The topic is the secondary line of the first column; the column stays for sorting.

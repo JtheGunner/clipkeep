@@ -17,6 +17,8 @@ extension SearchFilter {
 public struct ClipboardRow: Sendable, Equatable {
     public let contentID: Int64
     public let title: String
+    /// The stored text the title is cut from; for a secret that is its placeholder label.
+    public let text: String
     /// The size column: the character count of a text, the hex value of a colour. Nil for an
     /// image, whose pixel size is known only once its thumbnail is made.
     public let sizeLabel: String?
@@ -65,19 +67,22 @@ public struct ClipboardRow: Sendable, Equatable {
     /// The same row after a pin or star change.
     public func with(isPinned: Bool, isStarred: Bool) -> ClipboardRow {
         ClipboardRow(
-            contentID: contentID, title: title, sizeLabel: sizeLabel, entity: entity, kind: kind,
+            contentID: contentID, title: title, text: text, sizeLabel: sizeLabel, entity: entity,
+            kind: kind,
             preview: preview, isPinned: isPinned, isStarred: isStarred, copiedAt: copiedAt)
     }
 
     /// The same row with the entity shown in its column.
     public func with(entity: RowEntity?) -> ClipboardRow {
         ClipboardRow(
-            contentID: contentID, title: title, sizeLabel: sizeLabel, entity: entity, kind: kind,
+            contentID: contentID, title: title, text: text, sizeLabel: sizeLabel, entity: entity,
+            kind: kind,
             preview: preview, isPinned: isPinned, isStarred: isStarred, copiedAt: copiedAt)
     }
 
     private init(
-        contentID: Int64, title: String, sizeLabel: String?, entity: RowEntity?, kind: String,
+        contentID: Int64, title: String, text: String, sizeLabel: String?, entity: RowEntity?,
+        kind: String,
         preview: EntryPreview, isPinned: Bool, isStarred: Bool, copiedAt: Date
     ) {
         self.copiedAt = copiedAt
@@ -85,6 +90,7 @@ public struct ClipboardRow: Sendable, Equatable {
         self.kind = kind
         self.preview = preview
         self.title = title
+        self.text = text
         self.sizeLabel = sizeLabel
         self.entity = entity
         self.isPinned = isPinned
@@ -113,6 +119,7 @@ public struct ClipboardRow: Sendable, Equatable {
         self.contentID = contentID
         self.kind = kind
         preview = EntryPreview(kind: kind, text: text)
+        self.text = text
         title = PaletteRow.title(of: String(text.prefix(PaletteRow.maximumTitleLength * 4)))
         entity = nil
         sizeLabel = Self.sizeLabel(text: text, kind: kind, preview: preview)

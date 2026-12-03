@@ -94,6 +94,15 @@ extension ClipboardModel {
         }
     }
 
+    /// Selects the row and copies its entry, as the context menu does; used by a double click.
+    /// An ID that is no entry, such as a day header, changes nothing.
+    @discardableResult
+    public func copyRow(_ id: Int) -> Bool {
+        guard rows.contains(where: { $0.id == id }) else { return false }
+        if selectedRowID != id { selectRow(id) }
+        return copySelected()
+    }
+
     // MARK: - Action state
 
     /// What the actions need to know about the entry they act on. The detail buttons read it from
