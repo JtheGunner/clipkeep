@@ -20,8 +20,13 @@ import Testing
         let backfillStarted = Box(0)
         let scriptInterfaceOn = Box(false)
         let scriptInterfaceFails = Box(false)
+        let copyNotification = CopyNotificationControl()
+        let permission = Box<NotificationPermission?>(.notAsked)
+        let permissionRequests = Box(0)
 
         init() {
+            let permission = permission
+            let requests = permissionRequests
             let applied = appliedAppearance
             let imageText = imageTextEnabled
             let started = backfillStarted
@@ -38,6 +43,13 @@ import Testing
                         setOn: {
                             if scriptFails.value { throw FixtureError.saveFailed }
                             scriptOn.value = $0
+                        }),
+                    copyNotification: copyNotification,
+                    notificationPermission: .init(
+                        current: { permission.value },
+                        request: {
+                            requests.value += 1
+                            permission.value = .allowed
                         }),
                     appearance: .init(
                         current: { applied.value.last ?? .standard },
@@ -109,6 +121,41 @@ import Testing
         fixture.model.setScriptInterface(true)
         #expect(!fixture.model.isScriptInterfaceOn)
         #expect(fixture.model.message != nil)
+    }
+
+    @Test func theCopyNotificationIsOnByDefaultAndCanBeSwitchedOff() {
+        let fixture = Fixture()
+        #expect(fixture.model.notifiesOnCopy)
+        fixture.model.setNotifiesOnCopy(false)
+        #expect(!fixture.model.notifiesOnCopy)
+        #expect(!fixture.copyNotification.isOn)
+        #expect(fixture.model.message == nil)
+    }
+
+    @Test func aMissingNotificationPermissionIsShown() async {
+        let fixture = Fixture()
+        fixture.permission.value = .denied
+        fixture.model.refreshPermissions()
+        await fixture.model.notificationPermissionTask?.value
+        #expect(fixture.model.notificationPermission == .denied)
+        #expect(
+            SettingsModel.notificationTitle(.denied)
+                == "Nicht erlaubt: Systemeinstellungen öffnen …")
+        #expect(
+            SettingsModel.notificationTitle(.notAsked)
+                == "Noch nicht erlaubt: Mitteilungen erlauben …")
+        #expect(SettingsModel.notificationTitle(.allowed) == "Erlaubt")
+    }
+
+    @Test func askingForNotificationsRequestsThePermission() async {
+        let fixture = Fixture()
+        fixture.model.refreshPermissions()
+        await fixture.model.notificationPermissionTask?.value
+        #expect(fixture.model.notificationPermission == .notAsked)
+        fixture.model.askForNotifications()
+        await fixture.model.notificationPermissionTask?.value
+        #expect(fixture.permissionRequests.value == 1)
+        #expect(fixture.model.notificationPermission == .allowed)
     }
 
     @Test func switchingImageTextOnStartsTheBackfillButOffDoesNot() {

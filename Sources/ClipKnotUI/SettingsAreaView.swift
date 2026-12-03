@@ -72,6 +72,7 @@ struct SettingsAreaView: View {
     @ViewBuilder private func view(for section: SettingsSection) -> some View {
         switch section {
         case .start: SettingsStartSection(model: model)
+        case .notifications: SettingsNotificationsSection(model: model)
         case .tools: SettingsToolsSection(model: model)
         case .appearance: SettingsAppearanceSection(model: model)
         case .permissions: SettingsPermissionsSection(model: model)

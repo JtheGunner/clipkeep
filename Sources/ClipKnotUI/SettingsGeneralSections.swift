@@ -25,7 +25,32 @@ struct SettingsStartSection: View {
     }
 }
 
-/// The windows reached from the settings: the palette, the shortcuts and the filter editor.
+/// The confirmation of copy actions, and whether the system lets notifications through.
+struct SettingsNotificationsSection: View {
+    let model: SettingsModel
+
+    var body: some View {
+        Section("Mitteilungen") {
+            Toggle(
+                "Beim Kopieren benachrichtigen",
+                isOn: Binding(
+                    get: { model.notifiesOnCopy }, set: { model.setNotifiesOnCopy($0) }))
+            if let permission = model.notificationPermission {
+                LabeledContent("Mitteilungsberechtigung") {
+                    if permission == .allowed {
+                        Text(SettingsModel.notificationTitle(permission))
+                    } else {
+                        Button(SettingsModel.notificationTitle(permission)) {
+                            model.askForNotifications()
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The windows reached from the settings:the palette, the shortcuts and the filter editor.
 struct SettingsToolsSection: View {
     let model: SettingsModel
 

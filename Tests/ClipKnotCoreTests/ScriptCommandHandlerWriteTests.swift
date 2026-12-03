@@ -22,6 +22,18 @@ final class RecordingScriptClipboard: ScriptClipboard, @unchecked Sendable {
     }
 }
 
+/// Records what the handler reports as copied.
+final class RecordingCopies: @unchecked Sendable {
+    private let lock = NSLock()
+    private var received: [CopiedItem] = []
+
+    var items: [CopiedItem] { lock.withLock { received } }
+
+    func add(_ item: CopiedItem) {
+        lock.withLock { received.append(item) }
+    }
+}
+
 /// Records the secrets the pipeline hands over instead of parking them.
 final class RecordingSecretSink: SecretSink, @unchecked Sendable {
     private let lock = NSLock()
@@ -41,6 +53,7 @@ final class RecordingSecretSink: SecretSink, @unchecked Sendable {
         let store: ContentStore
         let clipboard: RecordingScriptClipboard
         let sink = RecordingSecretSink()
+        let copies = RecordingCopies()
         let handler: ScriptCommandHandler
 
         init(
@@ -51,12 +64,13 @@ final class RecordingSecretSink: SecretSink, @unchecked Sendable {
             database = try temp.open()
             store = ContentStore(database: database)
             self.clipboard = clipboard
+            let copies = copies
             handler = ScriptCommandHandler(
                 database: database, search: SearchService(database: database),
                 filters: { filters },
                 pipeline: CapturePipeline(
                     store: store, secretSink: sink, control: CaptureControl(paused: paused)),
-                clipboard: clipboard)
+                clipboard: clipboard, onCopied: { copies.add($0) })
         }
     }
 
@@ -194,5 +208,48 @@ final class RecordingSecretSink: SecretSink, @unchecked Sendable {
         let id = try fixture.store.record(text: "cannot be written").contentID
 
         #expect(fixture.handler.handle(.copy(id: id, filter: nil)) == .failure(.invalidArgument))
+    }
+
+    @Test func aCopyIsReportedWithTheKindOfTheEntryOnly() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let id = try fixture.store.record(text: "https://example.com", kind: .url).contentID
+
+        _ = fixture.handler.handle(.copy(id: id, filter: nil))
+
+        #expect(fixture.copies.items == [.entry(.url)])
+    }
+
+    @Test func readingAndAddingReportNoCopy() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let id = try fixture.store.record(text: "only read").contentID
+
+        _ = fixture.handler.handle(.get(id: id, filter: nil))
+        _ = fixture.handler.handle(.add(text: "only added"))
+        _ = fixture.handler.handle(.search(query: "only", kind: nil, limit: 5))
+
+        #expect(fixture.copies.items.isEmpty)
+    }
+
+    @Test func aRefusedCopyIsNotReported() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let secretID = try fixture.store.record(text: "parked", kind: .secret).contentID
+
+        _ = fixture.handler.handle(.copy(id: secretID, filter: nil))
+        _ = fixture.handler.handle(.copy(id: 9_999, filter: nil))
+
+        #expect(fixture.copies.items.isEmpty)
+    }
+
+    @Test func aFailedPasteboardWriteIsNotReported() throws {
+        let fixture = try Fixture(clipboard: RecordingScriptClipboard(succeeds: false))
+        defer { fixture.temp.remove() }
+        let id = try fixture.store.record(text: "cannot be written").contentID
+
+        _ = fixture.handler.handle(.copy(id: id, filter: nil))
+
+        #expect(fixture.copies.items.isEmpty)
     }
 }

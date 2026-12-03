@@ -69,7 +69,7 @@ Record the macOS version, the app version and the date next to each run.
 ## 1d. Settings area
 
 - [ ] "Einstellungen" in the menu bar menu and ⌘, open the main window on Einstellungen. There is no separate appearance window; limits, retention, permissions, exceptions, the queue and Bitwarden are not in the menu bar menu.
-- [ ] The Einstellungen area has its own list on the left with Allgemein, Zwischenablage, Snippets, Notizen, Pasteboards and Vorlagen. Allgemein shows Start, "Palette, Kurzbefehle und Filter", Darstellung, Systemberechtigungen, Skript-Schnittstelle, Textdatei importieren, Importe, Export and Sicherung importieren; Zwischenablage shows Einfügen, Erfassung, Aufbewahrung, Ignorieren, Secrets and Bitwarden. Each pane starts at its top.
+- [ ] The Einstellungen area has its own list on the left with Allgemein, Zwischenablage, Snippets, Notizen, Pasteboards and Vorlagen. Allgemein shows Start, Mitteilungen, "Palette, Kurzbefehle und Filter", Darstellung, Systemberechtigungen, Skript-Schnittstelle, Textdatei importieren, Importe, Export and Sicherung importieren; Zwischenablage shows Einfügen, Erfassung, Aufbewahrung, Ignorieren, Secrets and Bitwarden. Each pane starts at its top.
 - [ ] Select a pane, switch to another area and back, then quit and start again: the same pane is selected. On a fresh install it is Allgemein.
 - [ ] Snippets, Notizen, Pasteboards and Vorlagen start with the module's switch. Switched off, the pane stays in the list and its other options are greyed out (Snippets: automatic capture and backfill; Notizen: Notizfarben, also the colour wells and name fields); switched on again they show their earlier values.
 - [ ] After updating from a version with the single settings page, every setting shows the value it had before.
@@ -156,6 +156,19 @@ Settings → Privacy & Security → Paste from Other Apps → ClipKnot. Only mac
 - [ ] After the undo window has passed, "Rückgängig nicht mehr möglich" appears.
 - [ ] Einstellungen > Zwischenablage > Secrets lists the exception; removing it parks the next copy again.
 - [ ] With notifications denied, secrets are still parked and nothing breaks.
+
+## 4a. Copy notifications
+
+Run these with a bundled app; `swift run` has no notifications.
+
+- [ ] Clipboard area: double click, "Kopieren" in the context menu and the "Kopieren" button each show "In die Zwischenablage kopiert" with the kind of the entry (for example "Link" or "Bild"), never its content, also while ClipKnot is in front.
+- [ ] Snippets area: double click, context menu, "Kopieren" and <kbd>⌘</kbd><kbd>⇧</kbd><kbd>C</kbd> show it with "Snippet". A double click on a note shows it with "Notiz".
+- [ ] `clipknot copy <id>` and the "Eintrag kopieren" action show it, also with the main window closed and when the action had to start ClipKnot.
+- [ ] A parked secret, an empty note, `clipknot copy` with an unknown id or a secret, and a failing action show nothing.
+- [ ] Palette <kbd>Return</kbd>, the paste shortcuts and <kbd>⌘</kbd><kbd>C</kbd> on selected text show nothing.
+- [ ] Several copies in quick succession leave one notification in the Notification Center; it disappears a few seconds after the last one.
+- [ ] Einstellungen > Allgemein > Mitteilungen: "Beim Kopieren benachrichtigen" is on by default; switched off, no copy shows a notification (also `clipknot copy`), secret notifications still appear, and the choice survives a restart.
+- [ ] With notifications denied in System Settings, copying works unchanged and "Mitteilungsberechtigung" shows "Nicht erlaubt: Systemeinstellungen öffnen …", which opens the notification settings. After allowing it and returning to ClipKnot the row shows "Erlaubt".
 
 ## 5. Hotkey and palette
 

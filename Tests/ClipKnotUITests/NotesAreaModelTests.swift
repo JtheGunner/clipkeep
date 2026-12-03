@@ -369,6 +369,31 @@ extension NotesAreaModelTests {
         #expect(fixture.pasteboard.changeCount == before)
     }
 
+    @Test func copyingANoteReportsANote() throws {
+        let fixture = try Fixture()
+        let note = try fixture.add("eins")
+        fixture.model.reload()
+        var copied: [CopiedItem] = []
+        fixture.model.onCopied = { copied.append($0) }
+
+        fixture.model.copyNote(note.id)
+
+        #expect(copied == [.note])
+    }
+
+    @Test func anEmptyOrUnknownNoteReportsNothing() throws {
+        let fixture = try Fixture()
+        let note = try fixture.add("  \n ")
+        fixture.model.reload()
+        var copied: [CopiedItem] = []
+        fixture.model.onCopied = { copied.append($0) }
+
+        fixture.model.copyNote(note.id)
+        fixture.model.copyNote(9_999)
+
+        #expect(copied.isEmpty)
+    }
+
     @Test func copyingAnUnknownNoteDoesNothing() throws {
         let fixture = try Fixture()
         let before = fixture.pasteboard.changeCount

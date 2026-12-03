@@ -20,8 +20,8 @@ import Testing
     @Test func theGeneralPaneHoldsTheAppWideSections() {
         #expect(
             SettingsPane.general.sections == [
-                .start, .tools, .appearance, .permissions, .scriptInterface, .textImport,
-                .dataTransfer,
+                .start, .notifications, .tools, .appearance, .permissions, .scriptInterface,
+                .textImport, .dataTransfer,
             ])
     }
 
