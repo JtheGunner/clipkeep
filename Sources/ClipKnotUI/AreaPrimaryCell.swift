@@ -51,13 +51,18 @@ struct AreaLeadingView: View {
 /// The layout of the first column of an area table: something in front of the title (drawn by the
 /// caller), the title and, when there is one, a secondary line under it. The row is as tall as the
 /// style says for that case; a long title or subtitle is cut to one line and never changes the
-/// height. `AreaPrimaryCell` uses it with the standard leading views; a table whose first column
-/// leads with something else, such as a thumbnail, uses it directly.
+/// height. The text has a tooltip with `fullText` (the title without one), see `AreaTooltip`.
+/// `AreaPrimaryCell` uses it with the standard leading views; a table whose first column leads
+/// with something else, such as a thumbnail, uses it directly.
 struct AreaPrimaryLayout<Leading: View>: View {
     let hasLeading: Bool
     let title: String
     var subtitle: String?
     var titleStyle: AreaTextCell.Style = .primary
+    /// What the title is cut from, such as the stored text of an entry.
+    var fullText: String?
+    /// True when the secondary line holds free text that may be cut, such as a topic.
+    var tooltipIncludesSubtitle = false
     @ViewBuilder let leading: Leading
     @Environment(\.areaTableStyle) private var style
 
@@ -65,6 +70,11 @@ struct AreaPrimaryLayout<Leading: View>: View {
     static func hasSubtitle(_ subtitle: String?) -> Bool {
         guard let subtitle else { return false }
         return !subtitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    var tooltip: String {
+        AreaTooltip.primary(
+            title: title, fullText: fullText, subline: tooltipIncludesSubtitle ? subtitle : nil)
     }
 
     var body: some View {
@@ -80,6 +90,8 @@ struct AreaPrimaryLayout<Leading: View>: View {
                         .lineLimit(1)
                 }
             }
+            // On the text only: a leading view keeps its own tooltip.
+            .help(tooltip)
         }
         .frame(minHeight: style.cellMinHeight(hasSubtitle: hasSubtitle), alignment: .leading)
     }
@@ -91,6 +103,8 @@ struct AreaPrimaryCell: View {
     let title: String
     var subtitle: String?
     var titleStyle: AreaTextCell.Style = .primary
+    var fullText: String?
+    var tooltipIncludesSubtitle = false
     @Environment(\.areaTableStyle) private var style
 
     /// Whether a subtitle gets its own line: not for nothing and not for blank text.
@@ -100,7 +114,8 @@ struct AreaPrimaryCell: View {
 
     var body: some View {
         AreaPrimaryLayout(
-            hasLeading: leading != .none, title: title, subtitle: subtitle, titleStyle: titleStyle
+            hasLeading: leading != .none, title: title, subtitle: subtitle, titleStyle: titleStyle,
+            fullText: fullText, tooltipIncludesSubtitle: tooltipIncludesSubtitle
         ) {
             AreaLeadingView(leading: leading, side: style.leadingSide)
         }

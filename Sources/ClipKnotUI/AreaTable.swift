@@ -23,6 +23,10 @@ enum AreaNoSortKey: String, Hashable, Codable {
 /// The look comes from `style` (row height, spacing, selection); a view picks a preset and puts
 /// an `AreaPrimaryCell` in its first column to get the shared row.
 ///
+/// A change of the table's width goes to the content column alone (see `AreaTableColumnFit`):
+/// declare it first, with a minimum width and no maximum, and give the other columns an
+/// `AreaColumnWidth`. A cell whose text may be cut shows it in a tooltip (see `AreaTooltip`).
+///
 /// The sort order and the column widths, order and visibility are remembered per `area`. Give each
 /// column `.customizationID(...)` so its width can be stored. The table reports the sort order
 /// through `onSort`: once on appear for a restored order, then at every change.
@@ -93,6 +97,7 @@ where
         )
         .tableStyle(.inset(alternatesRowBackgrounds: style.alternatesRowBackgrounds))
         .tableRowHover(excluding: IndexSet(rows.indices.filter { !isEntry(rows[$0]) }))
+        .tableContentColumnFit()
         .environment(\.areaTableStyle, style)
         .contextMenu(forSelectionType: Row.ID.self) { ids in
             // The menu acts on the row that was clicked, which may not be the selected one; over

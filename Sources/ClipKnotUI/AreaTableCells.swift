@@ -1,9 +1,16 @@
 import SwiftUI
 
 /// The column widths the areas share, so the same kind of attribute is as wide in every table.
-/// Every preset has a maximum: only the first column of a table grows with the window, the others
-/// stay as wide as their content needs.
-enum AreaColumnWidth {
+///
+/// The minimum of a preset is its ideal width, so a shrinking window never narrows a column below
+/// what it needs: the first column of a table gives way, and once that reaches its own minimum,
+/// the table scrolls sideways. The width holds the column title with its sort arrow and the
+/// longest value of a fixed format. Free text, such as a name or topic, may be cut and is read
+/// from the tooltip.
+///
+/// Every preset has a maximum, which also tells the content column apart: it is the one without,
+/// and it takes every change of the table's width.
+enum AreaColumnWidth: CaseIterable {
     /// A number with a symbol, such as the variants count.
     case symbolCount
     /// A short label such as a language.
@@ -23,13 +30,13 @@ enum AreaColumnWidth {
 
     var bounds: (min: CGFloat, ideal: CGFloat, max: CGFloat?) {
         switch self {
-        case .symbolCount: (56, 64, 64)
-        case .shortLabel: (56, 70, 80)
-        case .state: (88, 96, 110)
-        case .name: (70, 110, 160)
-        case .relativeDate: (112, 120, 130)
-        case .absoluteDate: (110, 136, 150)
-        case .total: (80, 84, 92)
+        case .symbolCount: (64, 64, 64)
+        case .shortLabel: (70, 70, 80)
+        case .state: (96, 96, 110)
+        case .name: (110, 110, 160)
+        case .relativeDate: (120, 120, 130)
+        case .absoluteDate: (146, 146, 150)
+        case .total: (84, 84, 92)
         case .actions: (64, 64, 64)
         }
     }
@@ -90,7 +97,8 @@ struct AreaCountCell: View {
     }
 }
 
-/// The text of a table column, in the primary, secondary or code style of the areas.
+/// The text of a table column, in the primary, secondary or code style of the areas. Give a
+/// column of free text a `tooltip`, as its text may be cut; a value of a fixed format needs none.
 struct AreaTextCell: View {
     enum Style {
         case primary, secondary, code
@@ -98,13 +106,33 @@ struct AreaTextCell: View {
 
     let text: String
     var style: Style = .secondary
+    var tooltip: String?
 
     var body: some View {
+        styledText.areaTooltip(tooltip)
+    }
+
+    @ViewBuilder private var styledText: some View {
         switch style {
         case .primary: Text(text).lineLimit(1)
         case .secondary: Text(text).foregroundStyle(.secondary).lineLimit(1)
         case .code: Text(text).font(AreaFont.code).lineLimit(1)
         }
+    }
+}
+
+/// The shortcut of an entry in a table column, drawn as a chip.
+struct AreaShortcutCell: View {
+    let shortcut: String
+
+    var body: some View {
+        Text(shortcut)
+            .font(AreaFont.codeLabel)
+            .lineLimit(1)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(AreaColor.chip.color, in: Capsule())
+            .areaTooltip(shortcut)
     }
 }
 
