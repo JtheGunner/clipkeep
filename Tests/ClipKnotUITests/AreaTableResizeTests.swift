@@ -111,19 +111,49 @@ private struct ResizeTable: View {
     }
 }
 
+/// The table as the main window holds it: in the list part of an area, next to a sidebar. The
+/// system lays the scroll view of the table under that sidebar and insets its content, so the view
+/// is wider than what can be seen of it.
+private struct HostedRoot: View {
+    var table: ResizeTable
+    let hasSidebar: Bool
+    var sidebarWidth = HostedRoot.sidebarWidth
+
+    static let sidebarWidth: CGFloat = 200
+
+    var body: some View {
+        if hasSidebar {
+            NavigationSplitView {
+                List { Text("Notizen") }
+                    .navigationSplitViewColumnWidth(sidebarWidth)
+            } detail: {
+                AreaListDetail(area: table.area) {
+                    table
+                } detail: {
+                    Text("Detail")
+                }
+            }
+        } else {
+            table
+        }
+    }
+}
+
 /// An area table in a window that is never shown. It reads and writes its column layout in the
 /// defaults of the test process under its own area name, as the app does.
 @MainActor private struct HostedAreaTable {
     let window: NSWindow
-    let host: NSHostingView<ResizeTable>
+    let host: NSHostingView<HostedRoot>
     let table: NSTableView
 
-    init(set: ColumnSet, area: String, width: CGFloat) async throws {
+    init(set: ColumnSet, area: String, width: CGFloat, hasSidebar: Bool = false) async throws {
         window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: width, height: 300),
             styleMask: [.titled, .resizable], backing: .buffered, defer: true)
         window.isReleasedWhenClosed = false
-        host = NSHostingView(rootView: ResizeTable(set: set, area: area))
+        host = NSHostingView(
+            rootView: HostedRoot(
+                table: ResizeTable(set: set, area: area), hasSidebar: hasSidebar))
         host.sizingOptions = []
         window.contentView = host
         try await Self.layOut(window, width: width)
@@ -139,13 +169,26 @@ private struct ResizeTable: View {
     }
 
     func show(rowCount: Int) async throws {
-        host.rootView.rowCount = rowCount
+        host.rootView.table.rowCount = rowCount
         try await settle()
     }
 
-    private func settle() async throws { try await Self.layOut(window, width: visibleWidth) }
+    func setSidebarWidth(_ width: CGFloat) async throws {
+        host.rootView.sidebarWidth = width
+        try await settle()
+    }
 
-    var visibleWidth: CGFloat { table.enclosingScrollView?.contentView.bounds.width ?? 0 }
+    private func settle() async throws {
+        try await Self.layOut(window, width: window.contentLayoutRect.width)
+    }
+
+    /// The width of the part of the scroll view that no sidebar covers.
+    var visibleWidth: CGFloat {
+        guard let clip = table.enclosingScrollView?.contentView else { return 0 }
+        return clip.bounds.width - clip.contentInsets.left - clip.contentInsets.right
+    }
+
+    var coveredWidth: CGFloat { table.enclosingScrollView?.contentView.contentInsets.left ?? 0 }
 
     private var shown: [Int] {
         table.tableColumns.indices.filter { !table.tableColumns[$0].isHidden }
@@ -167,8 +210,9 @@ private struct ResizeTable: View {
         window.layoutIfNeeded()
     }
 
+    /// The area table, not the list of the sidebar, which has one column only.
     private static func table(in view: NSView) -> NSTableView? {
-        if let table = view as? NSTableView { return table }
+        if let table = view as? NSTableView, table.tableColumns.count > 1 { return table }
         return view.subviews.lazy.compactMap { table(in: $0) }.first
     }
 }
@@ -256,6 +300,39 @@ struct AreaTableResizeTests {
             expectFitted(hosted, set: set)
             try await hosted.resize(to: 760)
             expectFitted(hosted, set: set)
+        }
+    }
+
+    /// In the main window only the part next to the sidebar can be seen; the columns have to fit
+    /// into that, also with widths stored while the window was wide.
+    @Test(arguments: ColumnSet.allCases)
+    private func theColumnsFitNextToTheSidebar(set: ColumnSet) async throws {
+        try await withArea { area in
+            let hosted = try await HostedAreaTable(
+                set: set, area: area, width: 1400, hasSidebar: true)
+            #expect(hosted.coveredWidth >= HostedRoot.sidebarWidth)
+            expectFitted(hosted, set: set)
+            for width: CGFloat in [1100, 900, 760, 1400] {
+                try await hosted.resize(to: width)
+                expectFitted(hosted, set: set)
+            }
+            hosted.window.contentView = nil
+
+            let reopened = try await HostedAreaTable(
+                set: set, area: area, width: 900, hasSidebar: true)
+            expectFitted(reopened, set: set)
+        }
+    }
+
+    /// Dragging the sidebar changes what is covered, not the size of the scroll view.
+    @Test func aWiderSidebarNarrowsTheContentColumn() async throws {
+        try await withArea { area in
+            let hosted = try await HostedAreaTable(
+                set: .notes, area: area, width: 1200, hasSidebar: true)
+            let covered = hosted.coveredWidth
+            try await hosted.setSidebarWidth(280)
+            #expect(hosted.coveredWidth > covered)
+            expectFitted(hosted, set: .notes)
         }
     }
 

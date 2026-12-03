@@ -9,6 +9,9 @@ import SwiftUI
 /// `NSTableView` behind the table and sizes the content column itself, when the table appears and
 /// whenever its visible width changes. A column resized by hand keeps its width; only when the
 /// content column cannot make enough room does it give up width above its minimum.
+///
+/// The visible width is not the width of the clip view: next to the sidebar of the main window the
+/// system lays the scroll view under that sidebar and covers the difference with a content inset.
 private struct AreaTableColumnFit: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView { ColumnFitProbe() }
 
@@ -28,7 +31,7 @@ extension View {
 @MainActor
 private final class ColumnFitProbe: NSView {
     private var table: NSTableView?
-    private var observer: NSObjectProtocol?
+    private var observers: [NSObjectProtocol] = []
     private var fittedWidth: CGFloat = 0
     private var attachScheduled = false
 
@@ -74,16 +77,21 @@ private final class ColumnFitProbe: NSView {
         else { return }
         table = found
         found.columnAutoresizingStyle = .noColumnAutoresizing
+        // A new content inset, as after the sidebar was dragged, moves the bounds of the clip view
+        // and leaves its frame as it is.
         clip.postsFrameChangedNotifications = true
-        observer = NotificationCenter.default.addObserver(
-            forName: NSView.frameDidChangeNotification, object: clip, queue: .main
-        ) { [weak self] _ in MainActor.assumeIsolated { self?.scheduleFit() } }
+        clip.postsBoundsChangedNotifications = true
+        observers = [NSView.frameDidChangeNotification, NSView.boundsDidChangeNotification].map {
+            NotificationCenter.default.addObserver(forName: $0, object: clip, queue: .main) {
+                [weak self] _ in MainActor.assumeIsolated { self?.scheduleFit() }
+            }
+        }
         scheduleFit()
     }
 
     private func detach() {
-        if let observer { NotificationCenter.default.removeObserver(observer) }
-        observer = nil
+        for observer in observers { NotificationCenter.default.removeObserver(observer) }
+        observers = []
         table = nil
         fittedWidth = 0
     }
@@ -97,9 +105,9 @@ private final class ColumnFitProbe: NSView {
     /// without a maximum width, wherever the user moved it. Once it is at its minimum, the other
     /// columns give back what they have above theirs; what still does not fit scrolls sideways.
     private func fit() {
-        guard let table, let width = table.enclosingScrollView?.contentView.bounds.width,
-            width > 0, width != fittedWidth
-        else { return }
+        guard let table, let clip = table.enclosingScrollView?.contentView else { return }
+        let width = clip.bounds.width - clip.contentInsets.left - clip.contentInsets.right
+        guard width > 0, width != fittedWidth else { return }
         let shown = table.tableColumns.indices.filter { !table.tableColumns[$0].isHidden }
         let columns = shown.map { table.tableColumns[$0] }
         guard let first = shown.first, let last = shown.last,
