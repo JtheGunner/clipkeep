@@ -427,7 +427,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         switch mode {
         case .snippets: modules?.isEnabled(.snippets) ?? true
         case .templates: modules?.isEnabled(.templates) ?? true
-        case .clipboard, .queue: true
+        case .clipboard, .suggestions, .queue: true
         }
     }
 

@@ -63,6 +63,15 @@ public struct SearchService: Sendable {
             parameters.append(.int(pasteboardID))
         }
 
+        if let isPinned = filter.isPinned {
+            conditions.append("c.pinned = ?")
+            parameters.append(.int(isPinned ? 1 : 0))
+        }
+        if let isStarred = filter.isStarred {
+            conditions.append("c.starred = ?")
+            parameters.append(.int(isStarred ? 1 : 0))
+        }
+
         var eventConditions: [String] = []
         if let appBundleID = filter.appBundleID {
             eventConditions.append("e.app_bundle_id = ?")

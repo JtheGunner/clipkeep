@@ -13,7 +13,7 @@ public struct PaletteRow: Sendable, Equatable {
     public let symbolName: String
     /// Whether the palette suggests this entry for the next paste.
     public let isSuggested: Bool
-    /// Pinned entries are listed first and say so in the subtitle.
+    /// Pinned entries say so in the subtitle.
     public let isPinned: Bool
     /// The colour swatch or image thumbnail drawn in place of the type icon.
     public let preview: EntryPreview
@@ -185,9 +185,10 @@ public protocol PaletteSource: Sendable {
     func rows(for query: String, now: Date) throws -> [PaletteRow]
 }
 
-/// The clipboard history search behind the palette. Pinned entries come first. A query that is exactly a
-/// pasteboard shortcut puts that entry on top, and `@Name` at the start limits the search to the
-/// pasteboard with that name (`@Name docker` searches it for "docker").
+/// The clipboard history search behind the palette. Without a query the entries are listed by their
+/// latest copy only; for a query pinned entries come first. A query that is exactly a pasteboard
+/// shortcut puts that entry on top, and `@Name` at the start limits the search to the pasteboard
+/// with that name (`@Name docker` searches it for "docker").
 public struct PaletteSearch: PaletteSource {
     public static let rowLimit = 20
 
@@ -208,8 +209,8 @@ public struct PaletteSearch: PaletteSource {
     /// Placeholders of parked secrets are left out: copying them would only paste their label.
     public func rows(for query: String, now: Date = Date()) throws -> [PaletteRow] {
         var text = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        var filter = SearchFilter(
-            excludedKind: ContentKind.secret.rawValue, pinnedFirst: true, limit: Self.rowLimit)
+        var filter = Self.filter()
+        filter.pinnedFirst = !text.isEmpty
         var shortcutRow: PaletteRow?
         if !pasteboardsEnabled() {
             // The Pasteboards module is off: nothing to scope to or to look up by shortcut.
@@ -226,5 +227,19 @@ public struct PaletteSearch: PaletteSource {
         let rows = hits.map { PaletteRow(hit: $0, now: now) }
         guard let shortcutRow else { return rows }
         return [shortcutRow] + rows.filter { $0.contentID != shortcutRow.contentID }
+    }
+
+    /// The pinned entries, then the starred ones that are not pinned, each newest copy first. Each
+    /// group has its own row limit, so many pinned entries never hide the starred ones.
+    func pinnedAndStarredRows(now: Date) throws -> [PaletteRow] {
+        let pinned = try search.search("", filter: Self.filter(isPinned: true))
+        let starred = try search.search("", filter: Self.filter(isPinned: false, isStarred: true))
+        return (pinned + starred).map { PaletteRow(hit: $0, now: now) }
+    }
+
+    private static func filter(isPinned: Bool? = nil, isStarred: Bool? = nil) -> SearchFilter {
+        SearchFilter(
+            excludedKind: ContentKind.secret.rawValue, isPinned: isPinned, isStarred: isStarred,
+            limit: rowLimit)
     }
 }

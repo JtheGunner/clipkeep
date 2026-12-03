@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The clipboard mode of the palette shows the history by latest copy only: without a query there are no suggestions on top and pinned entries are no longer moved up. Suggestions, pinned entries and favourites (starred) are in a new "Vorschläge" mode, one <kbd>Tab</kbd> from the clipboard mode, each entry listed once; with "Nächste Einfügung vorschlagen" off it shows the pinned entries and favourites only. The palette shortcut always opens the clipboard mode, and searching and `@Name` work as before, in both modes.
 - The settings have a sidebar of their own instead of one long page: Allgemein, Zwischenablage, Snippets, Notizen, Pasteboards and Vorlagen. Each module is switched on and off on its own item, which stays listed while the module is off; its other options are then disabled. The last selected item is restored, and every setting keeps its stored value. The Templates module is called "Vorlagen" in the settings.
 - Resizing the window widens or narrows the content column of the tables (Zwischenablage, Pasteboards, Snippets, Notizen, Templates), also after the columns were stored in a wider window; the other columns never get narrower than what they need to be read, and a window too narrow for that scrolls the table sideways. Hovering over the content, entity, shortcut or topic of a row shows the full text with its line breaks (up to 20 lines or 1000 characters). A parked secret shows its placeholder only.
 

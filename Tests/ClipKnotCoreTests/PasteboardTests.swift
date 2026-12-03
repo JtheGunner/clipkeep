@@ -364,21 +364,35 @@ import Testing
 
     // MARK: - Palette and filter
 
-    @Test func pinnedEntriesComeFirstInThePalette() throws {
+    @Test func pinnedEntriesComeFirstOnlyWhenSearchingThePalette() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
         let old = try fixture.record("deploy notes old", at: now.addingTimeInterval(-3_600))
-        _ = try fixture.record("deploy notes new", at: now)
+        let new = try fixture.record("deploy notes new", at: now)
         try ItemActions(database: fixture.database).setPinned(true, contentID: old, now: now)
 
         let listing = try PaletteSearch(database: fixture.database).rows(for: "", now: now)
         let searching = try PaletteSearch(database: fixture.database).rows(for: "deploy", now: now)
 
-        #expect(listing.first?.contentID == old)
-        #expect(listing.first?.isPinned == true)
-        #expect(listing.first?.subtitle.hasPrefix("angeheftet") == true)
-        #expect(listing.dropFirst().allSatisfy { !$0.isPinned })
+        #expect(listing.map(\.contentID) == [new, old])
+        #expect(listing.last?.subtitle.hasPrefix("angeheftet") == true)
         #expect(searching.first?.contentID == old)
+        #expect(searching.first?.isPinned == true)
+    }
+
+    @Test func aNamedPasteboardWithoutWordsStillListsPinnedEntriesFirst() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let board = try fixture.pasteboards.create(name: "Work")
+        let old = try fixture.record("deploy notes old", at: now.addingTimeInterval(-3_600))
+        let new = try fixture.record("deploy notes new", at: now)
+        try fixture.pasteboards.add(contentID: old, to: board.id)
+        try fixture.pasteboards.add(contentID: new, to: board.id)
+        try ItemActions(database: fixture.database).setPinned(true, contentID: old, now: now)
+
+        let rows = try PaletteSearch(database: fixture.database).rows(for: "@Work", now: now)
+
+        #expect(rows.map(\.contentID) == [old, new])
     }
 
     @Test func searchFiltersByPasteboard() throws {
