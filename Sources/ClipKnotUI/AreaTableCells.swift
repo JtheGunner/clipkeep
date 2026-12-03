@@ -8,7 +8,8 @@ import SwiftUI
 /// longest value of a fixed format. Free text, such as a name or topic, may be cut and is read
 /// from the tooltip.
 ///
-/// Every preset has a maximum, so the width a growing window adds goes mostly to the first column.
+/// Every preset has a maximum, which also tells the content column apart: it is the one without,
+/// and it takes every change of the table's width.
 enum AreaColumnWidth: CaseIterable {
     /// A number with a symbol, such as the variants count.
     case symbolCount

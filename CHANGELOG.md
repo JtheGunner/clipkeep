@@ -12,7 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- Making the window narrower narrows the content column of the tables (Zwischenablage, Pasteboards, Snippets, Notizen, Templates); the other columns never get narrower than what they need to be read, and a window too narrow for that scrolls the table sideways. Hovering over the content, entity, shortcut or topic of a row shows the full text with its line breaks (up to 20 lines or 1000 characters). A parked secret shows its placeholder only.
+- Resizing the window widens or narrows the content column of the tables (Zwischenablage, Pasteboards, Snippets, Notizen, Templates), also after the columns were stored in a wider window; the other columns never get narrower than what they need to be read, and a window too narrow for that scrolls the table sideways. Hovering over the content, entity, shortcut or topic of a row shows the full text with its line breaks (up to 20 lines or 1000 characters). A parked secret shows its placeholder only.
 
 ## [0.4.0] - 2026-11-29
 

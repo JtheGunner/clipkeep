@@ -64,7 +64,7 @@ struct AreaTableTests {
         }
     }
 
-    @Test func everyWidthPresetHasAMaximumSoOnlyTheFirstColumnGrows() {
+    @Test func everyWidthPresetHasAMaximumSoTheContentColumnIsToldApart() {
         for preset in AreaColumnWidth.allCases {
             let bounds = preset.bounds
             #expect(bounds.max != nil)
