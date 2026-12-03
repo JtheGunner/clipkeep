@@ -13,7 +13,7 @@ public enum AppModule: String, CaseIterable, Sendable {
         case .snippets: "Snippets"
         case .notes: "Notizen"
         case .pasteboards: "Pasteboards"
-        case .templates: "Templates"
+        case .templates: "Vorlagen"
         }
     }
 

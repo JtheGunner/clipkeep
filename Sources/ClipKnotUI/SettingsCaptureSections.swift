@@ -1,9 +1,8 @@
 import SwiftUI
 
-/// What is captured and how long it is kept.
-struct SettingsCaptureSections: View {
+/// What is captured from the clipboard.
+struct SettingsCaptureSection: View {
     @Bindable var model: SettingsModel
-    @State private var confirmsBackfill = false
 
     var body: some View {
         Section("Erfassung") {
@@ -49,12 +48,15 @@ struct SettingsCaptureSections: View {
                 "Text in Bildern erkennen",
                 isOn: Binding(
                     get: { model.recognisesImageText }, set: { model.setRecognisesImageText($0) }))
-            Toggle(
-                "Snippets automatisch erfassen",
-                isOn: Binding(
-                    get: { model.capturesSnippets }, set: { model.setCapturesSnippets($0) }))
-            if model.services.promoter != nil { backfillRow }
         }
+    }
+}
+
+/// How long the clipboard history is kept.
+struct SettingsRetentionSection: View {
+    @Bindable var model: SettingsModel
+
+    var body: some View {
         Section("Aufbewahrung") {
             Picker(
                 "Zwischenablage behalten",
@@ -81,30 +83,6 @@ struct SettingsCaptureSections: View {
             Text(
                 "\(prompt.affected) Einträge, die älter sind und weder favorisiert noch angeheftet sind, werden beim nächsten Wartungslauf unwiderruflich gelöscht. Snippets bleiben erhalten. Diese Rückfrage kommt für diese Frist nur einmal."
             )
-        }
-    }
-
-    @ViewBuilder private var backfillRow: some View {
-        HStack {
-            Button("Snippets aus der Zwischenablage übernehmen …") { confirmsBackfill = true }
-                .disabled(!model.canBackfillSnippets)
-            if model.backfill == .running {
-                ProgressView().controlSize(.small)
-                Text("Snippets werden übernommen …").foregroundStyle(.secondary)
-            }
-        }
-        .confirmationDialog(
-            "Snippets aus der Zwischenablage übernehmen?", isPresented: $confirmsBackfill
-        ) {
-            Button("Übernehmen") { model.startBackfill() }
-            Button("Abbrechen", role: .cancel) {}
-        } message: {
-            Text(
-                "ClipKnot durchsucht die Zwischenablage nach Shell-, SQL- und YAML-Befehlen und übernimmt sie anonymisiert als Snippets. Gelöschte Snippets kommen nicht zurück, die Zwischenablage bleibt unverändert."
-            )
-        }
-        if case .finished(let text) = model.backfill {
-            Text(text).font(AreaFont.note).foregroundStyle(.secondary)
         }
     }
 }

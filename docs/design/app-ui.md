@@ -19,18 +19,29 @@ Pearcleaner's settings internals were not read in detail; its settings structure
 - **One main window** **(HIG: "There can be only one main window per app")**. Closing it does not quit the app.
 - **Navigation split view:** a sidebar with the top-level areas on the leading side, the area's content to its right. Areas with a collection (clipboard history, snippets, notes, pasteboards, templates) show a list and a detail pane, like Mail.
 - **Sidebar:** one flat level of areas **(HIG: at most two levels)**. It can be hidden and shown with a toolbar button and a *Show Sidebar / Hide Sidebar* command in the View menu, and it is visible by default **(HIG)**. It does not carry critical actions at its bottom **(HIG)**.
-- **Order of areas (author):** Zwischenablage, Snippets, Notizen, Pasteboards, Templates, Einstellungen. Einstellungen is the last item. The import and the export of all data are sections of Einstellungen; a switched-off module (Snippets, Notizen, Pasteboards, Templates) is not listed.
+- **Order of areas (author):** Zwischenablage, Snippets, Notizen, Pasteboards, Templates, Einstellungen. Einstellungen is the last item. The import and the export of all data are sections of Einstellungen > Allgemein; a switched-off module (Snippets, Notizen, Pasteboards, Templates) is not listed.
 - **Title:** the window title shows the selected area's name, not the app name, and stays short **(HIG: not the app name, under about 15 characters)**.
 - **Toolbar:** unified with the title. Leading: sidebar toggle. Trailing: search and at most one primary action per area. Keep to at most three groups, use system symbols without borders, and offer every toolbar item as a menu command too **(HIG)**. There is no settings button in the toolbar; settings are reached from the sidebar and from the App menu **(HIG)**.
 - **Dividers:** the thin divider style **(HIG)**. The selection is highlighted persistently in every pane that leads to the detail pane **(HIG)**.
 - **Sizes (author, starting values to tune in the shell issue):** default window 1000 × 680 pt, minimum 760 × 480 pt, sidebar 200 pt wide with a minimum of 160 and a maximum of 280. The HIG gives no values.
-- **State:** the selected area, the window frame and the sidebar visibility are restored on the next launch **(author)**.
+- **State:** the selected area, the selected settings pane, the window frame and the sidebar visibility are restored on the next launch **(author)**.
 
 ## Settings
 
 - **Entry points:** the sidebar item *Einstellungen*, ⌘, and *Einstellungen …* in the App menu **(HIG: item in the App menu, standard shortcut)**. ⌘, selects the sidebar item in the main window; there is no second settings window **(author, product decision)**.
-- **Decision (2 of 2) — layout:** the settings area is a two-level layout: a list of panes on the left of the area, the selected pane's form on the right (the Mail pattern), not one long scrolling form. The sidebar itself stays one level. The last viewed pane is restored **(HIG: "Restore the most recently viewed pane")**.
-- **Panes (author, derived from the current dropdown):** Allgemein (launch at login, suggestions, restore clipboard), Aufnahme (pause, limits, retention, ignored apps and content rules, snippet capture), Einfügen (paste queue and sequence mode), Datenschutz und Rechte (pasteboard access, Accessibility, Automation, Safari, secret exceptions), Bitwarden, Darstellung. The Skript-Schnittstelle section holds one switch, off by default, for the `clipknot` command-line tool.
+- **Decision (2 of 2) — layout:** the settings area is a two-level layout: a list of panes on the left of the area (180 pt wide, with the icon tiles of the main sidebar), the selected pane's grouped form on the right (the Mail pattern), not one long scrolling form. The sidebar itself stays one level. The last viewed pane is restored **(HIG: "Restore the most recently viewed pane")**. An entry that points at one section opens its pane: the clipboard access hint in the menu bar menu opens Allgemein.
+- **Panes (author):** one for the app as a whole, one for the clipboard (always on) and one per module.
+
+| Pane | Sections |
+|---|---|
+| Allgemein | Start (pause, launch at login); palette, shortcuts and filters; Darstellung; Systemberechtigungen; Skript-Schnittstelle (one switch, off by default, for the `clipknot` command-line tool); text import and imports; export and backup import |
+| Zwischenablage | Einfügen; Erfassung; Aufbewahrung; Ignorieren; Secrets; Bitwarden |
+| Snippets | module switch; automatic snippet capture and the backfill from the clipboard history |
+| Notizen | module switch; Notizfarben |
+| Pasteboards | module switch |
+| Vorlagen | module switch |
+
+- **Module panes (author):** a module pane stays listed while its module is off, because that is where it is switched on again; its other options are then disabled and keep their stored values.
 - **Fewer settings is better** **(HIG)**: no setting is added in this epic; task-specific options stay where they are used.
 
 ## Window host and application menu

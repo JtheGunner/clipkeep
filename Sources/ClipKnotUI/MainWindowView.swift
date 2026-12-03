@@ -102,7 +102,8 @@ public struct MainWindowView: View {
             SnippetsAreaView(model: services.snippets)
         case (.settings, let services?):
             SettingsAreaView(
-                model: services.settings, importer: services.importer, transfer: services.transfer)
+                model: services.settings, importer: services.importer, transfer: services.transfer,
+                pane: $state.selectedSettingsPane)
         case (.clipboard, let services?):
             ClipboardAreaView(model: services.clipboard)
         case (.notes, let services?):
