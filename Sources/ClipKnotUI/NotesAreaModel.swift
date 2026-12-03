@@ -45,8 +45,11 @@ public final class NotesAreaModel {
     @ObservationIgnored public var showPanel: ((Int64) -> Void)?
     /// Opens a stored note as a floating panel. Set by the app.
     @ObservationIgnored public var detachPanel: ((Int64) -> Void)?
+    /// The text shown in the panel of an open note, nil when it has none. Set by the app.
+    @ObservationIgnored public var panelText: ((Int64) -> String?)?
 
     private let store: NoteStore
+    private let copyWriter: OwnCopyWriter
     /// The plain text, its folded form, title and length of each note for the search, the sort and
     /// the tooltip, so a keystroke, a click on a header or a tooltip never parses RTF. An entry
     /// is reused while the note's `updatedAt` and RTF size are unchanged.
@@ -61,8 +64,9 @@ public final class NotesAreaModel {
         let characterCount: Int
     }
 
-    public init(store: NoteStore) {
+    public init(store: NoteStore, copyWriter: OwnCopyWriter = OwnCopyWriter()) {
         self.store = store
+        self.copyWriter = copyWriter
     }
 
     /// The notes whose text matches the search, in the order of the table. Text typed in the open
@@ -199,6 +203,25 @@ public final class NotesAreaModel {
     public func showSelectedPanel() {
         guard let selectedID else { return }
         showPanel?(selectedID)
+    }
+
+    // MARK: - Copying
+
+    /// Puts the plain text of a note on the pasteboard, including what is typed but not saved yet.
+    /// A note holding only whitespace leaves the pasteboard alone. Returns whether text was copied.
+    @discardableResult
+    public func copyNote(_ id: Int64) -> Bool {
+        guard let text = currentText(of: id),
+            !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        else { return false }
+        return copyWriter.copy(text)
+    }
+
+    /// The newest text of a note: from its panel, else from the editor here, else as stored.
+    private func currentText(of id: Int64) -> String? {
+        if let text = panelText?(id) { return text }
+        if let editor, editor.note.id == id { return editor.currentText }
+        return notes.first { $0.id == id }.map(Self.plainText(of:))
     }
 
     // MARK: - Titles
