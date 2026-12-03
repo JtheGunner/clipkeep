@@ -286,7 +286,9 @@ import Testing
         // another thread leaves a share near zero; the bound is low so that a busy runner, which
         // stretches wall time but not CPU time, cannot trip it.
         #expect(bestCPUShare >= 0.2)
-        #expect(withLinking.seconds < withoutLinking.seconds * 1.5)
+        // Like every other timing budget, the ratio is only judged in release builds: a debug
+        // build on a busy runner says nothing about the cost of the search.
+        #expect(!PerformanceBudget.isEnforced || withLinking.seconds < withoutLinking.seconds * 1.5)
         #expect(!withLinking.links.isEmpty)
         #expect(withLinking.links.count <= DuplicateConfiguration.default.maximumLinks)
     }
