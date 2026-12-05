@@ -49,16 +49,42 @@ public final class SnippetsModel {
     /// The comment of the selected snippet as the draft was last filled, to tell an untouched
     /// draft from an edit when the list is reloaded.
     private var loadedComment = ""
+    /// Comments that could not be saved, by snippet id. They live only in memory: a refused
+    /// comment holds a secret, so it must never be written anywhere.
+    private var unsavedComments: [Int64: UnsavedComment] = [:]
 
-    public init(store: SnippetStore, copyWriter: OwnCopyWriter = OwnCopyWriter()) {
+    private struct UnsavedComment {
+        let text: String
+        /// Why it was not saved, in words for the user.
+        let problem: String
+    }
+
+    public init(
+        store: SnippetStore, copyWriter: OwnCopyWriter = OwnCopyWriter(),
+        creator: SnippetCreator? = nil
+    ) {
         self.store = store
-        creator = SnippetCreator(store: store)
+        self.creator = creator ?? SnippetCreator(store: store)
         self.copyWriter = copyWriter
     }
 
     // MARK: - Reading
 
     public var selected: Snippet? { shown.first { $0.id == selectedID } }
+
+    /// How many snippets have a comment that is not stored: refused or failed ones and the edit
+    /// in the comment field.
+    public var unsavedCommentCount: Int {
+        var ids = Set(unsavedComments.keys)
+        if let id = commentTargetID, let snippet = all.first(where: { $0.id == id }) {
+            if editedComment == (snippet.comment ?? "") {
+                ids.remove(id)
+            } else {
+                ids.insert(id)
+            }
+        }
+        return ids.count
+    }
 
     public func topic(of snippet: Snippet) -> String? { topicByID[snippet.id] }
 
@@ -191,6 +217,7 @@ public final class SnippetsModel {
             notice = "Das Snippet konnte nicht gelöscht werden."
             return
         }
+        unsavedComments[snippet.id] = nil
         selectedID = nil
         selectionChanged()
         load(selecting: nil)
@@ -199,29 +226,37 @@ public final class SnippetsModel {
     /// Saves the edited comment to the snippet it was loaded for, then reloads so the list and
     /// its search text pick it up.
     /// Returns false when the comment could not be saved and the draft is still unsaved, so an
-    /// action that must not lose it can stop.
+    /// action that must not lose it can stop. Such a draft stays with its snippet and is shown
+    /// again when that snippet is selected.
     @discardableResult
     public func commitComment() -> Bool {
         guard let id = commentTargetID, let snippet = all.first(where: { $0.id == id }) else {
             return true
         }
-        let edited = commentDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard edited != (snippet.comment ?? "") else { return true }
+        let edited = editedComment
+        guard edited != (snippet.comment ?? "") else {
+            if unsavedComments.removeValue(forKey: id) != nil { notice = nil }
+            return true
+        }
         do {
             switch try creator.setComment(id: id, comment: edited) {
             case .saved, .cleared: notice = nil
             case .notFound: notice = "Das Snippet existiert nicht mehr."
             case .residualSecret:
                 // Nothing is stored; the typed text stays in the field so it can be fixed.
-                notice = "Der Kommentar enthält ein Geheimnis, das nicht entfernt werden konnte."
-                return false
+                return keepUnsavedComment(
+                    of: id,
+                    problem:
+                        "Der Kommentar enthält ein Geheimnis, das nicht entfernt werden konnte."
+                )
             }
         } catch {
             Self.logger.error(
                 "Saving a snippet comment failed: \(String(describing: error), privacy: .public)")
-            notice = "Der Kommentar konnte nicht gespeichert werden."
-            return false
+            return keepUnsavedComment(
+                of: id, problem: "Der Kommentar konnte nicht gespeichert werden.")
         }
+        unsavedComments[id] = nil
         let message = notice
         load(selecting: selectedID)
         syncDraftFromSelected()
@@ -293,6 +328,8 @@ public final class SnippetsModel {
     /// they hide it.
     public func showCollidingSnippet() {
         guard let id = collidingSnippetID else { return }
+        // A refused comment does not stop the move: it stays with its snippet.
+        commitComment()
         notice = nil
         collidingSnippetID = nil
         reloadKeepingVisible(id)
@@ -369,13 +406,28 @@ public final class SnippetsModel {
                 ? "Zu einem bestehenden Snippet hinzugefügt. Der bestehende Kommentar wurde beibehalten."
                 : "Zu einem bestehenden Snippet hinzugefügt."
         }
+        notice = nil
+        collidingSnippetID = nil
         clearFilters()
         load(selecting: snippetID)
-        notice = message
+        // Moving to the new snippet may have left a refused comment behind; both are said.
+        let messages = [message, notice].compactMap { $0 }
+        notice = messages.isEmpty ? nil : messages.joined(separator: " ")
         return nil
     }
 
     // MARK: - Private
+
+    private var editedComment: String {
+        commentDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Remembers the draft of a comment that was not saved. Always returns false.
+    private func keepUnsavedComment(of id: Int64, problem: String) -> Bool {
+        unsavedComments[id] = UnsavedComment(text: commentDraft, problem: problem)
+        notice = problem
+        return false
+    }
 
     /// Sets the message and returns it.
     private func refuse(_ message: String) -> String {
@@ -411,6 +463,11 @@ public final class SnippetsModel {
                 "Loading snippets failed: \(String(describing: error), privacy: .public)")
             all = []
             loadFailed = true
+        }
+        // A snippet that is gone takes its draft with it; a failed read says nothing about that.
+        if !loadFailed, !unsavedComments.isEmpty {
+            let existing = Set(all.map(\.id))
+            unsavedComments = unsavedComments.filter { existing.contains($0.key) }
         }
         topicByID = Dictionary(
             all.compactMap { snippet in SnippetTopic.of(snippet).map { (snippet.id, $0) } },
@@ -453,8 +510,7 @@ public final class SnippetsModel {
     /// its comment): refill what is still untouched, never an edit in progress.
     private func refreshSelectedSnippet() {
         guard let snippet = selected else { return }
-        let draft = commentDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-        if draft == loadedComment { syncDraftFromSelected() }
+        if editedComment == loadedComment { syncDraftFromSelected() }
         loadVariants(of: snippet)
     }
 
@@ -465,10 +521,17 @@ public final class SnippetsModel {
     }
 
     private func selectionChanged() {
+        let leftID = commentTargetID
         commentTargetID = selectedID
         loadedComment = ""
         commentDraft = ""
         syncDraftFromSelected()
+        if let selectedID, let unsaved = unsavedComments[selectedID] {
+            commentDraft = unsaved.text
+            notice = unsaved.problem
+        } else if let leftID, leftID != selectedID, let unsaved = unsavedComments[leftID] {
+            notice = unsaved.problem + " Der Entwurf bleibt beim vorherigen Snippet."
+        }
         loadedVariants = []
         selectedVariantID = nil
         if let snippet = selected { loadVariants(of: snippet) }
