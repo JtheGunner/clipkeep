@@ -411,7 +411,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 request: { await SystemNotificationDelivery.requestPermission() }),
             appearance: SettingsServices.AppearanceAccess(
                 current: { Theme.settings }, update: { try Theme.update($0) }),
-            launchAtLogin: launchAtLogin, promoter: snippetPromoter, secrets: secrets,
+            launchAtLogin: launchAtLogin, promoter: snippetPromoter, snippets: snippets,
+            secrets: secrets,
             bitwarden: bitwarden, systemContext: systemContext,
             readsSafariKey: SafariContextSetting.key,
             onPauseChanged: { [weak self] in self?.statusItemController?.updateIcon() },
