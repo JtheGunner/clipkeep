@@ -47,7 +47,7 @@ struct DataTransferSections: View {
                 }
                 if !model.note.isEmpty {
                     ToneLabel(
-                        tone: model.noteIsError ? .failure : .info, text: model.note,
+                        tone: model.noteTone, text: model.note,
                         font: AreaFont.note
                     )
                     .textSelection(.enabled)

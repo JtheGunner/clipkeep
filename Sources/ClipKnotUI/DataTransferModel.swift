@@ -23,7 +23,9 @@ public final class DataTransferModel {
     public private(set) var retentionPrompt: ImportRetentionPrompt?
     /// What the last run did, or why it failed; empty before the first run.
     public private(set) var note = ""
-    public private(set) var noteIsError = false
+    /// How `note` is shown.
+    private(set) var noteTone = AreaTone.info
+    public var noteIsError: Bool { noteTone == .failure }
     /// Called with the written file or folder after a successful export.
     public var onExported: (URL) -> Void = { _ in }
 
@@ -105,7 +107,7 @@ public final class DataTransferModel {
                 "Counting expiring entries failed: \(String(describing: error), privacy: .public)")
             isWorking = false
             note = ImportRetentionPrompt.countFailedMessage
-            noteIsError = true
+            noteTone = .failure
         }
     }
 
@@ -126,12 +128,17 @@ public final class DataTransferModel {
                 ? ", \(exported.withheldSecrets) Secrets nicht exportiert" : ""
             note =
                 "Exportiert nach „\(exported.url.lastPathComponent)“ (\(exported.entryCount) Einträge\(withheld))."
-            noteIsError = false
+            if exported.exceedsImportLimit {
+                note +=
+                    " Achtung: Die Datei ist zu gross, diese Version von ClipKnot kann sie "
+                    + "nicht wieder importieren."
+            }
+            noteTone = exported.exceedsImportLimit ? .warning : .info
             onExported(exported.url)
         case .failure(let error):
             Self.logger.error("Export failed: \(String(describing: error), privacy: .public)")
             note = "Export fehlgeschlagen: \(error.localizedDescription)"
-            noteIsError = true
+            noteTone = .failure
         }
     }
 
@@ -140,12 +147,12 @@ public final class DataTransferModel {
         switch result {
         case .success(let report):
             note = Self.summary(of: report)
-            noteIsError = false
+            noteTone = .info
         case .failure(let error):
             Self.logger.error(
                 "Backup import failed: \(String(describing: error), privacy: .public)")
             note = Self.message(for: error)
-            noteIsError = true
+            noteTone = .failure
         }
     }
 
@@ -179,6 +186,6 @@ public final class DataTransferModel {
     private func begin(_ message: String) {
         isWorking = true
         note = message
-        noteIsError = false
+        noteTone = .info
     }
 }

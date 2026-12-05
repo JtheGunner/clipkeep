@@ -270,4 +270,30 @@ import Testing
         let expired = try additionallyExpired(fixture) { _ = try importer.run(backup) }
         #expect(expired == count)
     }
+
+    @Test func oldHashesOfABackupAreNotCountedTwice() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let stored = "stored\r\ncopy"
+        let boarded = "boarded\r\nold"
+        let known = try fixture.store.record(text: stored, copiedAt: daysAgo(100))
+        try fixture.hide(known.contentID, now: daysAgo(1))
+        var board = board("Arbeit")
+        board.entries = [
+            ExportDocument.PasteboardEntry(
+                hash: ContentHashing.exactHash(boarded), addedAt: now)
+        ]
+        var entries = [
+            entry(stored, copiedAt: [daysAgo(100)]), entry(boarded, copiedAt: [daysAgo(100)]),
+        ]
+        for index in entries.indices {
+            entries[index].hash = ContentHashing.exactHash(entries[index].text)
+        }
+        let backup = document(entries, pasteboards: [board])
+        let importer = BackupImporter(database: fixture.database)
+        let count = try importer.expiringCount(of: backup, olderThanDays: 30, now: now)
+        #expect(count == 0)
+        let expired = try additionallyExpired(fixture) { _ = try importer.run(backup) }
+        #expect(expired == count)
+    }
 }

@@ -88,6 +88,9 @@ public struct SnippetStore: Sendable {
     private static let trigramMinimum = 3
     /// Longest stored comment, in characters.
     private static let maxCommentLength = 2000
+    /// Highest copy count taken over from a backup; sums over the variants stay far from
+    /// overflowing.
+    private static let maximumRestoredCopyCount = 1_000_000_000
     private static let qualifiedColumns = """
         s.id, s.text, s.language, s.origin, s.app_name, s.created_at, s.last_copied_at, \
         s.copy_count, s.comment, \
@@ -174,6 +177,44 @@ public struct SnippetStore: Sendable {
             try Self.refreshAggregates(connection, snippetID: snippetID)
             return .inserted(snippetID)
         }
+    }
+
+    /// Whether a variant is stored under this text. For `BackupImporter`, like
+    /// `restoreStatistics`.
+    func containsVariant(of text: String) throws -> Bool {
+        let hash = ContentHashing.canonicalHash(text)
+        return try database.read { connection in
+            try !connection.query(
+                "SELECT 1 FROM snippet_variants WHERE hash = ?", [.text(hash)]
+            ) { _ in 1 }.isEmpty
+        }
+    }
+
+    /// Replaces the statistics of the variant stored under `text` with those of a backup and
+    /// refreshes its snippet. The count is brought into bounds, and the last copy is never
+    /// earlier than the creation of the variant. Only for variants the running import created.
+    func restoreStatistics(ofVariant text: String, copyCount: Int, lastCopiedAt: Date) throws {
+        let hash = ContentHashing.canonicalHash(text)
+        try database.write { connection in
+            let owner = try connection.query(
+                "SELECT snippet_id FROM snippet_variants WHERE hash = ?", [.text(hash)]
+            ) { $0.int(0) }
+            guard let snippetID = owner.first else { return }
+            try connection.execute(
+                """
+                UPDATE snippet_variants SET copy_count = ?, last_copied_at = max(created_at, ?)
+                WHERE hash = ?
+                """,
+                [
+                    .int(Int64(Self.boundedCopyCount(copyCount))), SQLValue(lastCopiedAt),
+                    .text(hash),
+                ])
+            try Self.refreshAggregates(connection, snippetID: snippetID)
+        }
+    }
+
+    static func boundedCopyCount(_ count: Int) -> Int {
+        min(max(count, 0), maximumRestoredCopyCount)
     }
 
     /// Snippets, newest first.

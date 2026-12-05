@@ -21,7 +21,10 @@ public enum ExportVariant: String, CaseIterable, Sendable {
     /// What the variant is good for, shown next to its button.
     public var detail: String {
         switch self {
-        case .backup: "Alles in einer Datei, mit Bildern und formatierten Notizen."
+        case .backup:
+            "Zwischenablage, Snippets, Notizen, Pasteboards und Templates in einer Datei, mit "
+                + "Bildern und formatierten Notizen. Die Formatierung (RTF, HTML) kopierter Texte "
+                + "ist nicht enthalten."
         case .json: "Lesbar, für andere Programme. Ohne Bilder, nicht importierbar."
         case .csv: "Eine Tabelle je Bereich, für Excel oder Numbers. Ohne Bilder."
         }
@@ -35,6 +38,8 @@ public struct ExportResult: Sendable, Equatable {
     public let entryCount: Int
     /// Entries left out because they hold or stand for a secret.
     public let withheldSecrets: Int
+    /// The backup was written but is larger than what `BackupImporter` reads.
+    public let exceedsImportLimit: Bool
 }
 
 /// Reads everything the user stored and writes it as a backup, JSON or CSV. Secrets never leave the
@@ -45,16 +50,21 @@ public struct DataExporter: Sendable {
     private let database: Database
     private let detector: SecretDetector
     private let isException: @Sendable (String) -> Bool
+    private let maximumBackupBytes: Int
 
-    /// - Parameter isException: whether the user declared a text "not a secret"; the detector's
-    ///   verdict does not hold back such a text.
+    /// - Parameters:
+    ///   - isException: whether the user declared a text "not a secret"; the detector's verdict
+    ///     does not hold back such a text.
+    ///   - maximumBackupBytes: the size above which a backup is reported as not importable.
     public init(
         database: Database, detector: SecretDetector = SecretDetector(),
-        isException: @escaping @Sendable (String) -> Bool = { _ in false }
+        isException: @escaping @Sendable (String) -> Bool = { _ in false },
+        maximumBackupBytes: Int = BackupImporter.maximumFileBytes
     ) {
         self.database = database
         self.detector = detector
         self.isException = isException
+        self.maximumBackupBytes = maximumBackupBytes
     }
 
     /// Collects the data. `includesBinary` adds images and formatted notes (the backup).
@@ -82,12 +92,15 @@ public struct DataExporter: Sendable {
             document.clipboard.count + document.snippets.count + document.notes.count
             + document.pasteboards.count + document.templates.count
         let target: URL
+        var exceedsImportLimit = false
         switch variant {
         case .backup:
             target = directory.appendingPathComponent("clipknot-backup-\(stamp).clipknot-backup")
             let encoder = JSONEncoder()
             encoder.dateEncodingStrategy = .secondsSince1970
-            try encoder.encode(document).write(to: target, options: .atomic)
+            let data = try encoder.encode(document)
+            try data.write(to: target, options: .atomic)
+            exceedsImportLimit = data.count > maximumBackupBytes
         case .json:
             target = directory.appendingPathComponent("clipknot-export-\(stamp).json")
             let encoder = JSONEncoder()
@@ -99,7 +112,8 @@ public struct DataExporter: Sendable {
             try CSVWriter.write(document, to: target)
         }
         return ExportResult(
-            url: target, entryCount: count, withheldSecrets: document.withheldSecrets)
+            url: target, entryCount: count, withheldSecrets: document.withheldSecrets,
+            exceedsImportLimit: exceedsImportLimit)
     }
 
     static func fileStamp(_ date: Date) -> String {

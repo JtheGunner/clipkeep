@@ -24,6 +24,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- A backup that is too large to be imported again (over 1 GB) now says so after the export; the file is still written.
+- Importing a backup keeps the copy count and the last copy of the snippet variants it adds. Before, they started over at one copy or none. Variants that are already stored stay as they are.
+- Importing a backup made by an earlier version no longer adds a second copy event for a text that is already stored with Windows line endings or in another Unicode composition, and such entries get back into their pasteboards with their shortcut.
+- The description of the «Sicherung» export now says that the formatting (RTF, HTML) of copied texts is not included.
 - The Markdown export of a day holds exactly the copies made on that day. A session that runs across midnight is split between the two days, and its heading shows the time from the first to the last copy exported. Before, the whole session went into the export of the day it started on, and the following day left those copies out.
 - The filter editor no longer replaces your filters after they could not be read, for example after going back to an older version that does not know one of their steps. Saving, deleting, importing and exporting are locked and an error stays at the top of the editor until the filters load again; before, the next save or import overwrote all of them.
 - The CSV export quotes every cell that contains a comma, a quote or a line break, also a Windows line break (CR LF) or a comma or quote that forms one character with a neighbouring sign. Before, such a cell could break the row, and text after the break could reach a spreadsheet as a formula.
