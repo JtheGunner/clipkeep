@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Security
+
+- Builds signed ad hoc or with a self-signed certificate, which includes the releases, now use the hardened runtime. Before, another program running as the same user could start ClipKnot with `DYLD_INSERT_LIBRARIES` and have its own code run inside the app. Such builds switch off library validation to load the embedded SQLCipher, so a program that can write into the app bundle can still replace that library and get its code in.
+
 ### Added
 
 - Einstellungen > Snippets has «Reste von Passwörtern bereinigen …». It finds snippet texts, comments and topics where an earlier version left the rest of a value behind its placeholder, says how many snippets are affected and removes the rests after a confirmation; this cannot be undone. No snippet is deleted. A text that would then equal one of another snippet is left as it is and reported. Importing a backup removes such rests from snippet texts.

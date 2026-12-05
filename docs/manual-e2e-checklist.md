@@ -126,6 +126,20 @@ Needs a bundle built with Xcode installed, copied to `/Applications` and opened 
 - [ ] Quit ClipKnot and run a shortcut: the action succeeds, ClipKnot runs afterwards with its menu bar icon and without a window, and a new copy is captured.
 - [ ] After quitting ClipKnot again, `clipknot filters` still exits with 3.
 
+## 1h. Hardened runtime
+
+Automated checks only cover an ad hoc signed sandbox. Run these once with a build signed with the real release identity, as an update over an installed release signed with the same identity.
+
+- [ ] `codesign --display --verbose=2` shows `runtime` in the flags of `ClipKnot.app` and of `Contents/Helpers/clipknot`.
+- [ ] The app starts, the clipboard history opens and `clipknot filters` answers while the script interface is on.
+- [ ] The database key and a parked secret are read from the Keychain. Write down every prompt that appears.
+- [ ] A copy from Safari and from another supported browser records the address of the tab, after the Automation prompt on a fresh grant.
+- [ ] <kbd>Return</kbd> in the palette pastes into the app in front (Accessibility). Write down whether the grant had to be given again.
+- [ ] Bitwarden: unlocking, transferring a parked secret to a test vault and locking work.
+- [ ] Notifications appear for a parked secret (with "Kein Secret") and for a copy.
+- [ ] "Beim Anmelden starten" can be switched on and off, and the app starts after a re-login.
+- [ ] The global hotkeys open the palette, and the actions run in the Shortcuts app.
+
 ## 2. Clipboard access (macOS 15.4 and later)
 
 Settings → Privacy & Security → Paste from Other Apps → ClipKnot. Only macOS versions that offer this setting can run this section; if it is missing, note the macOS version and skip the section.
