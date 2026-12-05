@@ -73,10 +73,13 @@ public final class PasteQueue: @unchecked Sendable {
         }
     }
 
-    public func remove(at index: Int) {
+    /// Removes the entry at `index`. False when `index` is out of range.
+    @discardableResult
+    public func remove(at index: Int) -> Bool {
         lock.withLock {
-            guard queued.indices.contains(index) else { return }
+            guard queued.indices.contains(index) else { return false }
             queued.remove(at: index)
+            return true
         }
     }
 

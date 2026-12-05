@@ -24,6 +24,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- <kbd>⌘</kbd><kbd>⌫</kbd> in the queue view of the palette does nothing when no entry is selected, for example after a copy arrived while the palette was open on an empty queue. Before, it asked the list to select a row that does not exist.
 - A backup that is too large to be imported again (over 1 GB) now says so after the export; the file is still written.
 - Importing a backup keeps the copy count and the last copy of the snippet variants it adds. Before, they started over at one copy or none. Variants that are already stored stay as they are.
 - Importing a backup made by an earlier version no longer adds a second copy event for a text that is already stored with Windows line endings or in another Unicode composition, and such entries get back into their pasteboards with their shortcut.

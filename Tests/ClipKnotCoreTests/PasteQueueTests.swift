@@ -107,6 +107,18 @@ private final class TextLog: @unchecked Sendable {
         #expect(texts(of: queue) == ["a", "c"])
     }
 
+    /// The palette has no selection (-1) when a copy arrives while it is open on an empty queue.
+    @Test func removingWithoutASelectionReportsThatNothingWasRemoved() {
+        let queue = PasteQueue()
+        queue.setSequenceMode(true)
+        queue.appendCopy("copied while open")
+
+        #expect(!queue.remove(at: -1))
+        #expect(texts(of: queue) == ["copied while open"])
+        #expect(queue.remove(at: 0))
+        #expect(queue.count == 0)
+    }
+
     @Test func theQueueShowsAsPaletteRowsInPasteOrder() throws {
         let queue = queue("one", "two")
         let rows = try PasteQueueSource(queue: queue).rows(for: "ignored query", now: Date())
