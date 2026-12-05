@@ -219,15 +219,16 @@ public final class NotesAreaModel {
 
     // MARK: - Deleting
 
-    /// Deletes the selected note as the trash button of its editor does: an empty one at once,
-    /// one with text only after the caller has asked. A note open as a window has no editor
-    /// here, and a note the search hides is not deleted unseen.
+    /// Deletes the selected note: an empty one at once, as the trash button of its editor does,
+    /// any other only after the caller has asked. That includes a note whose stored content the
+    /// editor cannot show. A note open as a window has no editor here, and a note the search
+    /// hides is not deleted unseen.
     public func requestDeletionOfSelected() -> NoteDeletionRequest {
         guard let editor, !isSelectionHiddenBySearch else { return .nothing }
         // Not `editor.isEmpty`, which is also true while no text view is attached.
-        guard editor.currentText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            return .needsConfirmation
-        }
+        guard editor.currentText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+            !editor.storesUnshownContent
+        else { return .needsConfirmation }
         return editor.delete() ? .deleted : .nothing
     }
 

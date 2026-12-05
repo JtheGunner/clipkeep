@@ -95,6 +95,43 @@ import Testing
         #expect(fixture.model.notes.count == 1)
     }
 
+    @Test func requestingDeletionAsksForTextThatIsNotSavedYet() throws {
+        let fixture = try Fixture()
+        let note = try fixture.add("")
+        fixture.model.reload()
+        fixture.model.select(note.id)
+        let textView = NSTextView()
+        textView.string = "gerade getippt"
+        fixture.model.editor?.textView = textView
+
+        #expect(fixture.model.requestDeletionOfSelected() == .needsConfirmation)
+
+        let stored = try fixture.store.all()
+        #expect(stored.map(\.id) == [note.id])
+        // Nothing was flushed: only the text view knows the text.
+        #expect(stored.map(NotesAreaModel.plainText(of:)) == [""])
+    }
+
+    /// Both read as no text at all, yet there is something stored that would be lost.
+    @Test(arguments: [
+        "kaputt",
+        #"{\rtf1\ansi{\pict\pngblip 89504e470d0a1a0a}}"#,
+        #"{\rtf1\ansi{\object\objemb{\*\objdata 0105000002000000}}}"#,
+        #"{\rtf1\ansi{{\NeXTGraphic a.png \width20 \height20}\'ac}}"#,
+    ])
+    func requestingDeletionAsksForStoredContentThatShowsNoText(rtf: String) throws {
+        let fixture = try Fixture()
+        let note = try fixture.store.create(rtf: Data(rtf.utf8))
+        try fixture.store.setOpen(id: note.id, false)
+        fixture.model.reload()
+        fixture.model.select(note.id)
+        #expect(fixture.model.editor?.currentText == "")
+
+        #expect(fixture.model.requestDeletionOfSelected() == .needsConfirmation)
+
+        #expect(try fixture.store.all().map(\.id) == [note.id])
+    }
+
     @Test func requestingDeletionDoesNothingWithoutASelection() throws {
         let fixture = try Fixture()
         try fixture.add("")
