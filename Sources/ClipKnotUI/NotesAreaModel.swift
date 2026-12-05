@@ -60,6 +60,8 @@ public final class NotesAreaModel {
     /// Called after a note was copied.
     @ObservationIgnored public var onCopied: @MainActor (CopiedItem) -> Void = { _ in }
 
+    /// The editors of notes whose text could not be saved, by note id, while they are not shown.
+    private var keptEditors: [Int64: NoteEditorModel] = [:]
     private let store: NoteStore
     private let copyWriter: OwnCopyWriter
     /// The plain text, its folded form, title and length of each note for the search, the sort and
@@ -132,6 +134,11 @@ public final class NotesAreaModel {
             loadFailed = true
         }
         refreshSearchIndex()
+        // A note that is gone takes its text with it; a failed read says nothing about that.
+        if !loadFailed, !keptEditors.isEmpty {
+            let existing = Set(notes.map(\.id))
+            keptEditors = keptEditors.filter { existing.contains($0.key) }
+        }
         if let selectedID, !notes.contains(where: { $0.id == selectedID }) {
             self.selectedID = nil
         }
@@ -160,8 +167,19 @@ public final class NotesAreaModel {
         return !visibleNotes.contains { $0.id == selectedID }
     }
 
-    /// Writes the pending edits of the open editor; used when the window closes or the app quits.
-    public func flush() { editor?.flush() }
+    /// Writes the pending edits of the open editor and tries the unsaved ones again; used when
+    /// the window closes or the app quits.
+    public func flush() {
+        editor?.flush()
+        for (id, kept) in keptEditors where !kept.flushAndCheckForLoss() {
+            keptEditors[id] = nil
+        }
+    }
+
+    /// How many notes of the area hold text that could not be saved. Panels are not counted.
+    public var unsavedNoteCount: Int {
+        keptEditors.count + (editor?.hasUnsavedText == true ? 1 : 0)
+    }
 
     /// Adds an empty note to the list and selects it. It is not shown as a panel.
     public func createNote() {
@@ -186,10 +204,14 @@ public final class NotesAreaModel {
     }
 
     /// Opens the selected note as a floating (sticky) note. Its pending edits are written first,
-    /// so the panel starts from what the editor showed; the panel then owns the note.
+    /// so the panel starts from what the editor showed; the panel then owns the note. A note
+    /// whose text cannot be saved stays here and says why.
     public func detachSelectedAsPanel() {
         guard canDetachSelected, let selectedID else { return }
-        editor?.flush()
+        if let editor, editor.flushAndCheckForLoss() {
+            editor.refuseDetaching()
+            return
+        }
         detachPanel?(selectedID)
     }
 
@@ -250,6 +272,7 @@ public final class NotesAreaModel {
     private func currentText(of id: Int64) -> String? {
         if let text = panelText?(id) { return text }
         if let editor, editor.note.id == id { return editor.currentText }
+        if let kept = keptEditors[id] { return kept.currentText }
         return notes.first { $0.id == id }.map(Self.plainText(of:))
     }
 
@@ -325,11 +348,21 @@ public final class NotesAreaModel {
     }
 
     private func rebuildEditor() {
-        guard let note = selected, !openPanelIDs.contains(note.id) else {
-            editor = nil
-            return
-        }
-        if let editor, editor.note.id == note.id { return }
+        let note = selected.flatMap { openPanelIDs.contains($0.id) ? nil : $0 }
+        if let editor, editor.note.id == note?.id { return }
+        keepIfUnsaved(editor)
+        editor = note.map { keptEditors.removeValue(forKey: $0.id) ?? makeEditor(for: $0) }
+    }
+
+    /// An editor about to be replaced stays when its text could not be saved.
+    private func keepIfUnsaved(_ editor: NoteEditorModel?) {
+        guard let editor, editor.hasUnsavedText,
+            loadFailed || notes.contains(where: { $0.id == editor.note.id })
+        else { return }
+        keptEditors[editor.note.id] = editor
+    }
+
+    private func makeEditor(for note: Note) -> NoteEditorModel {
         let created = NoteEditorModel(note: note, store: store)
         created.onColorChanged = { [weak self, weak created] in
             // The list shows the new colour at once; the store write follows the editor's.
@@ -343,6 +376,6 @@ public final class NotesAreaModel {
             self?.selectedID = nil
             self?.reload()
         }
-        editor = created
+        return created
     }
 }

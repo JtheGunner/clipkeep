@@ -136,6 +136,21 @@ final class NotePanelController: NSObject, NSWindowDelegate {
                 x: frame.origin.x, y: frame.origin.y, width: frame.width, height: frame.height))
     }
 
+    /// Closing a note whose text cannot be saved would lose that text, so it asks first.
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard editor.flushAndCheckForLoss() else { return true }
+        let alert = NSAlert()
+        alert.messageText = "Ungespeicherten Text verwerfen?"
+        alert.informativeText =
+            "Der Text dieser Notiz kann nicht gespeichert werden. Beim Schliessen gehen die Änderungen seit dem letzten Speichern verloren."
+        alert.addButton(withTitle: "Abbrechen")
+        alert.addButton(withTitle: "Verwerfen").hasDestructiveAction = true
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertSecondButtonReturn else { return false }
+        editor.discardUnsavedText()
+        return true
+    }
+
     /// The close button hides the note; it stays stored and is listed in the notes area.
     func windowWillClose(_ notification: Notification) {
         editor.close()
