@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640">
+  <title>ClipKnot link preview</title>
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#232a5c"/>
+      <stop offset="1" stop-color="#12163a"/>
+    </linearGradient>
+    <mask id="under-lower" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="#fff"/>
+      <path d="M430 516V672" stroke="#000" stroke-width="104"/>
+    </mask>
+    <mask id="under-upper" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="#fff"/>
+      <path d="M594 352V508" stroke="#000" stroke-width="104"/>
+    </mask>
+  </defs>
+  <rect width="1280" height="640" fill="url(#tile)"/>
+  <svg x="96" y="140" width="360" height="360" viewBox="232 232 560 560">
+  <path mask="url(#under-lower)" d="M366 258H486A108 108 0 0 1 594 366V486A108 108 0 0 1 486 594H366A108 108 0 0 1 258 486V366A108 108 0 0 1 366 258Z" fill="none" stroke="#f2f1ff" stroke-width="52"/>
+  <path mask="url(#under-upper)" d="M538 430H658A108 108 0 0 1 766 538V658A108 108 0 0 1 658 766H538A108 108 0 0 1 430 658V538A108 108 0 0 1 538 430Z" fill="none" stroke="#8f9bff" stroke-width="52"/>
+  </svg>
+  <g font-family="SF Pro Display, Helvetica Neue, Helvetica, Arial, sans-serif">
+    <text x="528" y="328" font-size="128" font-weight="600" fill="#f2f1ff">ClipKnot</text>
+    <text x="534" y="398" font-size="30" fill="#8f9bff">A private, local clipboard history for macOS</text>
+  </g>
+</svg>
