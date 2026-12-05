@@ -7,16 +7,17 @@ import Foundation
 extension SecretDetector {
     private static let wordPlaceholder = try! NSRegularExpression(
         pattern: #"^(?i:password|changeme|example|null|none|your_[a-z0-9_\-]*)"#)
-    /// `$NAME` in a single letter case (a mixed one reads like a password) or `$1`.
+    /// `$NAME` in a single letter case (a mixed one reads like a password) or `$1`. Docker
+    /// Compose and Makefiles write `$$NAME` for a variable the shell reads later.
     private static let variablePlaceholder = try! NSRegularExpression(
-        pattern: #"^\$(?:[A-Z_][A-Z0-9_]*|[a-z_][a-z0-9_]*|[0-9]{1,2})"#)
+        pattern: #"^\$(?:\$?+(?:[A-Z_][A-Z0-9_]*|[a-z_][a-z0-9_]*)|[0-9]{1,2})"#)
     /// `{name}`, `%s`, `%(name)s`, `#{…}` and `\(…)`.
     private static let templateMarker = try! NSRegularExpression(
         pattern: #"^(?:\{[A-Za-z0-9_.]{0,64}+\}|%(?:\([A-Za-z0-9_.]{1,64}+\))?[sd]"#
             + #"|#\{[^{}]{0,128}+\}|\\\([^()]{0,128}+(?:\([^()]{0,128}+\)[^()]{0,64}+)?\))"#)
     /// A path below a variable: `${HOME}/.aws/credentials`, `$(pwd)/token`.
     private static let variablePath = try! NSRegularExpression(
-        pattern: #"^\$(?:\{[^{}]{0,128}+\}|\([^()]{0,128}+\)"#
+        pattern: #"^\$\$?+(?:\{[^{}]{0,128}+\}|\([^()]{0,128}+\)"#
             + #"|[A-Z_][A-Z0-9_]*+|[a-z_][a-z0-9_]*+)/"#)
     /// A member or element of something: `a.b?.c`, `a[i]`, `a!.b`.
     private static let memberAccess = try! NSRegularExpression(
@@ -44,8 +45,17 @@ extension SecretDetector {
             + #"(?=[A-Z]|[_.][A-Za-z])[A-Za-z0-9_.]*+[?!]*+[,;:)\]}]*+$"#)
     /// A variable, substitution or placeholder inside a value.
     private static let reference = try! NSRegularExpression(
-        pattern: #"\$\{[^{}]{0,128}+\}|\$\([^()]{0,128}+\)|\{\{[^{}]{0,128}+\}\}|<[^<>]{0,128}+>"#
-            + #"|\$(?:[A-Z_][A-Z0-9_]*+|[a-z_][a-z0-9_]*+)(?![A-Za-z0-9_])"#)
+        pattern:
+            #"\$\$?+\{[^{}]{0,128}+\}|\$\([^()]{0,128}+\)|\{\{[^{}]{0,128}+\}\}|<[^<>]{0,128}+>"#
+            + #"|\$\$?+(?:[A-Z_][A-Z0-9_]*+|[a-z_][a-z0-9_]*+)(?![A-Za-z0-9_])"#)
+    /// A word of a phrase that only stands for a value: `%d`, `%1$s`, `%(user)s`, `$DB_USER:`,
+    /// `{0}`.
+    private static let slotWord = try! NSRegularExpression(
+        pattern: #"^[(\["'`]*+(?:%(?:[0-9]{1,2}\$|\([A-Za-z0-9_.]{1,64}+\))?+[-+#0-9.]{0,8}+"#
+            + #"(?:l{0,2}+[A-Za-z]|@)"#
+            + #"|\$(?:\$?+(?:\{[^{}]{0,128}+\}|[A-Z_][A-Z0-9_]*+|[a-z_][a-z0-9_]*+)|[0-9]{1,2})"#
+            + #"|\{\{?+[A-Za-z0-9_.]{0,64}+\}\}?+|#\{[^{}]{0,128}+\}|\\\([^()]{0,128}+\))"#
+            + #"[.,;:!?)\]}>"'`\\…]*+$"#)
     /// A call on something: `.name(`.
     private static let memberCall = try! NSRegularExpression(
         pattern: #"\.[A-Za-z_][A-Za-z0-9_]{0,128}+\("#)
@@ -63,7 +73,7 @@ extension SecretDetector {
     /// A rest behind a bracket placeholder that starts like this is the code around it.
     private static let restStarts: Set<Character> = ["&", "|", "<", ">", ")", "]", "}"]
     private static let brackets: [(open: String, close: Character, nesting: Character?)] = [
-        ("${", "}", "{"), ("$(", ")", "("), ("{{", "}", "{"), ("<", ">", nil),
+        ("${", "}", "{"), ("$${", "}", "{"), ("$(", ")", "("), ("{{", "}", "{"), ("<", ">", nil),
     ]
     /// How far a placeholder with spaces in it is followed on its line.
     private static let openPlaceholderReach = 256
@@ -251,8 +261,8 @@ extension SecretDetector {
     static func isComposedOfReferences(_ value: Substring) -> Bool {
         guard let first = value.first, "$<{".contains(first) else { return false }
         let text = String(value)
-        // `$ecure$ystem` is a word, not two variables.
-        if text.range(of: #"\$[A-Za-z0-9_]+\$[A-Za-z_]"#, options: .regularExpression) != nil {
+        // `$ecure$ystem` and `$$ecure$$ystem` are words, not two variables.
+        if text.range(of: #"\$[A-Za-z0-9_]+\$\$?[A-Za-z_]"#, options: .regularExpression) != nil {
             return false
         }
         let between = reference.stringByReplacingMatches(
@@ -267,6 +277,7 @@ extension SecretDetector {
             !isMarkup(value)
         else { return false }
         return value.split(whereSeparator: \.isWhitespace).contains { word in
+            if rest(of: String(word), behind: slotWord) != nil { return false }
             let trimmed = word.reversed().drop { trailingPunctuation.contains($0) }
             return trimmed.contains(where: \.isLetter)
                 && trimmed.contains { $0.isNumber || "!@#$%^&*+=~".contains($0) }

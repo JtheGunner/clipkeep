@@ -106,7 +106,7 @@ private let keyForms: [Form] = [
     Form("password: \"", Fake.phrase, "\""),
     Form("PASSWORD='", "abc " + "defgh1234", "'"),
     Form("{\"password\": \"", "my pass " + "w0rd!x", "\"}"),
-    Form("password = \"", "open " + "$esame now", "\""),
+    Form("password = \"", "open " + "se$ame now", "\""),
     Form("\"Authorization\": \"Bearer ", "abc " + Fake.mixed, "\""),
     Form("password: ", "password" + "1234X"),
     Form("password: ", "null" + "X9!abcd"),
@@ -353,6 +353,7 @@ private let chainShapedForms: [Form] = [
     Form("password: ", "iloveyou." + "Mom!"),
     Form("password: ", "correct.Horse." + "battery!"),
     Form("password: ", "$ecure" + "$ystem1"),
+    Form("password: ", "$$ecure" + "$$ystem1"),
     Form("password: ", "{}!}" + "Ab3xyz9"),
     Form("password: ", "%d|" + "Ab3xyz9q"),
 ]

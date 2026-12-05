@@ -298,10 +298,43 @@ private let markupAndMembers = [
     "token = parts[1].token",
 ]
 
+/// Docker Compose and Makefiles write `$$` for a `$` the shell reads later.
+private let escapedReferences = [
+    "mysqladmin ping -p$$MYSQL_ROOT_PASSWORD",
+    "test: mysqladmin ping -h localhost -p\"$$MYSQL_ROOT_PASSWORD\"",
+    "curl -u elastic:$${ELASTIC_PASSWORD} http://localhost:9200",
+    "curl -u \"elastic:$$ELASTIC_PASSWORD\" http://localhost:9200",
+    "DATABASE_URL=postgres://app:$${DB_PASS}@db",
+    "redis-cli -u redis://:$$REDIS_PASSWORD@cache",
+    "sshpass -p $${SSH_PASS} ssh host",
+    "PASSWORD=$$DB_PASSWORD",
+    "PASSWORD=$${DB_USER}:$${DB_PASS}",
+]
+
+private let formatPlaceholdersInPhrases = [
+    "\"password_length\": \"Mindestens %d Zeichen\"",
+    "\"passwordHint\" = \"At least %1$s characters\";",
+    "PASSWORD_PROMPT=\"Password for $DB_USER: \"",
+    "Authorization: \"ApiKey $API_KEY\"",
+    "\"password_prompt\": \"Password for %(user)s:\"",
+    "\"token_expired\": \"Token expires in {0} days\"",
+    "\"passwordFor\" = \"Password for %@:\";",
+    "password_label: \"Password for {{ user }} ({name})\"",
+    "SECRET_MESSAGE=\"Using ${SECRET_NAME}, from $$NAMESPACE.\"",
+]
+
+private let variablePorts = [
+    "docker run -d --name mysql -p\"${DB_PORT}:3306\" mysql:8",
+    "docker run -d --name mysql -p$PORT:3306 mysql:8",
+    "docker run --name mysql -p3306:${CONTAINER_PORT} mysql:8",
+    "docker run --name mariadb -p\"127.0.0.1:${DB_PORT:-3306}:3306\" mariadb",
+    "docker run --name mysql -p$$DB_PORT:3306/tcp mysql",
+]
+
 private let ordinaryLines = [
     javaScript, goAndRust, swiftAndCSharp, pythonAndRuby, shellAndConfiguration, helpAndProse,
     namesAndReferences, moreCode, commandsAndURLs, frameworks, operations, nearPositions,
-    markupAndMembers,
+    markupAndMembers, escapedReferences, formatPlaceholdersInPhrases, variablePorts,
 ].flatMap { $0 }
 
 @Suite struct SecretDetectorCorpusTests {
