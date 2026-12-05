@@ -12,6 +12,7 @@ public struct SnippetAnonymizer: Sendable {
         pattern: #"^(?:[A-Z][A-Z0-9_]{0,63}|[a-z][a-z0-9]{0,31}(?:_[a-z0-9]{1,31}){0,7})$"#)
     /// The part after `NAME=` must be long enough to be the secret itself.
     private static let minimumAssignedValueLength = 16
+    private static let maximumPasses = 8
 
     private let detector: SecretDetector
 
@@ -22,6 +23,23 @@ public struct SnippetAnonymizer: Sendable {
     /// Replaces the detector's matches and the whole value behind every credential keyword, so no
     /// part of a recognised secret stays readable. Anonymising the result again changes nothing.
     public func anonymize(_ text: String) -> String {
+        Self.settled(text, by: redacted)
+    }
+
+    /// A redaction can make what is left read as a secret, for example by removing the
+    /// parenthesis that made a value look like a call. So the pass repeats until it changes
+    /// nothing; the limit only bounds the work on contrived text.
+    private static func settled(_ text: String, by pass: (String) -> String) -> String {
+        var current = text
+        for _ in 0..<maximumPasses {
+            let next = pass(current)
+            if next == current { break }
+            current = next
+        }
+        return current
+    }
+
+    private func redacted(_ text: String) -> String {
         let matches = detector.detect(in: text).map {
             Redaction(
                 range: Self.redactedRange(of: $0, in: text),
@@ -42,11 +60,13 @@ public struct SnippetAnonymizer: Sendable {
     public func removingRemainders(
         from text: String, ignoringPlaceholderCase: Bool = false
     ) -> String {
-        let scan = AssignedValueScanner(
-            text: text, detector: detector, remaindersOnly: true,
-            ignoringPlaceholderCase: ignoringPlaceholderCase
-        ).scan()
-        return Self.applying(scan.values.map(Redaction.init), to: text)
+        Self.settled(text) { current in
+            let scan = AssignedValueScanner(
+                text: current, detector: detector, remaindersOnly: true,
+                ignoringPlaceholderCase: ignoringPlaceholderCase
+            ).scan()
+            return Self.applying(scan.values.map(Redaction.init), to: current)
+        }
     }
 
     private struct Redaction {
@@ -54,8 +74,7 @@ public struct SnippetAnonymizer: Sendable {
         /// The specific placeholder of a detector match; nil for an assigned value.
         let placeholder: String?
         var isKeyValue = false
-        /// Written after the placeholder: the closing quote when text appended to it is redacted.
-        var suffix = ""
+        var closing: AssignedValueScanner.ClosingQuote?
 
         init(range: Range<String.Index>, placeholder: String, isKeyValue: Bool) {
             self.range = range
@@ -66,7 +85,7 @@ public struct SnippetAnonymizer: Sendable {
         init(_ value: AssignedValueScanner.Value) {
             range = value.range
             placeholder = nil
-            suffix = value.closingQuote
+            closing = value.closing
         }
     }
 
@@ -106,14 +125,15 @@ public struct SnippetAnonymizer: Sendable {
             let union = ordered[first].range.lowerBound..<upperBound
             let overlapping = ordered[first..<index]
             let covering = overlapping.first { $0.placeholder != nil && $0.range == union }
-            let appended = overlapping.first {
-                !$0.suffix.isEmpty && $0.range.upperBound == upperBound
-            }
-            let replacement =
-                (covering?.placeholder ?? placeholder(for: .keyValueSecret))
-                + (appended?.suffix ?? "")
+            let replacement = covering?.placeholder ?? placeholder(for: .keyValueSecret)
             result.append(contentsOf: scalars[cursor..<union.lowerBound])
             result.append(contentsOf: replacement.unicodeScalars)
+            // A closing quote the redaction takes is written again for its opening quote.
+            if let closing = overlapping.lazy.compactMap(\.closing).first,
+                closing.index < upperBound
+            {
+                result.append(closing.quote)
+            }
             cursor = upperBound
         }
         result.append(contentsOf: scalars[cursor...])

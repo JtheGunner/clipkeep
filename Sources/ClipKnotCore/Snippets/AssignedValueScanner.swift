@@ -14,8 +14,15 @@ import Foundation
 struct AssignedValueScanner {
     struct Value {
         let range: Range<String.Index>
-        /// The quote to write after the placeholder, when `range` takes the closing quote with it.
-        let closingQuote: String
+        /// The closing quote of a quoted value whose opening quote stays in the text.
+        var closing: ClosingQuote?
+    }
+
+    /// A redaction that reaches past `index` takes this quote with it, so it has to be written
+    /// again behind the placeholder: otherwise the opening quote would pair with a later one.
+    struct ClosingQuote {
+        let index: String.Index
+        let quote: Unicode.Scalar
     }
 
     struct Result {
@@ -53,6 +60,24 @@ struct AssignedValueScanner {
     private var redactedUpTo: String.Index
     /// From these positions on there is no closing quote, so it is not searched for again.
     private var unterminatedFrom: [Scalar: String.Index] = [:]
+    /// The closing quote of the value the current redaction began with.
+    private var redactedClosing: ClosingQuote?
+    /// The quote written again behind the placeholder, not yet read.
+    private var pendingQuote: Scalar?
+    /// Where searched words end, by the string that is open, as it decides that. Values of
+    /// overlapping keys end at the same place, which is then not searched for again.
+    private var wordRuns: [Unicode.Scalar?: Run] = [:]
+    private var lineRun: Run?
+
+    /// A search from anywhere between `from` and `end` ends at `end`.
+    private struct Run {
+        let from: String.Index
+        let end: String.Index
+
+        func covers(_ index: String.Index) -> Bool {
+            from <= index && index < end
+        }
+    }
 
     init(
         text: String, detector: SecretDetector, matchedRanges: [Range<String.Index>] = [],
@@ -71,22 +96,23 @@ struct AssignedValueScanner {
     consuming func scan() -> Result {
         let whole = NSRange(text.startIndex..., in: text)
         for match in Self.assignment.matches(in: text, range: whole) {
-            guard let key = Range(match.range, in: text), key.lowerBound >= redactedUpTo,
-                key.upperBound >= quoteCursor
-            else { continue }
+            guard let key = Range(match.range, in: text) else { continue }
             examine(key: key)
         }
         return result
     }
 
+    /// Every key is examined, also one inside an earlier value: its own value may reach further.
     private mutating func examine(key: Range<String.Index>) {
         advanceQuoteState(to: key.upperBound)
         var start = key.upperBound
+        var quoteIndex = start
         var quote = quoteScalar(at: start)
         if quote != nil { start = after(start) }
         start = skippingScheme(from: start)
         if quote == nil, let inner = quoteScalar(at: start) {
             quote = inner
+            quoteIndex = start
             start = after(start)
         }
         guard let quote else {
@@ -97,20 +123,34 @@ struct AssignedValueScanner {
         if quote == openQuote, endsString(at: start) { return }
         // The same for a quote inside a string: `grep 'password="' file`.
         if isOpenStringEnd(at: start) { return }
-        examineQuoted(quote, from: start)
+        examineQuoted(quote, at: quoteIndex, from: start)
     }
 
     // MARK: - Quoted values
 
-    private mutating func examineQuoted(_ quote: Scalar, from start: String.Index) {
+    private mutating func examineQuoted(
+        _ quote: Scalar, at quoteIndex: String.Index, from start: String.Index
+    ) {
         let placeholderEnd = placeholderEnd(at: start)
         guard placeholderEnd != nil || !remaindersOnly else { return }
         let closing = closingQuote(quote, from: start)
         let end = closing ?? lineEnd(from: start)
+        // An earlier redaction already takes the opening quote. This value then goes with its
+        // closing quote, as nothing is left for that quote to close, and with the rest of the
+        // word, which belongs to the earlier value.
+        let isSwallowed = quoteIndex < redactedUpTo
+        let appendedEnd =
+            isSwallowed
+            ? closing.map { wordEnd(from: after($0)) }
+            : closing.flatMap { self.appendedEnd(behind: $0) }
+        let valueEnd = appendedEnd ?? end
+        guard valueEnd > redactedUpTo else { return }
+        let redaction = Value(
+            range: start..<valueEnd,
+            closing: isSwallowed ? nil : closing.map { ClosingQuote(index: $0, quote: quote) })
         if let placeholderEnd {
-            let appendedEnd = closing.flatMap { self.appendedEnd(behind: $0) }
             if hasRemainder(behind: placeholderEnd, upTo: end, appendedEnd: appendedEnd) {
-                redact(from: start, to: end, appendedEnd: appendedEnd, quote: quote)
+                add(redaction)
             }
             return
         }
@@ -121,15 +161,15 @@ struct AssignedValueScanner {
             result.allowedValues.append(start..<end)
             return
         }
+        // A string the earlier redaction would cut in two is redacted whatever it looks like.
         guard
-            looksLikeFragment(fragment)
+            isSwallowed && !isSeparator(at: start)
+                || looksLikeFragment(fragment)
                 || (content.unicodeScalars.count >= SecretDetector.minimumValueLength
                     && SecretDetector.looksLikeSecretValue(content))
                 || isMatched(from: start, to: end)
         else { return }
-        // Read only now: appended text may reach far, and a value that stays is not redacted.
-        let appendedEnd = closing.flatMap { self.appendedEnd(behind: $0) }
-        redact(from: start, to: end, appendedEnd: appendedEnd, quote: quote)
+        add(redaction)
     }
 
     private func hasRemainder(
@@ -146,30 +186,40 @@ struct AssignedValueScanner {
         }
     }
 
-    private mutating func redact(
-        from start: String.Index, to end: String.Index, appendedEnd: String.Index?, quote: Scalar
-    ) {
-        add(
-            start..<(appendedEnd ?? end),
-            closingQuote: appendedEnd == nil ? "" : String(Character(quote)))
-    }
-
-    private func lineEnd(from start: String.Index) -> String.Index {
+    private mutating func lineEnd(from start: String.Index) -> String.Index {
+        if let lineRun, lineRun.covers(start) { return lineRun.end }
         var end = start
         while end < scalars.endIndex, !isLineBreak(scalars[end]) { end = after(end) }
+        lineRun = Run(from: start, end: end)
         return end
     }
 
     /// The end of the text appended behind the closing quote; nil when there is none.
-    private func appendedEnd(behind closing: String.Index) -> String.Index? {
-        var end = after(closing)
-        guard !isSeparator(at: end), !isOpenStringEnd(at: end) else { return nil }
-        while end < scalars.endIndex, !scalars[end].properties.isWhitespace,
-            !isOpenStringEnd(at: end)
+    private mutating func appendedEnd(behind closing: String.Index) -> String.Index? {
+        let start = after(closing)
+        guard !isSeparator(at: start), !isOpenStringEnd(at: start) else { return nil }
+        return wordEnd(from: start)
+    }
+
+    /// The next whitespace, or the end of the string that is open. A backslash keeps the quote
+    /// behind it from ending that string.
+    private mutating func wordEnd(from start: String.Index) -> String.Index {
+        if let run = wordRuns[openQuote], run.covers(start) { return run.end }
+        var index = start
+        while index < scalars.endIndex, !scalars[index].properties.isWhitespace,
+            !isOpenStringEnd(at: index)
         {
-            end = after(end)
+            let next = after(index)
+            if scalars[index] == "\\", next < scalars.endIndex,
+                !scalars[next].properties.isWhitespace
+            {
+                index = after(next)
+            } else {
+                index = next
+            }
         }
-        return end
+        wordRuns[openQuote] = Run(from: start, end: index)
+        return index
     }
 
     private mutating func closingQuote(_ quote: Scalar, from start: String.Index) -> String.Index? {
@@ -205,12 +255,13 @@ struct AssignedValueScanner {
     private mutating func examineUnquoted(key: Range<String.Index>, from start: String.Index) {
         if let placeholderEnd = placeholderEnd(at: start) {
             let end = unquotedEnd(key: key, from: start)
-            guard placeholderEnd < end,
+            guard end > redactedUpTo, placeholderEnd < end,
                 !scalars[placeholderEnd..<end].allSatisfy({
                     Self.punctuation.contains($0) || $0.properties.isWhitespace
                 })
             else { return }
-            add(start..<end, closingQuote: "")
+            let cutEnd = cutStringEnd(at: placeholderEnd, beyond: end) ?? end
+            add(Value(range: start..<cutEnd))
             return
         }
         guard !remaindersOnly else { return }
@@ -224,30 +275,32 @@ struct AssignedValueScanner {
                 || isMatched(from: start, to: fragmentEnd)
         else { return }
         let end = unquotedEnd(key: key, from: start)
-        guard start < end else { return }
+        guard start < end, end > redactedUpTo else { return }
         if isFragmentAllowed || detector.isAllowed(text[start..<end]) {
             result.allowedValues.append(start..<end)
             return
         }
-        add(start..<end, closingQuote: "")
+        add(Value(range: start..<end))
     }
 
-    private func unquotedEnd(key: Range<String.Index>, from start: String.Index) -> String.Index {
-        if takesRestOfLine(key: key) { return restOfLineEnd(from: start) }
-        var index = start
-        while index < scalars.endIndex, !scalars[index].properties.isWhitespace,
-            !isOpenStringEnd(at: index)
-        {
-            let next = after(index)
-            if scalars[index] == "\\", next < scalars.endIndex,
-                !scalars[next].properties.isWhitespace
-            {
-                index = after(next)
-            } else {
-                index = next
-            }
-        }
-        return index
+    /// An earlier version could replace a value up to a quote that opens a further string, such
+    /// as the one of the next key in `a|token="x y"`. When the string behind a placeholder reaches
+    /// past the word on the same line, the remainder ends with it.
+    private mutating func cutStringEnd(
+        at placeholderEnd: String.Index, beyond end: String.Index
+    ) -> String.Index? {
+        guard let quote = quoteScalar(at: placeholderEnd), quote != openQuote,
+            !isSeparator(at: after(placeholderEnd)),
+            let closing = closingQuote(quote, from: after(placeholderEnd)), closing >= end,
+            !scalars[end..<closing].contains(where: isLineBreak)
+        else { return nil }
+        return wordEnd(from: after(closing))
+    }
+
+    private mutating func unquotedEnd(
+        key: Range<String.Index>, from start: String.Index
+    ) -> String.Index {
+        takesRestOfLine(key: key) ? restOfLineEnd(from: start) : wordEnd(from: start)
     }
 
     /// Whether the key stands at the start of its line (only indentation or `- ` before it) and
@@ -336,14 +389,27 @@ struct AssignedValueScanner {
 
     // MARK: - Reading
 
-    private mutating func add(_ range: Range<String.Index>, closingQuote: String) {
-        result.values.append(Value(range: range, closingQuote: closingQuote))
-        redactedUpTo = range.upperBound
-        // What is redacted does not open or close a string for the keys behind it.
-        quoteCursor = range.upperBound
+    /// Records a value that reaches beyond every earlier one. The quote state then follows the
+    /// text as it reads after redacting: what stands before the value (its opening quote
+    /// included) is read, the value itself is not, and reading goes on behind it. So its closing
+    /// quote closes the string instead of opening one.
+    private mutating func add(_ value: Value) {
+        advanceQuoteState(to: value.range.lowerBound)
+        // A value starting further on begins a redaction of its own.
+        if value.range.lowerBound >= redactedUpTo { redactedClosing = value.closing }
+        result.values.append(value)
+        redactedUpTo = value.range.upperBound
+        quoteCursor = max(quoteCursor, redactedUpTo)
+        pendingQuote = redactedClosing.flatMap { redactedUpTo > $0.index ? $0.quote : nil }
     }
 
     private mutating func advanceQuoteState(to end: String.Index) {
+        // Keys inside a redacted value see the string it stands in. The quote written behind the
+        // placeholder counts only for what follows the value.
+        if let quote = pendingQuote, end > redactedUpTo {
+            openQuote = openQuote == quote ? nil : openQuote ?? quote
+            pendingQuote = nil
+        }
         while quoteCursor < end {
             let scalar = scalars[quoteCursor]
             let next = after(quoteCursor)
@@ -361,11 +427,17 @@ struct AssignedValueScanner {
         }
     }
 
-    /// A quote right after a letter or digit is an apostrophe (`don't`), not the start of a string.
+    /// A quote right after a letter or digit is an apostrophe (`don't`), not the start of a
+    /// string. So is one right after a placeholder, which stands for such text: anonymising again
+    /// then reads the line as the first time.
     private func opensString(at index: String.Index) -> Bool {
         guard index > scalars.startIndex else { return true }
         let previous = scalars[scalars.index(before: index)]
-        return !(previous.properties.isAlphabetic || ("0"..."9").contains(previous))
+        if previous.properties.isAlphabetic || ("0"..."9").contains(previous) { return false }
+        return previous != ">"
+            || !Self.placeholders.contains {
+                scalars[..<index].suffix($0.unicodeScalars.count).elementsEqual($0.unicodeScalars)
+            }
     }
 
     private func skippingScheme(from start: String.Index) -> String.Index {
