@@ -51,6 +51,18 @@ import Testing
             }
         }
 
+        /// `count` copies yesterday around noon, a second apart, so all of them share one day.
+        /// The oldest one is a repository link.
+        func copyOneDay(_ count: Int) throws {
+            let noon = Calendar.current.startOfDay(for: Date()).addingTimeInterval(-12 * 3_600)
+            for index in 0..<count {
+                try store.record(
+                    text: index == 0
+                        ? "https://github.com/groue/GRDB.swift" : "entry number \(index)",
+                    copiedAt: noon.addingTimeInterval(Double(index)), context: CopyContext())
+            }
+        }
+
     }
 
     // MARK: - Day filter and grouping
@@ -1121,5 +1133,111 @@ import Testing
         fixture.model.open()
         fixture.model.loadMoreEntries()
         #expect(fixture.model.rows.count == 2)
+    }
+
+    // MARK: - Refreshing a list of several pages
+
+    @Test func aRefreshKeepsTheLoadedPagesAndTheSelectionBeyondTheFirstPage() throws {
+        let fixture = try Fixture()
+        try fixture.copyOneDay(450)
+        fixture.model.open()
+        fixture.model.loadMoreEntries()
+        fixture.model.loadMoreEntries()
+        let selected = try #require(fixture.model.rows.dropFirst(300).first)
+        fixture.model.selectRow(selected.id)
+        let detail = try #require(fixture.model.detail)
+
+        try fixture.copy(["fresh"])
+        #expect(fixture.model.refreshIfChanged())
+
+        #expect(fixture.model.rows.count == 451)
+        #expect(fixture.model.searchRowLimit == 600)
+        #expect(fixture.model.entriesExhausted)
+        #expect(fixture.model.selectedRowID == selected.id + 1)
+        #expect(fixture.model.selectedRow?.row.contentID == selected.row.contentID)
+        #expect(fixture.model.detail?.contentID == detail.contentID)
+        #expect(fixture.model.detail?.text == detail.text)
+        // Rows past the first page still carry their entity.
+        #expect(fixture.model.rows.last?.row.entity?.kindName == "Repo")
+    }
+
+    @Test func aSelectionThatSlidesPastTheLoadedPagesStaysAndPagingGoesOn() throws {
+        let fixture = try Fixture()
+        try fixture.copyOneDay(450)
+        fixture.model.open()
+        fixture.model.loadMoreEntries()
+        #expect(fixture.model.rows.count == 400)
+        let selected = try #require(fixture.model.rows.last)
+        fixture.model.selectRow(selected.id)
+
+        try fixture.copy(["fresh"])
+        #expect(fixture.model.refreshIfChanged())
+
+        #expect(fixture.model.selectedRowID == selected.id + 1)
+        #expect(fixture.model.selectedRow?.row.contentID == selected.row.contentID)
+        #expect(fixture.model.detail?.contentID == selected.row.contentID)
+        fixture.model.loadMoreEntries()
+        #expect(fixture.model.entriesExhausted)
+        #expect(fixture.model.rows.map(\.id) == Array(0..<451))
+        #expect(Set(fixture.model.rows.map(\.row.contentID)).count == 451)
+    }
+
+    @Test func refreshingASearchKeepsTheLoadedHitsAndTheSelection() throws {
+        let fixture = try Fixture()
+        try fixture.copyOneDay(250)
+        fixture.model.open()
+        fixture.model.setQuery("entry")
+        fixture.model.loadMoreEntries()
+        #expect(fixture.model.rows.count == 249)
+        let before = fixture.model.rows
+        let selected = try #require(before.dropFirst(220).first)
+        fixture.model.selectRow(selected.id)
+
+        fixture.model.refreshKeepingView()
+
+        #expect(fixture.model.rows == before)
+        #expect(fixture.model.selectedRowID == selected.id)
+        #expect(fixture.model.detail?.contentID == selected.row.contentID)
+    }
+
+    @Test func aNewSearchOrFilterStartsAtTheFirstPageAfterARefresh() throws {
+        let fixture = try Fixture()
+        try fixture.copyOneDay(450)
+        fixture.model.open()
+        let day = try #require(fixture.model.dayChoices.first).day
+        let reloads: [() -> Void] = [
+            { fixture.model.setQuery("entry") },
+            { fixture.model.setDayFilter(day) },
+            { fixture.model.open() },
+        ]
+        for reload in reloads {
+            fixture.model.loadMoreEntries()
+            fixture.model.refreshKeepingView()
+            #expect(fixture.model.rows.count == 400)
+            reload()
+            #expect(fixture.model.rows.count == 200)
+            #expect(fixture.model.searchRowLimit == 200)
+            #expect(!fixture.model.entriesExhausted)
+        }
+    }
+
+    @Test func aSelectedEntryDeletedElsewhereClearsTheSelectionAndKeepsThePages() throws {
+        let fixture = try Fixture()
+        try fixture.copyOneDay(450)
+        fixture.model.open()
+        fixture.model.loadMoreEntries()
+        let selected = try #require(fixture.model.rows.dropFirst(300).first)
+        fixture.model.selectRow(selected.id)
+
+        #expect(
+            try ItemActions(database: fixture.database).delete(contentID: selected.row.contentID))
+        #expect(fixture.model.refreshIfChanged())
+
+        #expect(fixture.model.rows.count == 400)
+        #expect(fixture.model.searchRowLimit == 400)
+        #expect(!fixture.model.entriesExhausted)
+        #expect(!fixture.model.rows.contains { $0.row.contentID == selected.row.contentID })
+        #expect(fixture.model.selectedRowID == nil)
+        #expect(fixture.model.detail == nil)
     }
 }
