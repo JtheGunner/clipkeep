@@ -88,11 +88,11 @@ struct SnippetsAreaView: View {
     /// The snippet and variant whose text is shown.
     private struct EditTarget: Equatable {
         let snippetID: Int64?
-        let variantIndex: Int
+        let variantID: Int64?
     }
 
     private var currentTarget: EditTarget {
-        EditTarget(snippetID: model.selectedID, variantIndex: model.variantIndex)
+        EditTarget(snippetID: model.selectedID, variantID: model.selectedVariantID)
     }
 
     private func startEditing() {
@@ -108,7 +108,7 @@ struct SnippetsAreaView: View {
     }
 
     private func saveEdit() {
-        if let reason = model.saveEditedText(editDraft) {
+        if let reason = model.saveEditedText(editDraft, ofVariant: editTarget?.variantID) {
             editError = reason
         } else {
             stopEditing()
@@ -264,9 +264,9 @@ struct SnippetsAreaView: View {
                 SyntaxStatusView(check: model.syntaxCheck)
                 Spacer()
                 if model.variants.count > 1 {
-                    Picker("Variante", selection: $model.variantIndex) {
-                        ForEach(model.variants.indices, id: \.self) {
-                            Text(model.variantTitle(at: $0)).tag($0)
+                    Picker("Variante", selection: $model.selectedVariantID) {
+                        ForEach(Array(model.variants.enumerated()), id: \.element.id) {
+                            Text(model.variantTitle(at: $0.offset)).tag(Int64?.some($0.element.id))
                         }
                     }
                     .labelsHidden()
