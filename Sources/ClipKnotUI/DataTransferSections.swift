@@ -56,6 +56,9 @@ struct DataTransferSections: View {
             .fileImporter(isPresented: $choosesBackup, allowedContentTypes: [.data]) {
                 if case .success(let url) = $0 { model.importBackup(url) }
             }
+            .importRetentionDialog(
+                model.retentionPrompt, confirm: model.confirmExpiringImport,
+                cancel: model.cancelExpiringImport)
         }
     }
 }

@@ -55,7 +55,7 @@ struct ImportSections: View {
                 Button(model.phase == .idle ? "Datei wählen …" : "Andere Datei …") {
                     choosesFile = true
                 }
-                .disabled(model.phase == .importing || model.phase == .reading)
+                .disabled([.reading, .confirming, .importing].contains(model.phase))
             }
         }
     }
@@ -81,6 +81,13 @@ struct ImportSections: View {
             if model.phase == .importing || model.progress > 0 {
                 ProgressView(value: model.progress)
             }
+            if model.phase == .confirming {
+                ProgressView().controlSize(.small)
+            }
+            if !model.retentionError.isEmpty {
+                ToneLabel(tone: .failure, text: model.retentionError, font: AreaFont.note)
+                    .textSelection(.enabled)
+            }
             HStack {
                 Spacer()
                 if model.phase == .importing {
@@ -89,10 +96,13 @@ struct ImportSections: View {
                     Button("Schliessen") { model.reset() }
                     Button("Importieren") { model.startImport() }
                         .keyboardShortcut(.defaultAction)
-                        .disabled(!model.canImport)
+                        .disabled(!model.canImport || model.phase != .ready)
                 }
             }
         }
+        .importRetentionDialog(
+            model.retentionPrompt, confirm: model.confirmExpiringImport,
+            cancel: model.cancelExpiringImport)
     }
 
     // MARK: - Imports

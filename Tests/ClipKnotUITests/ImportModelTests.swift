@@ -26,7 +26,7 @@ import Testing
             try Schema.migrator.migrate(database)
             model = ImportModel(
                 importer: TextImporter(database: database, secretSink: DroppingSink()),
-                remover: ImportRemover(database: database))
+                remover: ImportRemover(database: database), retention: ClipboardRetention())
         }
 
         func file(_ name: String, _ text: String) throws -> URL {
