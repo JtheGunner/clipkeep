@@ -11,8 +11,9 @@ public struct ImportedSource: Sendable, Equatable {
 
 /// Takes back a text import. An import tags its copies with the import source and the file name;
 /// removing it hides the entries that came only from that file. An entry that also exists from
-/// a live copy or another import stays. Hidden entries are purged by the usual upkeep after the
-/// undo window, and `restore` brings them back before that.
+/// a live copy (with or without app context) or another import stays. Hidden entries are purged
+/// by the usual upkeep after the undo window; before that, `restore` or importing a file that
+/// holds them brings them back.
 public struct ImportRemover: Sendable {
     private let database: Database
 
@@ -73,13 +74,14 @@ public struct ImportRemover: Sendable {
         }
     }
 
-    /// True for a content whose every copy came from the import of `title`.
+    /// True for a content whose every copy came from the import of `title`. `IS NOT` counts a
+    /// copy without app or window title as another source, where `!=` would yield NULL.
     private static func onlyFromImport(_ title: String) -> String {
         """
         NOT EXISTS (
             SELECT 1 FROM copy_events other
             WHERE other.content_id = c.id
-                AND NOT (other.app_bundle_id = ?1 AND other.window_title = \(title)))
+                AND (other.app_bundle_id IS NOT ?1 OR other.window_title IS NOT \(title)))
         """
     }
 }
