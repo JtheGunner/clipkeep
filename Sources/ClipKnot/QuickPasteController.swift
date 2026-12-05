@@ -23,8 +23,7 @@ final class QuickPasteController {
         customFilters: @escaping () -> [CustomFilter] = { [] }, pasteControl: PasteControl,
         loadImage: @escaping (Int64) throws -> PasteboardImage?,
         loadFlavours: @escaping (Int64) throws -> [String: Data],
-        coordinator: PasteCoordinator = PasteCoordinator(
-            writer: OwnCopyWriter(), system: SystemPaste())
+        coordinator: PasteCoordinator
     ) {
         self.source = source
         self.lastFilter = lastFilter

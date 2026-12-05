@@ -47,8 +47,18 @@ public protocol PasteSystem {
 
 /// Puts an entry on the pasteboard, returns the focus to the previous app and pastes it there.
 /// Without the Accessibility permission, or without a target, the entry is only copied.
+///
+/// Everything that pastes must share one instance: a paste that starts before an earlier one has
+/// restored takes over that one's backup instead of backing up the earlier paste's content.
 @MainActor
 public final class PasteCoordinator {
+    /// The backup a running paste still has to put back, and the change count of its own copy.
+    private struct PendingRestore {
+        let backup: ClipboardBackup
+        let changeCount: Int
+    }
+
+    private var pending: PendingRestore?
     private let writer: OwnCopyWriter
     private let system: any PasteSystem
     private let restoreDelay: Duration
@@ -78,7 +88,7 @@ public final class PasteCoordinator {
     public func paste(
         _ content: PasteContent, into target: PasteTarget?, restorePrevious: Bool
     ) async -> PasteOutcome {
-        let backup = restorePrevious ? writer.backup() : nil
+        let backup = restorePrevious ? backupOfPreviousContent() : nil
         let copied =
             switch content {
             case .text(let text): writer.copy(text)
@@ -87,6 +97,11 @@ public final class PasteCoordinator {
             }
         guard copied else { return .copyFailed }
         let ownChangeCount = writer.changeCount
+        // No suspension since the copy, so a following paste cannot miss this.
+        if let backup { pending = PendingRestore(backup: backup, changeCount: ownChangeCount) }
+        defer {
+            if pending?.changeCount == ownChangeCount { pending = nil }
+        }
         guard system.isAccessibilityGranted else { return .copiedOnly(.accessibilityMissing) }
         guard let target else { return .copiedOnly(.noTargetApp) }
         guard await system.activate(target) else { return .copiedOnly(.focusNotReturned) }
@@ -102,5 +117,12 @@ public final class PasteCoordinator {
             writer.restore(backup, ifChangeCountIs: ownChangeCount)
         }
         return .pasted
+    }
+
+    /// While the pasteboard still holds an earlier paste's copy, what was there before that paste;
+    /// otherwise what is on the pasteboard now.
+    private func backupOfPreviousContent() -> ClipboardBackup {
+        if let pending, pending.changeCount == writer.changeCount { return pending.backup }
+        return writer.backup()
     }
 }

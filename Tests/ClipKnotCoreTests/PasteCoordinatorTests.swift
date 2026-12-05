@@ -22,6 +22,30 @@ private final class FakePasteSystem: PasteSystem {
     }
 }
 
+/// A restore delay that lasts until the test ends it, so that pastes can overlap.
+@MainActor
+private final class ControlledSleep {
+    private var sleepers: [CheckedContinuation<Void, Never>] = []
+    private var started = 0
+
+    func sleep() async {
+        await withCheckedContinuation { continuation in
+            sleepers.append(continuation)
+            started += 1
+        }
+    }
+
+    /// Returns once this many delays have begun, counting the ended ones.
+    func waitUntilStarted(_ count: Int) async {
+        while started < count { await Task.yield() }
+    }
+
+    /// Ends the delay that has been running longest.
+    func wakeOldest() {
+        sleepers.removeFirst().resume()
+    }
+}
+
 @MainActor
 @Suite struct PasteCoordinatorTests {
     private let target = PasteTarget(processID: 42, bundleID: "com.example.editor")
@@ -142,6 +166,122 @@ private final class FakePasteSystem: PasteSystem {
         await coordinator.paste("hello", into: target, restorePrevious: true)
 
         #expect(pasteboard.string(forType: .string) == "copied meanwhile")
+    }
+
+    private func copy(_ text: String, to pasteboard: NSPasteboard) {
+        pasteboard.declareTypes([.string], owner: nil)
+        pasteboard.setString(text, forType: .string)
+    }
+
+    private func copyConcealed(_ text: String, to pasteboard: NSPasteboard) {
+        let concealed = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
+        pasteboard.declareTypes([.string, concealed], owner: nil)
+        pasteboard.setData(Data(), forType: concealed)
+        pasteboard.setString(text, forType: .string)
+    }
+
+    /// Runs a second paste while the first one waits to restore, then ends both delays in order.
+    /// Returns what the pasteboard held between the two ends.
+    @discardableResult
+    private func overlapTwoPastes(
+        on pasteboard: NSPasteboard, betweenPastes: () -> Void = {}
+    ) async -> String? {
+        let delay = ControlledSleep()
+        let coordinator = PasteCoordinator(
+            writer: OwnCopyWriter(pasteboard: pasteboard), system: FakePasteSystem(),
+            sleep: { _ in await delay.sleep() })
+
+        let first = Task {
+            await coordinator.paste("first", into: target, restorePrevious: true)
+        }
+        await delay.waitUntilStarted(1)
+        betweenPastes()
+        let second = Task {
+            await coordinator.paste("second", into: target, restorePrevious: true)
+        }
+        await delay.waitUntilStarted(2)
+        delay.wakeOldest()
+        _ = await first.value
+        let textBetween = pasteboard.string(forType: .string)
+        delay.wakeOldest()
+        _ = await second.value
+        return textBetween
+    }
+
+    @Test func aSecondPasteBeforeTheRestorePutsTheOriginalBack() async {
+        let pasteboard = makePasteboard()
+        defer { pasteboard.releaseGlobally() }
+        copy("original", to: pasteboard)
+
+        let textBetween = await overlapTwoPastes(on: pasteboard)
+
+        // The second paste's target still gets its own delay to read the pasteboard.
+        #expect(textBetween == "second")
+        #expect(pasteboard.string(forType: .string) == "original")
+    }
+
+    @Test func aForeignCopyBetweenTwoPastesIsTheOneRestored() async {
+        let pasteboard = makePasteboard()
+        defer { pasteboard.releaseGlobally() }
+        copy("original", to: pasteboard)
+
+        await overlapTwoPastes(on: pasteboard) { copy("foreign", to: pasteboard) }
+
+        #expect(pasteboard.string(forType: .string) == "foreign")
+    }
+
+    @Test func aForeignSecretBetweenTwoPastesLeavesNothingToRestore() async {
+        let pasteboard = makePasteboard()
+        defer { pasteboard.releaseGlobally() }
+        copy("original", to: pasteboard)
+
+        await overlapTwoPastes(on: pasteboard) { copyConcealed("secret", to: pasteboard) }
+
+        #expect(pasteboard.string(forType: .string) == nil)
+    }
+
+    @Test func aSecretOriginalIsNotRestoredAfterTwoPastes() async {
+        let pasteboard = makePasteboard()
+        defer { pasteboard.releaseGlobally() }
+        copyConcealed("secret", to: pasteboard)
+
+        await overlapTwoPastes(on: pasteboard)
+
+        #expect(pasteboard.string(forType: .string) == nil)
+    }
+
+    @Test func aSecondPasteThatOnlyCopiesKeepsItsTextAndDropsItsBackup() async {
+        let pasteboard = makePasteboard()
+        defer { pasteboard.releaseGlobally() }
+        copy("original", to: pasteboard)
+        let delay = ControlledSleep()
+        let system = FakePasteSystem()
+        let coordinator = PasteCoordinator(
+            writer: OwnCopyWriter(pasteboard: pasteboard), system: system,
+            sleep: { _ in await delay.sleep() })
+
+        let first = Task {
+            await coordinator.paste("first", into: target, restorePrevious: true)
+        }
+        await delay.waitUntilStarted(1)
+        system.activationSucceeds = false
+        let second = await coordinator.paste("second", into: target, restorePrevious: true)
+        delay.wakeOldest()
+        _ = await first.value
+
+        #expect(second == .copiedOnly(.focusNotReturned))
+        #expect(pasteboard.string(forType: .string) == "second")
+
+        // A later paste starts from what is on the clipboard, not from the dropped backup.
+        system.activationSucceeds = true
+        let third = Task {
+            await coordinator.paste("third", into: target, restorePrevious: true)
+        }
+        await delay.waitUntilStarted(2)
+        delay.wakeOldest()
+        _ = await third.value
+
+        #expect(pasteboard.string(forType: .string) == "second")
     }
 
     @Test func anEmptyPasteboardIsEmptyAgainAfterTheRestore() async {

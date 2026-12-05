@@ -370,25 +370,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         self.bitwarden = bitwarden
         statusItemController?.attach(control: control)
+        // One for everything that pastes, so that overlapping pastes restore the original.
+        let pasteCoordinator = PasteCoordinator(writer: OwnCopyWriter(), system: SystemPaste())
         let palette = PaletteController(
             clipboard: search, snippets: SnippetPaletteSearch(store: snippets),
             templates: TemplatePaletteSearch(store: templates), queue: pasteQueue,
             deleteSnippet: { id in _ = try snippets.delete(id: id) },
             pasteControl: pasteControl,
             suggestions: suggestions, lastFilter: lastFilter,
-            loadImage: loadImage, loadFlavours: loadFlavours)
+            loadImage: loadImage, loadFlavours: loadFlavours, pasteCoordinator: pasteCoordinator)
         self.palette = palette
         statusItemController?.attach(palette: palette, hotKeys: hotKeys)
         hotKeys.load(store: shortcuts)
         hotKeys.bind(.openPalette) { [weak palette] in palette?.toggle(mode: .clipboard) }
         hotKeys.bind(.openSnippetPalette) { [weak palette] in palette?.toggle(mode: .snippets) }
-        let queueController = PasteQueueController(queue: pasteQueue, pasteControl: pasteControl)
+        let queueController = PasteQueueController(
+            queue: pasteQueue, pasteControl: pasteControl, coordinator: pasteCoordinator)
         self.queueController = queueController
         hotKeys.bind(.pasteNextQueued) { [weak queueController] in queueController?.pasteNext() }
         let quickPaste = QuickPasteController(
             source: quickPasteSource, lastFilter: lastFilter,
             customFilters: { [weak self] in self?.customFilters() ?? [] },
-            pasteControl: pasteControl, loadImage: loadImage, loadFlavours: loadFlavours)
+            pasteControl: pasteControl, loadImage: loadImage, loadFlavours: loadFlavours,
+            coordinator: pasteCoordinator)
         self.quickPaste = quickPaste
         hotKeys.bind(.pastePreviousItem) { [weak quickPaste] in quickPaste?.pastePrevious() }
         hotKeys.bind(.pasteWithLastFilter) { [weak quickPaste] in quickPaste?.pasteWithLastFilter()
