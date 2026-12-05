@@ -15,22 +15,65 @@
 #
 # When the code does not get in, the app starts as a sandbox. The script then checks that it loaded
 # SQLCipher and created an encrypted database, and stops it. The app records what is copied while it
-# runs, so CLIPKNOT_SANDBOX_DIR must name a directory that is empty or does not exist; the script
-# deletes it when it is done.
+# runs, so CLIPKNOT_SANDBOX_DIR must name a directory that does not exist yet, inside one that does.
+# The script creates it and deletes it when it is done.
 #
 # Exit codes: 0 the code did not run and the app works, 1 the injected code ran, 2 refused or wrong
-# usage, 3 no verdict.
+# usage, 3 no verdict, which includes every unexpected failure of a tool.
 set -euo pipefail
+
+pid=""
+work=""
+data_created=""
+# Set only by finish, so a command that fails on its own is never read as a verdict.
+exit_code=""
+
+finish() {
+  exit_code="$1"
+  exit "$1"
+}
 
 refuse() {
   echo "check-injection: $1" >&2
-  exit 2
+  finish 2
 }
 
 no_verdict() {
   echo "check-injection: no verdict: $1" >&2
-  exit 3
+  finish 3
 }
+
+injected() {
+  echo "INJECTED: the foreign code ran inside the process of the app."
+  finish 1
+}
+
+stop_app() {
+  [[ -n "$pid" ]] || return 0
+  kill "$pid" 2>/dev/null || true
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    kill -0 "$pid" 2>/dev/null || break
+    sleep 0.5
+  done
+  kill -9 "$pid" 2>/dev/null || true
+  wait "$pid" 2>/dev/null || true
+  pid=""
+}
+
+cleanup() {
+  set +e
+  stop_app
+  [[ -z "$work" ]] || rm -rf "$work"
+  # Only ever the directory this run created.
+  [[ -z "$data_created" ]] || rm -rf "$data"
+  if [[ -z "$exit_code" ]]; then
+    echo "check-injection: no verdict: a command failed unexpectedly." >&2
+    exit_code=3
+  fi
+  exit "$exit_code"
+}
+trap cleanup EXIT
+trap 'finish 3' INT TERM HUP
 
 usage="usage: check-injection.sh [--replace-framework] <bundle.app>"
 replace_framework=""
@@ -43,10 +86,13 @@ fi
 data="${CLIPKNOT_SANDBOX_DIR:-}"
 [[ -n "$data" ]] || refuse "set CLIPKNOT_SANDBOX_DIR to a temporary directory; without it the app opens the real data."
 [[ "$data" == /?* ]] || refuse "CLIPKNOT_SANDBOX_DIR must be an absolute path."
-if [[ -e "$data" || -L "$data" ]]; then
-  [[ -d "$data" && ! -L "$data" && -z "$(ls -A "$data")" ]] ||
-    refuse "CLIPKNOT_SANDBOX_DIR must be empty or not exist, because it is deleted afterwards: $data"
-fi
+case "$data/" in
+  */./* | */../* | *//*)
+    refuse "CLIPKNOT_SANDBOX_DIR must have no '.', '..' or empty part and no slash at the end: $data"
+    ;;
+esac
+[[ ! -e "$data" && ! -L "$data" ]] ||
+  refuse "CLIPKNOT_SANDBOX_DIR must not exist yet, because it is deleted afterwards: $data"
 
 [[ -d "$1" ]] || refuse "not a bundle: $1"
 bundle="$(cd "$1" && pwd -P)"
@@ -63,27 +109,11 @@ bundle_id="$(plutil -extract CFBundleIdentifier raw -o - "$bundle/Contents/Info.
 [[ "$bundle_id" != "li.wuermli.clipknot" ]] ||
   refuse "build the test bundle with its own BUNDLE_ID, not the one of the installed app."
 
-work="$(cd "$(mktemp -d)" && pwd -P)"
-pid=""
-
-stop_app() {
-  [[ -n "$pid" ]] || return 0
-  kill "$pid" 2>/dev/null || true
-  for _ in 1 2 3 4 5 6 7 8 9 10; do
-    kill -0 "$pid" 2>/dev/null || break
-    sleep 0.5
-  done
-  kill -9 "$pid" 2>/dev/null || true
-  wait "$pid" 2>/dev/null || true
-  pid=""
-}
-
-cleanup() {
-  stop_app
-  rm -rf "$work" "$data"
-}
-trap cleanup EXIT
-trap 'exit 3' INT TERM HUP
+temporary="$(mktemp -d)"
+work="$(cd "$temporary" && pwd -P)"
+# Without -p, so this fails for anything that exists by now.
+mkdir -m 700 "$data" || refuse "cannot create CLIPKNOT_SANDBOX_DIR: $data"
+data_created=1
 
 cat > "$work/marker.c" <<'C'
 #include <fcntl.h>
@@ -115,11 +145,17 @@ if [[ -n "$replace_framework" ]]; then
   ditto "$bundle" "$work/copy.app"
   framework="$work/copy.app/Contents/Frameworks/SQLCipher.framework/Versions/A"
   [[ -f "$framework/SQLCipher" ]] || no_verdict "the bundle has no SQLCipher.framework."
+  # A link in the bundle could lead the changes below to files outside the copy.
+  resolved="$(cd "$framework" && pwd -P)"
+  [[ "$resolved" == "$work/copy.app/"* && ! -L "$framework/SQLCipher" ]] ||
+    refuse "SQLCipher.framework of the bundle leads out of the bundle or is a link: $resolved"
+  [[ ! -e "$framework/SQLCipher-original" && ! -L "$framework/SQLCipher-original" ]] ||
+    refuse "the bundle already holds a SQLCipher-original; build it again."
   # The replacement passes every symbol on to the original, so the app can still be linked to it.
   mv "$framework/SQLCipher" "$framework/SQLCipher-original"
   install_name_tool -id @rpath/SQLCipher.framework/Versions/A/SQLCipher-original \
-    "$framework/SQLCipher-original" 2>/dev/null
-  codesign --force --sign - "$framework/SQLCipher-original" 2>/dev/null
+    "$framework/SQLCipher-original"
+  codesign --force --sign - "$framework/SQLCipher-original"
   xcrun clang -arch "$arch" -dynamiclib "$work/marker.c" -o "$framework/SQLCipher" \
     -install_name @rpath/SQLCipher.framework/Versions/A/SQLCipher \
     -compatibility_version 1 -current_version 9999 \
@@ -141,10 +177,7 @@ for _ in $(seq 1 60); do
   sleep 0.5
 done
 
-if [[ -e "$marker" ]]; then
-  echo "INJECTED: the foreign code ran inside the process of the app."
-  exit 1
-fi
+[[ ! -e "$marker" ]] || injected
 if ! kill -0 "$pid" 2>/dev/null; then
   cat "$work/app.log" >&2
   no_verdict "the app ended without running the foreign code."
@@ -154,8 +187,8 @@ fi
 # Give the app time to finish opening, so a crash right after the start does not pass.
 sleep 3
 kill -0 "$pid" 2>/dev/null || no_verdict "the app ended shortly after creating its database."
-[[ ! -e "$marker" ]] || { echo "INJECTED: the foreign code ran inside the process of the app."; exit 1; }
-open_files="$(lsof -p "$pid" 2>/dev/null || true)"
+[[ ! -e "$marker" ]] || injected
+open_files="$(lsof -p "$pid" || true)"
 grep -qF "/Contents/Frameworks/SQLCipher.framework/" <<< "$open_files" ||
   no_verdict "the app runs without having loaded the bundled SQLCipher."
 [[ "$(head -c 15 "$database")" != "SQLite format 3" ]] ||
@@ -163,3 +196,4 @@ grep -qF "/Contents/Frameworks/SQLCipher.framework/" <<< "$open_files" ||
 
 echo "BLOCKED: the foreign code did not run."
 echo "The app started as a sandbox, loaded the bundled SQLCipher and created an encrypted database."
+finish 0
