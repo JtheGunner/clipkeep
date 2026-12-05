@@ -27,6 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - With "Zwischenablage nach dem Einfügen wiederherstellen" on, a second paste made before the first one had restored the clipboard no longer loses your clipboard content, for example <kbd>⌃</kbd><kbd>⌥</kbd><kbd>P</kbd> twice or followed by <kbd>⌃</kbd><kbd>⌥</kbd><kbd>N</kbd>. Before, the pasted text of the first one was put back instead.
 - <kbd>⌘</kbd><kbd>⌫</kbd> in the queue view of the palette does nothing when no entry is selected, for example after a copy arrived while the palette was open on an empty queue. Before, it asked the list to select a row that does not exist.
 - A backup that is too large to be imported again (over 1 GB) now says so after the export; the file is still written.
+- Quitting ClipKnot removes a secret fetched with "Aus Bitwarden abrufen" that is still on the clipboard. Before, it stayed there when ClipKnot was quit within the 60 seconds. A force quit or a crash still leaves it there.
 - Importing a backup keeps the copy count and the last copy of the snippet variants it adds. Before, they started over at one copy or none. Variants that are already stored stay as they are.
 - Importing a backup made by an earlier version no longer adds a second copy event for a text that is already stored with Windows line endings or in another Unicode composition, and such entries get back into their pasteboards with their shortcut.
 - The description of the «Sicherung» export now says that the formatting (RTF, HTML) of copied texts is not included.

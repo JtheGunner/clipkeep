@@ -77,6 +77,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         scriptInterface?.shutdown()
         MaintenanceScheduler.stop()
         lockBitwardenBeforeExit()
+        OwnCopyWriter().clearSecret()
     }
 
     /// Opens the database off the main thread (the Keychain may prompt). Without a database the
