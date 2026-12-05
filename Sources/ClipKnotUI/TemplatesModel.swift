@@ -30,8 +30,16 @@ public final class TemplatesModel {
         var body = ""
     }
 
-    public init(store: TemplateStore) {
+    private let list: () throws -> [Template]
+
+    public convenience init(store: TemplateStore) {
+        self.init(store: store) { try store.list() }
+    }
+
+    /// - Parameter list: reads every template of `store`; apart so a failing read can be tested.
+    init(store: TemplateStore, list: @escaping () throws -> [Template]) {
         self.store = store
+        self.list = list
     }
 
     /// The templates whose name or text match the search, in list order.
@@ -61,14 +69,14 @@ public final class TemplatesModel {
     }
 
     /// Reads the templates again. The template being edited stays selected while it exists; one
-    /// that is gone takes its draft with it. A failed read changes neither editor nor drafts.
+    /// that is gone takes its draft with it. A failed read changes only the message: the list
+    /// stays as last read, so editor and drafts are still compared with what is stored.
     public func reload() {
         do {
-            templates = try store.list()
+            templates = try list()
         } catch {
             Self.logger.error(
                 "Loading templates failed: \(String(describing: error), privacy: .public)")
-            templates = []
             message = "Die Templates konnten nicht geladen werden."
             return
         }
@@ -119,6 +127,12 @@ public final class TemplatesModel {
                 saved = try store.add(name: name, body: body)
                 searchText = ""
             }
+            // The list knows what is stored even if reading it again fails.
+            if let index = templates.firstIndex(where: { $0.id == saved.id }) {
+                templates[index] = saved
+            } else {
+                templates.append(saved)
+            }
             editingID = saved.id
             // The store trims the name: the editor shows what was stored.
             name = saved.name
@@ -145,6 +159,7 @@ public final class TemplatesModel {
             message = "Das Template konnte nicht gelöscht werden."
             return
         }
+        templates.removeAll { $0.id == id }
         drafts[id] = nil
         if editingID == id { show(nil) }
         reload()
