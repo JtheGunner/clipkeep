@@ -18,7 +18,7 @@ import Testing
         let custom = filter("Bombe", steps: Array(repeating: blowUp, count: 20))
         let started = Date()
         #expect(throws: CustomFilterError.outputTooLarge) { try custom.apply(to: "aaaa") }
-        #expect(Date().timeIntervalSince(started) < 2)
+        #expect(Date().timeIntervalSince(started) < PerformanceBudget.limit(2))
     }
 
     @Test func aSingleHugeReplaceIsRefusedBeforeItIsBuilt() {
@@ -45,7 +45,7 @@ import Testing
         let huge = String(repeating: "A", count: CustomFilter.maximumInputBytes + 1)
         let started = Date()
         #expect(throws: CustomFilterError.inputTooLarge) { try custom.apply(to: huge) }
-        #expect(Date().timeIntervalSince(started) < 1)
+        #expect(Date().timeIntervalSince(started) < PerformanceBudget.limit(1))
     }
 
     @Test func anInputAtTheLimitStillRuns() throws {
