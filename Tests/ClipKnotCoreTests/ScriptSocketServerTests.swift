@@ -251,7 +251,7 @@ import Testing
         let droppedAfter = client.dripUntilClosed(interval: 0.1, maximumSeconds: 3)
 
         let elapsed = try #require(droppedAfter)
-        #expect(elapsed < 1.0)
+        #expect(elapsed < PerformanceBudget.limit(1))
     }
 
     @Test(arguments: [false, true])

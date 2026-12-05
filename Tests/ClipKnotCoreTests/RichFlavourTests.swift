@@ -106,7 +106,7 @@ private func rtf(_ body: String) -> [String: Data] {
 
         let elapsed = clock.measure { _ = vetting.accepted(["public.html": Data(body.utf8)]) }
 
-        #expect(elapsed < .seconds(5))
+        #expect(elapsed < .seconds(PerformanceBudget.limit(5)))
     }
 
     @Test(arguments: [
@@ -119,7 +119,7 @@ private func rtf(_ body: String) -> [String: Data] {
 
         let elapsed = clock.measure { _ = vetting.accepted(["public.rtf": Data(body.utf8)]) }
 
-        #expect(elapsed < .seconds(5))
+        #expect(elapsed < .seconds(PerformanceBudget.limit(5)))
     }
 
     @Test func theBraceDepthCountsRealBracesOnly() {
