@@ -96,14 +96,19 @@ extension SecretDetector {
 
     /// Whether the whole value stands for a secret instead of being one.
     static func isPlaceholder(_ value: Substring) -> Bool {
+        if isSingleQuotedLiteral(value) { return false }
         // Only these characters start a word or variable placeholder.
         if let first = value.first, "$pPcCeEnNyY".contains(first) {
             let text = String(value)
             let pattern = first == "$" ? variablePlaceholder : wordPlaceholder
-            if let rest = rest(of: text, behind: pattern),
-                rest.allSatisfy(trailingPunctuation.contains) || isURLHost(rest, behind: value)
-            {
-                return true
+            if let rest = rest(of: text, behind: pattern) {
+                // `$ecret123!` is as likely a password as a variable with punctuation.
+                let isEmphasised = first == "$" && rest.contains { $0 == "!" || $0 == "?" }
+                if !isEmphasised && rest.allSatisfy(trailingPunctuation.contains)
+                    || isURLHost(rest, behind: value)
+                {
+                    return true
+                }
             }
         }
         // Short markers start real passwords too, so less may follow them than a bracket.
@@ -259,7 +264,9 @@ extension SecretDetector {
 
     /// Nothing but references and the separators between them: `${USER}:${PASS}`, `<id>/<key>`.
     static func isComposedOfReferences(_ value: Substring) -> Bool {
-        guard let first = value.first, "$<{".contains(first) else { return false }
+        guard let first = value.first, "$<{".contains(first), !isSingleQuotedLiteral(value) else {
+            return false
+        }
         let text = String(value)
         // `$ecure$ystem` and `$$ecure$$ystem` are words, not two variables.
         if text.range(of: #"\$[A-Za-z0-9_]+\$\$?[A-Za-z_]"#, options: .regularExpression) != nil {
@@ -276,12 +283,43 @@ extension SecretDetector {
         guard value.contains(where: \.isWhitespace), !isPlaceholder(value), !isVariablePath(value),
             !isMarkup(value)
         else { return false }
-        return value.split(whereSeparator: \.isWhitespace).contains { word in
+        let words = value.split(whereSeparator: \.isWhitespace)
+        // The key/value rule would read a long first word as the whole value, so `$name` there
+        // is as likely the start of a passphrase as a variable.
+        if let first = words.first, startsWithName(first),
+            first.prefix(while: { !",;\"'".contains($0) }).count >= minimumValueLength
+        {
+            return true
+        }
+        return words.contains { word in
             if rest(of: String(word), behind: slotWord) != nil { return false }
             let trimmed = word.reversed().drop { trailingPunctuation.contains($0) }
             return trimmed.contains(where: \.isLetter)
                 && trimmed.contains { $0.isNumber || "!@#$%^&*+=~".contains($0) }
         }
+    }
+
+    /// `$name` or `$$name`, as opposed to `${…}`, `$(…)` and `$1`.
+    private static func startsWithName(_ value: Substring) -> Bool {
+        guard value.first == "$" else { return false }
+        var name = value.dropFirst()
+        if name.first == "$" { name = name.dropFirst() }
+        return name.first.map { $0.isLetter || $0 == "_" } ?? false
+    }
+
+    /// Whether `value` is a `$name` right behind a single quote, which a shell takes literally.
+    /// The character behind it tells an opening quote from one that closes a string in front of
+    /// a variable, as in `'Bearer '$TOKEN`. The quotes of `IDENTIFIED BY '…'` are SQL, not
+    /// shell, so they say nothing.
+    private static func isSingleQuotedLiteral(_ value: Substring) -> Bool {
+        guard startsWithName(value), value.endIndex < value.base.endIndex,
+            "',;\"".contains(value.base[value.endIndex])
+        else { return false }
+        var before = value.base[..<value.startIndex].unicodeScalars.suffix(32)[...]
+        guard before.popLast() == "'" else { return false }
+        let statement = String(String.UnicodeScalarView(before)).lowercased()
+        return statement.range(
+            of: #"identified\s+by\s*[\\']*$"#, options: .regularExpression) == nil
     }
 
     private static func rest(of text: String, behind pattern: NSRegularExpression) -> Substring? {

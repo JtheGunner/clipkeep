@@ -358,10 +358,27 @@ private let chainShapedForms: [Form] = [
     Form("password: ", "%d|" + "Ab3xyz9q"),
 ]
 
+/// Literals that start with `$`: a `!` or `?` behind the name, single quotes or further words
+/// make them more than a variable.
+private let dollarPasswordForms: [Form] = [
+    Form("password: ", "$ecret" + "123!"),
+    Form("DB_PASSWORD='", "$ummer" + "2024!", "'"),
+    Form("PASSWORD=", "$WINTER" + "2024!"),
+    Form("password: ", "$winter" + "2024?"),
+    Form("PASSWORD=", "$$ummer" + "2024!"),
+    Form("password='", "$unshine" + "2024", "'"),
+    Form("{\"password\": '", "$UNSHINE" + "2024", "'}"),
+    Form("password='", "$$unshine" + "2024", "'"),
+    Form("password='", "$unshine." + "$ummer", "'"),
+    Form("sshpass -p '", "$unshine" + "2024", "' ssh host"),
+    Form("password: \"", "$ecret123" + " horse battery", "\""),
+    Form("PASSWORD='", "$unshine," + " horse battery", "'"),
+]
+
 private let positiveForms: [Form] = [
     urlForms, curlForms, mysqlForms, sshpassForms, passwordOptionForms, sqlForms, keyForms,
     portLikeForms, operatorForms, nearCodeForms, separatorURLForms,
-    passwordOptionWordForms, chainShapedForms,
+    passwordOptionWordForms, chainShapedForms, dollarPasswordForms,
 ].flatMap { $0 }
 
 @Suite struct SecretDetectorFormTests {
