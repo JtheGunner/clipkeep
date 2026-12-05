@@ -26,6 +26,12 @@ import Testing
                 }
             }
         }
+
+        func count(_ table: String) throws -> Int64 {
+            try database.read {
+                try $0.query("SELECT count(*) FROM \(table)") { $0.int(0) }.first ?? 0
+            }
+        }
     }
 
     @Test func noImportsMeansAnEmptyList() throws {
@@ -77,6 +83,27 @@ import Testing
         #expect(try fixture.visibleTexts() == ["shared note"])
     }
 
+    @Test(arguments: [
+        CopyContext(),
+        CopyContext(appBundleID: "com.example.editor"),
+        CopyContext(windowTitle: "a.txt"),
+        CopyContext(appBundleID: TextImporter.importBundleID),
+    ])
+    func anEntryCopiedAfterTheImportStays(context: CopyContext) throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        _ = try fixture.importer.run(
+            text: "shared note\n---\nonly in file", source: "a.txt", endingAt: end)
+        _ = try ContentStore(database: fixture.database).record(
+            text: "shared note", copiedAt: end.addingTimeInterval(60), context: context)
+
+        #expect(try fixture.remover.imports().map(\.entryCount) == [1])
+        let removed = try fixture.remover.remove(source: "a.txt")
+
+        #expect(removed.count == 1)
+        #expect(try fixture.visibleTexts() == ["shared note"])
+    }
+
     @Test func removingTwiceDoesNothingTheSecondTime() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }
@@ -97,6 +124,72 @@ import Testing
 
         #expect(try fixture.visibleTexts() == ["a one", "a two"])
         #expect(try fixture.remover.imports().map(\.entryCount) == [2])
+    }
+
+    @Test func importingARemovedFileAgainBringsItsEntriesBack() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let text = "a one\n---\na two\n---\na one"
+        _ = try fixture.importer.run(text: text, source: "a.txt", endingAt: end)
+        _ = try fixture.remover.remove(source: "a.txt")
+
+        let preview = try fixture.importer.preview(text: text)
+        #expect(preview.alreadyStoredCount == 1)
+        #expect(try fixture.visibleTexts().isEmpty)
+        let report = try fixture.importer.run(text: text, source: "a.txt", endingAt: end)
+
+        #expect(report.imported == 2)
+        #expect(report.duplicates == 1)
+        #expect(try fixture.visibleTexts() == ["a one", "a two"])
+        #expect(try fixture.remover.imports().map(\.entryCount) == [2])
+        #expect(try fixture.count("copy_events") == 2)
+        #expect(try fixture.count("feedback_events") == 0)
+        let sessions = try SessionService(database: fixture.database).sessions()
+        #expect(sessions.map(\.eventCount) == [1, 1])
+    }
+
+    @Test func importingUnderAnotherNameRestoresWithoutANewCopy() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        _ = try fixture.importer.run(text: "a one", source: "a.txt", endingAt: end)
+        _ = try fixture.remover.remove(source: "a.txt")
+
+        let report = try fixture.importer.run(text: "a one", source: "b.txt", endingAt: end)
+
+        #expect(report.imported == 1)
+        #expect(try fixture.visibleTexts() == ["a one"])
+        #expect(try fixture.remover.imports().map(\.source) == ["a.txt"])
+        #expect(try fixture.count("copy_events") == 1)
+    }
+
+    @Test func importingAgainRestoresAnIndividuallyDeletedEntry() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let copy = try ContentStore(database: fixture.database).record(
+            text: "live note", copiedAt: end, context: CopyContext())
+        try ItemActions(database: fixture.database).delete(contentID: copy.contentID, now: end)
+
+        let report = try fixture.importer.run(text: "live note", source: "a.txt", endingAt: end)
+
+        #expect(report.imported == 1)
+        #expect(try fixture.visibleTexts() == ["live note"])
+        #expect(try fixture.count("copy_events") == 1)
+        // The one event is the deletion; restoring by import is no feedback.
+        #expect(try fixture.count("feedback_events") == 1)
+    }
+
+    @Test func importingAfterThePurgeRecordsTheEntriesAnew() throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        _ = try fixture.importer.run(text: "a one", source: "a.txt", endingAt: end)
+        try fixture.remover.remove(source: "a.txt", now: end)
+        try ItemActions(database: fixture.database).purgeDeleted(olderThanDays: 0, now: end)
+
+        let report = try fixture.importer.run(text: "a one", source: "b.txt", endingAt: end)
+
+        #expect(report.imported == 1)
+        #expect(try fixture.visibleTexts() == ["a one"])
+        #expect(try fixture.remover.imports().map(\.source) == ["b.txt"])
     }
 
     @Test func aLiveCopyIsNeverPartOfAnImport() throws {
