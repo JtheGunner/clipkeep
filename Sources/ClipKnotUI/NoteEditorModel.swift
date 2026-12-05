@@ -12,6 +12,8 @@ public final class NoteEditorModel {
         subsystem: "li.wuermli.clipknot", category: "notes")
 
     public private(set) var note: Note
+    /// Why the text is not saved, in words for the user; nil while there is nothing to say.
+    public private(set) var saveProblem: String?
     /// Called after the note was deleted, so the owner can drop its window or list entry.
     @ObservationIgnored public var onDeleted: (() -> Void)?
     /// Called when the colour changed, so a window shell can repaint its background.
@@ -24,6 +26,9 @@ public final class NoteEditorModel {
     /// What changed since the last write; nothing is written for a note that was only viewed.
     @ObservationIgnored private var pending = NotePendingChanges()
     @ObservationIgnored private var latestFrame: NoteFrame?
+    /// Text that is not stored yet and must outlive its text view: a save failed, or the view
+    /// went away first. Held in memory only.
+    @ObservationIgnored private var unsavedText: NSAttributedString?
 
     public init(note: Note, store: NoteStore, saveDelay: Duration = .milliseconds(600)) {
         self.note = note
@@ -53,9 +58,11 @@ public final class NoteEditorModel {
         }
     }
 
-    /// The stored text. Unreadable RTF shows an empty note rather than losing the window; the
-    /// stored data is only replaced when the user types.
+    /// The text a text view starts with: what is not saved yet, else the stored text. Unreadable
+    /// RTF shows an empty note rather than losing the window; the stored data is only replaced
+    /// when the user types.
     func loadedText() -> NSAttributedString {
+        if let unsavedText { return unsavedText }
         guard !note.rtf.isEmpty else {
             return NSAttributedString(string: "", attributes: NoteTextEditing.baseAttributes)
         }
@@ -108,23 +115,58 @@ public final class NoteEditorModel {
     }
 
     private func saveContent() {
-        guard let storage = textView?.textStorage else { return }
-        let range = NSRange(location: 0, length: storage.length)
-        guard
-            let data = try? storage.data(
-                from: range,
-                documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf])
-        else { return }
+        let typed = textView?.textStorage.map { NSAttributedString(attributedString: $0) }
+        guard let text = typed ?? unsavedText else { return }
         do {
+            let data = try text.data(
+                from: NSRange(location: 0, length: text.length),
+                documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf])
             try store.setContent(id: note.id, rtf: data)
             note.rtf = data
             pending.contentSaved()
+            unsavedText = nil
+            saveProblem = nil
         } catch NoteError.tooLarge {
             Self.logger.error("A note is too large to save")
+            unsavedText = text
+            saveProblem =
+                "Die Notiz ist zu gross und wird nicht gespeichert. Kürze den Text, dann wird er gespeichert."
         } catch {
             Self.logger.error(
                 "Saving a note failed: \(String(describing: error), privacy: .public)")
+            unsavedText = text
+            saveProblem = "Die Notiz konnte nicht gespeichert werden. Der Text bleibt erhalten."
         }
+    }
+
+    /// Whether the last write of the text failed and the text is still only held here.
+    public var hasUnsavedText: Bool { saveProblem != nil }
+
+    /// Keeps text that is not stored yet before its view is torn down.
+    func textViewWillGoAway(_ view: NSTextView) {
+        guard view === textView, pending.content, let storage = view.textStorage else { return }
+        unsavedText = NSAttributedString(attributedString: storage)
+    }
+
+    /// Writes what can be written and returns whether closing the note would lose text.
+    public func flushAndCheckForLoss() -> Bool {
+        flush()
+        return hasUnsavedText
+    }
+
+    /// Gives up the text that could not be saved; the stored note stays as it was.
+    public func discardUnsavedText() {
+        saveTask?.cancel()
+        saveTask = nil
+        pending.contentSaved()
+        unsavedText = nil
+        saveProblem = nil
+    }
+
+    /// Says why a note with unsaved text is not opened as a window. Call right after `flush()`,
+    /// which set the reason anew.
+    func refuseDetaching() {
+        saveProblem = saveProblem.map { $0 + " Als Fenster lässt sie sich erst danach öffnen." }
     }
 
     private func saveFrame() {
@@ -175,6 +217,7 @@ public final class NoteEditorModel {
                 "Deleting a note failed: \(String(describing: error), privacy: .public)")
             return false
         }
+        discardUnsavedText()
         onDeleted?()
         return true
     }

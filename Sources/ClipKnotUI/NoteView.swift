@@ -28,6 +28,13 @@ public struct NoteView: View {
                 .padding(.trailing, 6)
                 .frame(height: 28)
             NoteEditorView(model: model)
+            if let problem = model.saveProblem {
+                ToneLabel(tone: .failure, text: problem)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 8)
+                    .padding(.bottom, 6)
+            }
         }
         // The paper stays inside the view. In the notes area the safe area reaches under the
         // translucent sidebar, so a background that ignored it would tint the sidebar; the

@@ -39,6 +39,11 @@ struct NoteEditorView: NSViewRepresentable {
 
     func updateNSView(_ nsView: NSScrollView, context: Context) {}
 
+    static func dismantleNSView(_ nsView: NSScrollView, coordinator: Coordinator) {
+        guard let textView = nsView.documentView as? NSTextView else { return }
+        coordinator.model.textViewWillGoAway(textView)
+    }
+
     @MainActor
     final class Coordinator: NSObject, NSTextViewDelegate {
         let model: NoteEditorModel
