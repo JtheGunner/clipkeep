@@ -29,7 +29,7 @@ public final class AppServices: Sendable {
         notes = NotesAreaModel(store: NoteStore(database: database))
         importer = ImportModel(
             importer: textImporter ?? TextImporter(database: database, secretSink: nil),
-            remover: ImportRemover(database: database))
+            remover: ImportRemover(database: database), retention: settingsServices.retention)
         settings = SettingsModel(services: settingsServices)
         modules = settingsServices.modules
         clipboard = ClipboardModel(database: database, services: clipboardServices)
@@ -57,7 +57,8 @@ public final class AppServices: Sendable {
         }
         let secrets = settingsServices.secrets
         transfer = DataTransferModel(
-            database: database, isException: { secrets?.isException($0) ?? false })
+            database: database, retention: settingsServices.retention,
+            isException: { secrets?.isException($0) ?? false })
         transfer.onExported = { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
     }
 }

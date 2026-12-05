@@ -231,6 +231,20 @@ import Testing
         #expect(CSVWriter.escape("@cmd") == "'@cmd")
     }
 
+    @Test func csvCellsWithACarriageReturnLineFeedAreQuoted() {
+        #expect(CSVWriter.escape("a\r\nb") == "\"a\r\nb\"")
+        #expect(CSVWriter.escape("a\r\n=1") == "\"a\r\n=1\"")
+        #expect(CSVWriter.escape("\r\n=1") == "\"'\r\n=1\"")
+        #expect(CSVWriter.escape("\r\n") == "\"'\r\n\"")
+    }
+
+    @Test func csvQuotingLooksInsideGraphemeClusters() {
+        #expect(CSVWriter.escape("\u{0600},=1") == "\"\u{0600},=1\"")
+        #expect(CSVWriter.escape("a,\u{0301}b") == "\"a,\u{0301}b\"")
+        #expect(CSVWriter.escape("a\"\u{0301}b") == "\"a\"\"\u{0301}b\"")
+        #expect(CSVWriter.escape("\u{0600}\"") == "\"\u{0600}\"\"\"")
+    }
+
     @Test func theCSVExportWritesOneFilePerModule() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }

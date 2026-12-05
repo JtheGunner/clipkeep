@@ -73,7 +73,7 @@ import Testing
         let text = String(repeating: "a", count: 5_000) + "b"
         let start = Date()
         #expect(control.matchesPattern(text))
-        #expect(Date().timeIntervalSince(start) < 0.5)
+        #expect(Date().timeIntervalSince(start) < PerformanceBudget.limit(0.5))
     }
 
     @Test func unreadableSettingsKeepCaptureOff() throws {

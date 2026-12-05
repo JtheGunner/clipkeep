@@ -26,6 +26,8 @@ public final class ImportModel {
         case reading
         /// The preview is computed or shown; `canImport` says whether there is something to import.
         case ready
+        /// The entries the retention would delete are counted, or the user is asked about them.
+        case confirming
         case importing
         /// The import ended, completed or cancelled, or failed.
         case finished
@@ -38,8 +40,13 @@ public final class ImportModel {
 
     private let importer: TextImporter
     private let remover: ImportRemover
+    private let retention: ClipboardRetention
 
     public private(set) var phase = Phase.idle
+    /// Set while an import waits for `confirmExpiringImport()`.
+    public private(set) var retentionPrompt: ImportRetentionPrompt?
+    /// Why the last start did not import; empty otherwise.
+    public private(set) var retentionError = ""
     public private(set) var fileName = ""
     public private(set) var mode = SplitMode.automatic
     public private(set) var summary = ""
@@ -54,16 +61,18 @@ public final class ImportModel {
     private var text = ""
     private var fileDate = Date()
     private var previewGeneration = 0
-    /// Tells a read that finished late whether the file is still the one chosen.
+    /// Tells a read or count that finished late whether the file is still the one chosen.
     private var loadGeneration = 0
+    /// Stops the running preview or retention count.
     private var previewCancel: CancelFlag?
     private var importCancel: CancelFlag?
-    /// The running read, preview or import; tests wait for it.
+    /// The running read, preview, count or import; tests wait for it.
     var currentTask: Task<Void, Never>?
 
-    public init(importer: TextImporter, remover: ImportRemover) {
+    public init(importer: TextImporter, remover: ImportRemover, retention: ClipboardRetention) {
         self.importer = importer
         self.remover = remover
+        self.retention = retention
     }
 
     public var isImporting: Bool { phase == .importing }
@@ -84,6 +93,8 @@ public final class ImportModel {
         summary = "Datei wird gelesen …"
         sample = ""
         text = ""
+        retentionPrompt = nil
+        retentionError = ""
         phase = .reading
         loadGeneration += 1
         let generation = loadGeneration
@@ -130,6 +141,8 @@ public final class ImportModel {
         sample = ""
         progress = 0
         canImport = false
+        retentionPrompt = nil
+        retentionError = ""
     }
 
     // MARK: - Preview
@@ -137,6 +150,7 @@ public final class ImportModel {
     public func setMode(_ newMode: SplitMode) {
         guard phase == .ready, newMode != mode else { return }
         mode = newMode
+        retentionError = ""
         refreshPreview()
     }
 
@@ -213,9 +227,65 @@ public final class ImportModel {
 
     // MARK: - Importing
 
+    /// Imports the previewed file. With a retention period, entries older than it are counted
+    /// first; if there are any, nothing is written until `confirmExpiringImport()`.
     public func startImport() {
         guard phase == .ready, canImport else { return }
         previewCancel?.cancel()
+        retentionError = ""
+        let period = retention.period
+        guard let days = period.days else { return runImport() }
+        phase = .confirming
+        let cancel = CancelFlag()
+        previewCancel = cancel
+        let generation = loadGeneration
+        let importer = importer
+        let text = text
+        let mode = mode
+        let date = fileDate
+        let now = Date()
+        currentTask = Task { [weak self] in
+            let result = await Task.detached(priority: .userInitiated) {
+                Result {
+                    try importer.expiringCount(
+                        text: text, mode: mode, endingAt: date, olderThanDays: days, now: now,
+                        isCancelled: { cancel.isCancelled })
+                }
+            }.value
+            self?.didCount(result, period: period, generation: generation)
+        }
+    }
+
+    public func confirmExpiringImport() {
+        guard retentionPrompt != nil, phase == .confirming else { return }
+        retentionPrompt = nil
+        runImport()
+    }
+
+    /// Goes back to the preview without importing.
+    public func cancelExpiringImport() {
+        guard retentionPrompt != nil else { return }
+        retentionPrompt = nil
+        phase = .ready
+    }
+
+    private func didCount(_ result: Result<Int, Error>, period: RetentionPeriod, generation: Int) {
+        // The area was left or another file chosen while this one was counted.
+        guard generation == loadGeneration, phase == .confirming else { return }
+        switch result {
+        case .success(0):
+            runImport()
+        case .success(let affected):
+            retentionPrompt = ImportRetentionPrompt(period: period, affected: affected)
+        case .failure(let error):
+            Self.logger.error(
+                "Counting expiring entries failed: \(String(describing: error), privacy: .public)")
+            retentionError = ImportRetentionPrompt.countFailedMessage
+            phase = .ready
+        }
+    }
+
+    private func runImport() {
         phase = .importing
         canImport = false
         summary = "Import läuft …"

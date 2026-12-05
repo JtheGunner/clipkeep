@@ -56,7 +56,7 @@ import Testing
         let sample = "+" + String(repeating: "1 ", count: 15) + "x"
         let start = Date()
         _ = ContentClassifier.classify(sample)
-        #expect(Date().timeIntervalSince(start) < 0.5)
+        #expect(Date().timeIntervalSince(start) < PerformanceBudget.limit(0.5))
     }
 
     @Test func newKindsAreStoredAsPlainText() {

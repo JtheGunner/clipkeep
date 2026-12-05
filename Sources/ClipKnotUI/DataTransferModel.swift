@@ -11,8 +11,16 @@ public final class DataTransferModel {
 
     private let exporter: DataExporter
     private let importer: BackupImporter
+    private let retention: ClipboardRetention
+    /// The backup read for an import that waits for the user.
+    private var pendingDocument: ExportDocument?
+    /// The running backup import; tests wait for it.
+    var currentTask: Task<Void, Never>?
 
+    /// True while a run is under way, also while an import waits for the user.
     public private(set) var isWorking = false
+    /// Set while a backup import waits for `confirmExpiringImport()`.
+    public private(set) var retentionPrompt: ImportRetentionPrompt?
     /// What the last run did, or why it failed; empty before the first run.
     public private(set) var note = ""
     public private(set) var noteIsError = false
@@ -22,10 +30,12 @@ public final class DataTransferModel {
     /// - Parameter isException: whether the user declared a text "not a secret"; such a text is
     ///   exported and imported although the detector flags it.
     public init(
-        database: Database, isException: @escaping @Sendable (String) -> Bool = { _ in false }
+        database: Database, retention: ClipboardRetention,
+        isException: @escaping @Sendable (String) -> Bool = { _ in false }
     ) {
         exporter = DataExporter(database: database, isException: isException)
         importer = BackupImporter(database: database, isException: isException)
+        self.retention = retention
     }
 
     /// Exports all data in `variant` into `directory`.
@@ -41,17 +51,70 @@ public final class DataTransferModel {
         }
     }
 
-    /// Imports a backup file, merging it into the stored data.
+    /// Imports a backup file, merging it into the stored data. With a retention period, entries
+    /// older than it are counted once the file is read; if there are any, nothing is written
+    /// until `confirmExpiringImport()`.
     public func importBackup(_ url: URL) {
         guard !isWorking else { return }
         begin("Import läuft …")
-        let importer = importer
-        Task { [weak self] in
-            let result = await Task.detached(priority: .userInitiated) {
-                Result { try importer.run(BackupImporter.read(url)) }
+        currentTask = Task { [weak self] in
+            let read = await Task.detached(priority: .userInitiated) {
+                Result { try BackupImporter.read(url) }
             }.value
-            self?.finishImport(result)
+            switch read {
+            case .success(let document): await self?.checkRetention(of: document)
+            case .failure(let error): self?.finishImport(.failure(error))
+            }
         }
+    }
+
+    public func confirmExpiringImport() {
+        guard retentionPrompt != nil, let document = pendingDocument else { return }
+        retentionPrompt = nil
+        pendingDocument = nil
+        begin("Import läuft …")
+        currentTask = Task { [weak self] in await self?.write(document) }
+    }
+
+    /// Drops the read backup without importing it.
+    public func cancelExpiringImport() {
+        guard retentionPrompt != nil else { return }
+        retentionPrompt = nil
+        pendingDocument = nil
+        isWorking = false
+        note = "Import abgebrochen. Nichts wurde importiert."
+    }
+
+    private func checkRetention(of document: ExportDocument) async {
+        let period = retention.period
+        guard let days = period.days else { return await write(document) }
+        let importer = importer
+        let now = Date()
+        let result = await Task.detached(priority: .userInitiated) {
+            Result { try importer.expiringCount(of: document, olderThanDays: days, now: now) }
+        }.value
+        switch result {
+        case .success(0):
+            await write(document)
+        case .success(let affected):
+            pendingDocument = document
+            retentionPrompt = ImportRetentionPrompt(period: period, affected: affected)
+            note = "Der Import wartet auf deine Bestätigung."
+        case .failure(let error):
+            Self.logger.error(
+                "Counting expiring entries failed: \(String(describing: error), privacy: .public)")
+            isWorking = false
+            note = ImportRetentionPrompt.countFailedMessage
+            noteIsError = true
+        }
+    }
+
+    private func write(_ document: ExportDocument) async {
+        let importer = importer
+        let result = await Task.detached(priority: .userInitiated) {
+            Result { try importer.run(document) }
+        }.value
+        finishImport(result)
     }
 
     func finishExport(_ result: Result<ExportResult, Error>) {
