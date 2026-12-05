@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Shared metrics of every text input, compared with the AppKit system fields (macOS 15):
@@ -42,6 +43,8 @@ enum InputMetrics {
 struct InputField: View {
     @Binding var text: String
     let prompt: String
+    /// What assistive technology calls the field; `nil` uses the prompt.
+    var accessibilityTitle: String?
     var systemImage: String?
     var isSecure = false
     var showsClearButton = false
@@ -55,6 +58,8 @@ struct InputField: View {
     /// holds `focusName`. The focus sits on the inner field, not on the capsule container.
     var namedFocus: FocusState<String?>.Binding?
     var focusName: String?
+    /// Focus of a field whose caller does not pass a binding, so the capsule can still set it.
+    @FocusState private var isOwnFocus: Bool
 
     var body: some View {
         HStack(spacing: InputMetrics.iconSpacing) {
@@ -62,6 +67,8 @@ struct InputField: View {
                 Image(systemName: systemImage)
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
+                    // A click on the icon falls through to the capsule behind it.
+                    .allowsHitTesting(false)
             }
             entry
             if showsClearButton && !text.isEmpty {
@@ -74,28 +81,62 @@ struct InputField: View {
         .padding(.horizontal, InputMetrics.horizontalInset)
         .frame(minHeight: InputMetrics.fieldHeight)
         .frame(width: width)
+        // The whole capsule is the field: a click on its margin or icon focuses the text too.
+        .background(MouseDownArea(action: focusEntry))
         .background(AreaColor.field.color, in: Capsule())
+    }
+
+    private func focusEntry() {
+        if let focus {
+            focus.wrappedValue = true
+        } else if let namedFocus, let focusName {
+            namedFocus.wrappedValue = focusName
+        } else {
+            isOwnFocus = true
+        }
     }
 
     @ViewBuilder private var entry: some View {
         let field = Group {
+            // The prompt is a placeholder, not a title: a `Form` shows a title as a label in front
+            // of the field and squeezes the field to the end of the row.
             if isSecure {
-                SecureField(prompt, text: $text)
+                SecureField("", text: $text, prompt: Text(prompt))
             } else {
-                TextField(prompt, text: $text)
+                TextField("", text: $text, prompt: Text(prompt))
             }
         }
         .textFieldStyle(.plain)
+        .labelsHidden()
         .font(font)
-        .accessibilityLabel(prompt)
+        .accessibilityLabel(accessibilityTitle ?? prompt)
         if let focus {
             field.focused(focus)
         } else if let namedFocus, let focusName {
             field.focused(namedFocus, equals: focusName)
         } else {
-            field
+            field.focused($isOwnFocus)
         }
     }
+}
+
+/// Reports a mouse press on the area it covers. An AppKit view rather than `onTapGesture`: it
+/// reacts on the press, as a system text field does.
+private struct MouseDownArea: NSViewRepresentable {
+    let action: () -> Void
+
+    final class Area: NSView {
+        var action: () -> Void = {}
+
+        override func mouseDown(with event: NSEvent) { action() }
+
+        // The click that brings the window to the front already places the cursor.
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    }
+
+    func makeNSView(context: Context) -> Area { Area() }
+
+    func updateNSView(_ view: Area, context: Context) { view.action = action }
 }
 
 /// The one multi-line text input of the app: monospaced text in a rounded field with a thin border

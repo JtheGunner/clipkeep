@@ -38,11 +38,17 @@ struct SettingsIgnoringSection: View {
                     .help("Regel entfernen")
                 }
             }
-            HStack {
-                InputField(text: $newRule, prompt: "Inhaltsregel, z. B. ^intern-")
+            VStack(alignment: .leading, spacing: AreaSpacing.heading) {
+                Text("Inhaltsregel")
+                HStack {
+                    InputField(
+                        text: $newRule, prompt: "z. B. ^intern-",
+                        accessibilityTitle: "Inhaltsregel"
+                    )
                     .onSubmit(addRule)
-                Button("Hinzufügen", action: addRule)
-                    .disabled(newRule.isEmpty)
+                    Button("Hinzufügen", action: addRule)
+                        .disabled(newRule.isEmpty)
+                }
             }
             if let ruleMessage = model.ruleMessage {
                 ToneLabel(tone: .failure, text: ruleMessage, font: AreaFont.note)
@@ -67,13 +73,18 @@ struct SettingsSecretsSection: View {
 
     var body: some View {
         Section("Secrets") {
-            HStack {
-                InputField(
-                    text: $exceptionText, prompt: "Text, der kein Secret ist", isSecure: true)
-                Button("Als Ausnahme hinzufügen") {
-                    if model.addException(text: exceptionText) { exceptionText = "" }
+            VStack(alignment: .leading, spacing: AreaSpacing.heading) {
+                Text("Text, der kein Secret ist")
+                HStack {
+                    InputField(
+                        text: $exceptionText, prompt: "Text eingeben",
+                        accessibilityTitle: "Text, der kein Secret ist", isSecure: true)
+                    Button("Als Ausnahme hinzufügen") {
+                        if model.addException(text: exceptionText) { exceptionText = "" }
+                    }
+                    .disabled(
+                        exceptionText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
-                .disabled(exceptionText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             Text(
                 "Kopien genau dieses Textes werden nicht mehr als Secret gesichert. Gespeichert wird nur ein Fingerabdruck, nie der Text."
