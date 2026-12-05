@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- For builds signed ad hoc or with a self-signed certificate only. A Developer ID build uses
+       ClipKnot.entitlements. -->
+  <!-- Needed to read the address of the active browser tab. The app is not sandboxed because
+       it runs the optional `bw` command-line client. -->
+  <key>com.apple.security.automation.apple-events</key><true/>
+  <!-- Without a team identifier, the library validation of the hardened runtime would refuse the
+       embedded SQLCipher framework. This also lets any other library in that place load. -->
+  <key>com.apple.security.cs.disable-library-validation</key><true/></dict>
+</plist>

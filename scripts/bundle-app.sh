@@ -145,13 +145,42 @@ cat > "$app/Contents/Info.plist" <<PLIST
 PLIST
 if [[ "$identity" == Developer\ ID\ Application:* ]]; then
   # Hardened runtime and a secure timestamp are required for notarization.
+  allowed_entitlements="com.apple.security.automation.apple-events"
   codesign --force --deep --options runtime --timestamp \
     --entitlements Resources/ClipKnot.entitlements --sign "$identity" "$app"
 else
-  # Ad hoc or a self-signed identity. No hardened runtime: its library validation would refuse
-  # the embedded SQLCipher framework, which has no team identifier to match.
-  codesign --force --deep --sign "$identity" "$app"
+  # Ad hoc or a self-signed identity. The hardened runtime makes dyld ignore DYLD_INSERT_LIBRARIES,
+  # so another process cannot have its code loaded that way. These identities have no team
+  # identifier, so the library validation that comes with the runtime would refuse the embedded
+  # SQLCipher framework; the entitlements of this branch switch it off. What that leaves open: a
+  # library put in the place of one inside the bundle still loads. That needs no write access to the
+  # installed app, because a changed copy of the bundle loads it as well. Check both with
+  # ./scripts/check-injection.sh.
+  # --deep gives the helper the same entitlements, although it needs none of them.
+  allowed_entitlements="com.apple.security.automation.apple-events
+com.apple.security.cs.disable-library-validation"
+  codesign --force --deep --options runtime \
+    --entitlements Resources/ClipKnot-SelfSigned.entitlements --sign "$identity" "$app"
 fi
+
+# Neither protection shows when it is missing, so check the signatures instead of trusting the
+# options above: the hardened runtime on both executables, and no entitlement beyond the ones named
+# here, whatever the entitlements files say.
+for signed in "$app" "$helper"; do
+  details="$(codesign --display --verbose=2 "$signed" 2>&1)"
+  if ! grep -qE 'flags=0x[0-9a-f]+\([^)]*runtime' <<< "$details"; then
+    echo "The hardened runtime is missing on $signed." >&2
+    exit 1
+  fi
+  granted="$(codesign --display --entitlements - --xml "$signed" 2>/dev/null |
+    plutil -convert xml1 -o - -)"
+  unwanted="$(sed -n 's/.*<key>\(.*\)<\/key>.*/\1/p' <<< "$granted" |
+    grep -vxF "$allowed_entitlements" || true)"
+  if [[ -n "$unwanted" ]]; then
+    echo "Unwanted entitlements on $signed: $unwanted" >&2
+    exit 1
+  fi
+done
 
 # A bundle without its icons would still run, so check for them here instead of finding out in the
 # menu bar. The signature seals them: this runs after signing and fails if a file is missing.

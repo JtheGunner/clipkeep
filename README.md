@@ -153,13 +153,14 @@ open build/ClipKnot.app
 
 A bundle is required for "launch at login". See [Installation](#-installation) for how the app is signed and installed.
 
-To build a distributable zip and its SHA-256 checksum, run `VERSION=1.0.0 ./scripts/release.sh`. With a Developer ID certificate (`CODESIGN_IDENTITY`) it signs with the hardened runtime, and with a `notarytool` keychain profile (`NOTARY_PROFILE`) it also notarises and staples the app. See the header of the script.
+To build a distributable zip and its SHA-256 checksum, run `VERSION=1.0.0 ./scripts/release.sh`. Every build is signed with the hardened runtime, so macOS does not load a library named in `DYLD_INSERT_LIBRARIES` into the app. Builds signed ad hoc or with a self-signed certificate, which includes the releases, also have to switch off library validation to load the embedded SQLCipher. Foreign code can therefore still get in through a replaced `SQLCipher.framework`. That needs no write access to the installed app: a program can copy the bundle, replace the library in the copy and start the copy. Whether such a copy can use the app's Keychain items or permissions has not been verified. With a Developer ID certificate (`CODESIGN_IDENTITY`) library validation stays on and the signature gets a secure timestamp, and with a `notarytool` keychain profile (`NOTARY_PROFILE`) the script also notarises and staples the app. See the header of the script.
 
 | | Command | Purpose |
 |---|---|---|
 | 🔏 | `./scripts/create-signing-identity.sh` | Create the local code-signing certificate, once |
 | 🧪 | `./scripts/test.sh` | Run the test suite (`-c release -Xswiftc -enable-testing` for release mode) |
 | 🧫 | `./scripts/sandbox.sh start` | Run a throwaway copy with demo data, see [Sandbox](#-sandbox) |
+| 🛡️ | `CLIPKNOT_SANDBOX_DIR=<new dir> ./scripts/check-injection.sh [--replace-framework] <bundle>` | Check whether foreign code can get into a test build, see the header of the script |
 | 🎨 | `./scripts/lint.sh` | Check formatting with swift-format (`--fix` rewrites files) |
 | 📏 | `./scripts/eval.sh` | Search-quality and next-paste suggestion evaluation, see [`eval/README.md`](eval/README.md) |
 | ⏱️ | `CLIPKNOT_MEASURE_CONTENTION=1 ./scripts/test.sh -c release -Xswiftc -enable-testing --no-parallel --filter MaintenanceContentionMeasurement` | Measure how long searching and pinning wait during maintenance, with generated data (takes several minutes) |
