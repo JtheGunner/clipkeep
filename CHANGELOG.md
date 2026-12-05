@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Security
 
-- Builds signed ad hoc or with a self-signed certificate, which includes the releases, now use the hardened runtime. Before, another program running as the same user could start ClipKnot with `DYLD_INSERT_LIBRARIES` and have its own code run inside the app. Such builds switch off library validation to load the embedded SQLCipher, so a program that can write into the app bundle can still replace that library and get its code in.
+- Builds signed ad hoc or with a self-signed certificate, which includes the releases, now use the hardened runtime. Before, another program running as the same user could start ClipKnot with `DYLD_INSERT_LIBRARIES` and have its own code run inside the app. Such builds switch off library validation to load the embedded SQLCipher, so foreign code can still get in through a replaced `SQLCipher.framework`. That needs no write access to the installed app, because a changed copy of the bundle loads it as well. Whether such a copy can use the app's Keychain items or permissions has not been verified.
 
 ### Added
 

@@ -139,6 +139,7 @@ Automated checks only cover an ad hoc signed sandbox. Run these once with a buil
 - [ ] Notifications appear for a parked secret (with "Kein Secret") and for a copy.
 - [ ] "Beim Anmelden starten" can be switched on and off, and the app starts after a re-login.
 - [ ] The global hotkeys open the palette, and the actions run in the Shortcuts app.
+- [ ] Unverified so far: can a copy of the app outside `/Applications` with a replaced `SQLCipher.framework` read the Keychain items, or use the Accessibility and Automation grants, with or without a prompt? Use test data only and write down the answer.
 
 ## 2. Clipboard access (macOS 15.4 and later)
 

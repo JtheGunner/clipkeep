@@ -153,8 +153,10 @@ else
   # so another process cannot have its code loaded that way. These identities have no team
   # identifier, so the library validation that comes with the runtime would refuse the embedded
   # SQLCipher framework; the entitlements of this branch switch it off. What that leaves open: a
-  # library put in the place of one inside the bundle still loads. Check both with
+  # library put in the place of one inside the bundle still loads. That needs no write access to the
+  # installed app, because a changed copy of the bundle loads it as well. Check both with
   # ./scripts/check-injection.sh.
+  # --deep gives the helper the same entitlements, although it needs none of them.
   allowed_entitlements="com.apple.security.automation.apple-events
 com.apple.security.cs.disable-library-validation"
   codesign --force --deep --options runtime \
