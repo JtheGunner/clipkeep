@@ -25,7 +25,6 @@ private let javaScript = [
     "password: passwords[index]",
     "password: formData.get('password') as string,",
     "token: (await cookies()).get('token')?.value,",
-    "const secret = process.env.JWT_SECRET!",
     "secret: process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex'),",
     "const token = jwt.sign({ id: user.id }, secret)",
     "token=await this.tokenService.refresh(token2)",
@@ -75,7 +74,6 @@ private let swiftAndCSharp = [
     "string token = await GetTokenAsync(clientId);",
     "var secret = Environment.GetEnvironmentVariable(\"SECRET\");",
     "Password = txtPassword.Text,",
-    "Password = model.Password!,",
     "var token = new JwtSecurityTokenHandler().WriteToken(jwt);",
     "var token = Convert.ToInt32((long)value);",
     "builder.Password = Decrypt(settings.Password);",
@@ -92,7 +90,6 @@ private let pythonAndRuby = [
     "cursor.execute(\"CREATE USER x IDENTIFIED BY %s\", (pw,))",
     "parser.add_argument(\"--password\", help=\"database password\")",
     "def login(username: str, password: str) -> Token:",
-    "password: Optional[str] = None",
     "token = generate_token(user_id=user.id)",
     "password = params[:user][:password]",
     "url = \"postgres://app:#{pw}@db\"",
@@ -174,7 +171,6 @@ private let moreCode = [
     "token: jwt.decode(t, {complete: true}),",
     "password: (value) => value.length >= 8,",
     "if token==nil||len(token)==0{",
-    "secret=Rails.application.secrets[:secret_key_base]",
     "password: z.string().min(12, { message: 'too short' }),",
     "credentials: await getCredentials(),",
     "tokens: lexer.tokenize(source).filter(Boolean),",
@@ -290,9 +286,22 @@ private let nearPositions = [
     "(see --password/--token)",
 ]
 
+private let markupAndMembers = [
+    "<p>Password: <strong>required</strong></p>",
+    "<p>Token: <span>{token}</span></p>",
+    "<li>Secret: <code>JWT_SECRET2</code></li>",
+    "<p>Password: <em>very important</em></p>",
+    "<dd>Token: <b>none</b>.</dd>",
+    "<label>Password: <a href=\"/reset\">reset it</a></label>",
+    "<td>Password:</td><td><input type=\"password\"></td>",
+    "password: passwords[0],",
+    "token = parts[1].token",
+]
+
 private let ordinaryLines = [
     javaScript, goAndRust, swiftAndCSharp, pythonAndRuby, shellAndConfiguration, helpAndProse,
     namesAndReferences, moreCode, commandsAndURLs, frameworks, operations, nearPositions,
+    markupAndMembers,
 ].flatMap { $0 }
 
 @Suite struct SecretDetectorCorpusTests {

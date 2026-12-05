@@ -335,10 +335,32 @@ private let passwordOptionWordForms: [Form] = [
     Form("tool --password ", "correct-horse-" + "42", " run"),
 ]
 
+/// Passwords shaped like a member or element: with digits, in quotes or not named like a
+/// variable.
+private let chainShapedForms: [Form] = [
+    Form("password: ", "Hallo." + "Welt2024!"),
+    Form("DB_PASSWORD=", "Max." + "Power2024!"),
+    Form("password: \"", "Hallo." + "Welt2024!", "\""),
+    Form("password: ", "Hallo." + "Welt!"),
+    Form("password: ", "hallo." + "welt2024!"),
+    Form("password: ", "meine." + "katze!"),
+    Form("password: ", "Passwort." + "Welt2024!"),
+    Form("password: ", "Pass" + "[2024]"),
+    Form("password: ", "geheim" + "[2024]"),
+    Form("password: ", "Geheim" + "[Welt]"),
+    Form("password: \"", "geheim" + "[welt]x", "\""),
+    Form("password: '", "geheim?." + "welt", "'"),
+    Form("password: ", "iloveyou." + "Mom!"),
+    Form("password: ", "correct.Horse." + "battery!"),
+    Form("password: ", "$ecure" + "$ystem1"),
+    Form("password: ", "{}!}" + "Ab3xyz9"),
+    Form("password: ", "%d|" + "Ab3xyz9q"),
+]
+
 private let positiveForms: [Form] = [
     urlForms, curlForms, mysqlForms, sshpassForms, passwordOptionForms, sqlForms, keyForms,
     portLikeForms, operatorForms, nearCodeForms, separatorURLForms,
-    passwordOptionWordForms,
+    passwordOptionWordForms, chainShapedForms,
 ].flatMap { $0 }
 
 @Suite struct SecretDetectorFormTests {

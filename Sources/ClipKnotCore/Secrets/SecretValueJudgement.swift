@@ -40,7 +40,7 @@ extension SecretDetector {
     /// A name that only begins like a placeholder: `passwordHash2`, `noneToken!`,
     /// `password_hash2`. A digit right behind the word (`password1234X`) makes it none.
     private static let placeholderName = try! NSRegularExpression(
-        pattern: #"^(?i:passwords?|passwort|changeme|example|nullable|null|none)"#
+        pattern: #"^(?i:passwords?|changeme|example|nullable|null|none)"#
             + #"(?=[A-Z]|[_.][A-Za-z])[A-Za-z0-9_.]*+[?!]*+[,;:)\]}]*+$"#)
     /// A variable, substitution or placeholder inside a value.
     private static let reference = try! NSRegularExpression(
@@ -51,6 +51,11 @@ extension SecretDetector {
         pattern: #"\.[A-Za-z_][A-Za-z0-9_]{0,128}+\("#)
     /// A `)` that runs straight into a word, which code does not write.
     private static let parenthesisInWord = try! NSRegularExpression(pattern: #"\)[A-Za-z0-9]"#)
+    /// The start of a markup tag, up to the end of its name.
+    private static let openingTag = try! NSRegularExpression(
+        pattern: #"^<[A-Za-z][A-Za-z0-9:._\-]{0,64}+(?=>|\s)"#)
+    /// How far on its line the closing tag of markup is looked for.
+    private static let markupReach = 512
     /// What may follow a placeholder without being part of a value.
     private static let trailingPunctuation: Set<Character> = [
         ".", ",", ";", ":", "!", "?", ")", "]", "}", ">", "\"", "'", "`", "\\",
@@ -67,7 +72,9 @@ extension SecretDetector {
     static func looksLikeSecretValue(_ value: Substring) -> Bool {
         if isPlaceholder(value) || looksLikeCode(value) { return false }
         if isMemberAccess(value) || isVariablePath(value) { return false }
-        if isPlaceholderName(value) || isComposedOfReferences(value) { return false }
+        if isPlaceholderName(value) || isComposedOfReferences(value) || isMarkup(value) {
+            return false
+        }
         let text = String(value)
         let isIdentifier =
             identifierLike.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
@@ -89,9 +96,11 @@ extension SecretDetector {
                 return true
             }
         }
+        // Short markers start real passwords too, so less may follow them than a bracket.
         if let first = value.first, "{%#\\".contains(first),
             let rest = rest(of: String(value), behind: templateMarker),
-            endsPlaceholder(rest, of: value)
+            rest.allSatisfy(trailingPunctuation.contains) || "&<".contains(rest.prefix(1))
+                || isURLHost(rest, behind: value)
         {
             return true
         }
@@ -136,14 +145,38 @@ extension SecretDetector {
     }
 
     /// Whether a name chain reads like code. Dots alone do not make it one: only an element
-    /// (`a[i]`), an optional or forced step (`a?.b`, `a!.b`) or a forced result (`a.b!`).
+    /// (`a[i]`), an optional or forced step (`a?.b`, `a!.b`) or a forced result of a
+    /// `password…` name.
     private static func isMemberAccess(_ value: Substring) -> Bool {
-        guard value.utf8.contains(where: { "[!?".utf8.contains($0) }) else { return false }
+        // What a password could be as well counts as one: a value in quotes, one not named like
+        // a variable (`Max.Power!`) or one with digits other than a small index.
+        let before = value.base[..<value.startIndex].unicodeScalars.last
+        guard value.utf8.contains(where: { "[!?".utf8.contains($0) }),
+            let first = value.first, first.isLowercase || "_$@".contains(first),
+            before != "\"", before != "'"
+        else { return false }
         let text = String(value)
         let range = NSRange(text.startIndex..., in: text)
         guard memberAccess.firstMatch(in: text, range: range) != nil else { return false }
+        let withoutIndices = text.replacingOccurrences(
+            of: #"\[[0-9]{1,2}\]"#, with: "[]", options: .regularExpression)
+        if withoutIndices.contains(where: \.isNumber) { return false }
         if ["[", "?.", "!."].contains(where: text.contains) { return true }
-        return text.contains(".") && text.reversed().drop { ")}]:".contains($0) }.first == "!"
+        // A final `!` ends many passwords (`iloveyou.Mom!`), so it marks code only on a name
+        // that starts like the placeholder `password`: `passwordController.text!`.
+        return text.hasPrefix("password") && text.contains(".")
+            && text.reversed().drop { ")}]:".contains($0) }.first == "!"
+    }
+
+    /// Markup around a text, as in `<strong>required</strong>`: an opening tag whose closing tag
+    /// follows on the same line.
+    private static func isMarkup(_ value: Substring) -> Bool {
+        guard value.first == "<",
+            let match = rest(of: String(value.prefix(80)), behind: openingTag)
+        else { return false }
+        let name = value.prefix(80).dropLast(match.count).dropFirst()
+        let line = value.base[value.startIndex...].prefix(markupReach).prefix { !$0.isNewline }
+        return line.contains("</\(name)>")
     }
 
     private static func isVariablePath(_ value: Substring) -> Bool {
@@ -214,19 +247,24 @@ extension SecretDetector {
         return rest(of: String(value), behind: placeholderName) != nil
     }
 
-    /// Nothing but references and the punctuation between them: `${USER}:${PASS}`, `<id>/<key>`.
+    /// Nothing but references and the separators between them: `${USER}:${PASS}`, `<id>/<key>`.
     static func isComposedOfReferences(_ value: Substring) -> Bool {
         guard let first = value.first, "$<{".contains(first) else { return false }
         let text = String(value)
+        // `$ecure$ystem` is a word, not two variables.
+        if text.range(of: #"\$[A-Za-z0-9_]+\$[A-Za-z_]"#, options: .regularExpression) != nil {
+            return false
+        }
         let between = reference.stringByReplacingMatches(
             in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "")
-        return between != text && !between.contains { $0.isLetter || $0.isNumber }
+        return between != text && between.allSatisfy { "-_.:/@,;+=|&\"'\\)]}".contains($0) }
     }
 
     /// At least one word of a quoted phrase mixes letters with digits or symbols, so prose such
     /// as a label or a hint does not count.
     static func looksLikeSecretPhrase(_ value: Substring) -> Bool {
-        guard value.contains(where: \.isWhitespace), !isPlaceholder(value), !isVariablePath(value)
+        guard value.contains(where: \.isWhitespace), !isPlaceholder(value), !isVariablePath(value),
+            !isMarkup(value)
         else { return false }
         return value.split(whereSeparator: \.isWhitespace).contains { word in
             let trimmed = word.reversed().drop { trailingPunctuation.contains($0) }
