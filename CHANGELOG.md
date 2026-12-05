@@ -24,6 +24,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Editing a snippet saves the variant the edit started on, also when a similar command was copied meanwhile; before, the new variant could be overwritten. A double click and "Kopieren" or "Bearbeiten" in the context menu of the selected snippet act on the chosen variant instead of the newest one.
 - Snippets no longer keep part of a password. A value behind a key such as `DB_PASSWORD=` or `Authorization:` was replaced only up to the first space, `;`, `,` or quote; now the whole value becomes the placeholder, also in comments and topics. A quoted value is replaced up to its closing quote. An unquoted value is replaced up to the next space, so a `;`, `,` or `&` written directly behind it goes with it, and in a YAML or INI line (`password: …`) the rest of the line does.
 
 ## [0.4.0] - 2026-11-29

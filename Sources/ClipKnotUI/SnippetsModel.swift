@@ -17,10 +17,12 @@ public final class SnippetsModel {
     public private(set) var shown: [Snippet] = []
     public private(set) var topics: [SnippetTopicCount] = []
     public private(set) var selectedID: Int64?
-    /// The variants of the selected snippet, newest first; empty when it has only one text or
-    /// the lookup failed.
-    public private(set) var variants: [SnippetVariant] = []
-    public var variantIndex = 0
+    /// The variant of the selected snippet that is shown, copied and edited. It is chosen with
+    /// the selection and stays while it exists, also when newer ones arrive; nil without a
+    /// selection or when the variants could not be read.
+    public var selectedVariantID: Int64?
+    /// Every text of the selected snippet, newest first, also when it has only one.
+    private var loadedVariants: [SnippetVariant] = []
     /// The comment field; saved with `commitComment()` when editing ends or the selection moves.
     public var commentDraft = ""
     /// A message about the last action, in words for the user; nil when there is none.
@@ -44,10 +46,9 @@ public final class SnippetsModel {
     /// The snippet whose comment the field shows, so an edit is saved to that snippet even if
     /// the selection has moved by the time it is committed.
     private var commentTargetID: Int64?
-    /// The comment and variant count of the selected snippet as the draft and the picker were
-    /// last filled, to tell an untouched draft from an edit when the list is reloaded.
+    /// The comment of the selected snippet as the draft was last filled, to tell an untouched
+    /// draft from an edit when the list is reloaded.
     private var loadedComment = ""
-    private var loadedVariantCount = 0
 
     public init(store: SnippetStore, copyWriter: OwnCopyWriter = OwnCopyWriter()) {
         self.store = store
@@ -61,11 +62,14 @@ public final class SnippetsModel {
 
     public func topic(of snippet: Snippet) -> String? { topicByID[snippet.id] }
 
-    /// The text of the chosen variant, or of the snippet itself when it has none to choose from.
-    /// The detail view and "Kopieren" both read it, so the text shown is the text copied.
+    /// The variants to choose from, newest first; empty when the snippet has only one text.
+    public var variants: [SnippetVariant] { loadedVariants.count > 1 ? loadedVariants : [] }
+
+    /// The text of the chosen variant, or of the snippet itself when its variants could not be
+    /// read. The detail view and "Kopieren" both read it, so the text shown is the text copied.
     public var displayedText: String {
         guard let selected else { return "" }
-        return variants.indices.contains(variantIndex) ? variants[variantIndex].text : selected.text
+        return loadedVariants.first { $0.id == selectedVariantID }?.text ?? selected.text
     }
 
     public var countText: String {
@@ -149,11 +153,15 @@ public final class SnippetsModel {
         load(selecting: selectedID)
     }
 
+    /// Selecting the selected snippet again keeps the chosen variant: a double click and the
+    /// context menu select their row before they act on it.
     public func select(_ id: Int64?) {
         notice = nil
         collidingSnippetID = nil
         commitComment()
-        selectedID = id.flatMap { id in shown.contains { $0.id == id } ? id : nil }
+        let listed = id.flatMap { id in shown.contains { $0.id == id } ? id : nil }
+        guard listed != selectedID else { return }
+        selectedID = listed
         selectionChanged()
     }
 
@@ -295,21 +303,15 @@ public final class SnippetsModel {
         SnippetExplorer.topics(in: all, language: nil).map(\.name)
     }
 
-    /// Replaces the text of the shown variant. Returns why it was refused, or nil when it was
-    /// stored. The selection and the chosen variant stay.
-    public func saveEditedText(_ text: String) -> String? {
+    /// Replaces the text of the variant the edit started on; no other one is ever written.
+    /// Returns why it was refused, or nil when it was stored. The selection and the chosen
+    /// variant stay.
+    public func saveEditedText(_ text: String, ofVariant variantID: Int64?) -> String? {
         guard let snippet = selected else { return "Kein Snippet ausgewählt." }
+        guard let variantID else { return "Das Snippet existiert nicht mehr." }
         commitComment()
         let outcome: SnippetTextEditOutcome
         do {
-            let variantID: Int64
-            if variants.indices.contains(variantIndex) {
-                variantID = variants[variantIndex].id
-            } else if let only = try store.variants(of: snippet.id).first {
-                variantID = only.id
-            } else {
-                return "Das Snippet existiert nicht mehr."
-            }
             outcome = try creator.editText(ofVariant: variantID, to: text)
         } catch {
             Self.logger.error(
@@ -331,7 +333,6 @@ public final class SnippetsModel {
         case .notFound: return "Das Snippet existiert nicht mehr."
         }
         load(selecting: snippet.id)
-        loadVariants(of: selected)
         return nil
     }
 
@@ -389,7 +390,6 @@ public final class SnippetsModel {
         }
         // Dropping a vanished topic filter refilters with the old selection, so it may be lost.
         if selectedID != id { select(id) }
-        loadVariants(of: selected)
     }
 
     private func clearFilters() {
@@ -451,7 +451,7 @@ public final class SnippetsModel {
         guard let snippet = selected else { return }
         let draft = commentDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         if draft == loadedComment { syncDraftFromSelected() }
-        if snippet.variantCount != loadedVariantCount { loadVariants(of: snippet) }
+        loadVariants(of: snippet)
     }
 
     private func syncDraftFromSelected() {
@@ -465,28 +465,24 @@ public final class SnippetsModel {
         loadedComment = ""
         commentDraft = ""
         syncDraftFromSelected()
-        variants = []
-        variantIndex = 0
-        loadVariants(of: selected)
+        loadedVariants = []
+        selectedVariantID = nil
+        if let snippet = selected { loadVariants(of: snippet) }
     }
 
-    /// Fills the variants of a snippet that has several texts. The chosen variant stays chosen
-    /// while it still exists.
-    private func loadVariants(of snippet: Snippet?) {
-        loadedVariantCount = snippet?.variantCount ?? 0
-        variants = []
-        guard let snippet, snippet.variantCount > 1 else {
-            variantIndex = 0
-            return
-        }
+    /// Reads the texts of the selected snippet. The chosen variant stays chosen while it still
+    /// exists, otherwise the newest one is chosen. A failed read changes nothing.
+    private func loadVariants(of snippet: Snippet) {
         do {
-            let loaded = try store.variants(of: snippet.id)
-            variants = loaded.count > 1 ? loaded : []
+            loadedVariants = try store.variants(of: snippet.id)
         } catch {
             Self.logger.error(
                 "Loading snippet variants failed: \(String(describing: error), privacy: .public)")
+            return
         }
-        if !variants.indices.contains(variantIndex) { variantIndex = 0 }
+        if !loadedVariants.contains(where: { $0.id == selectedVariantID }) {
+            selectedVariantID = loadedVariants.first?.id
+        }
     }
 
     public static func originName(_ origin: SnippetOrigin) -> String {
