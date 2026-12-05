@@ -25,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Searching in the palette and in the Zwischenablage area no longer waits for the hourly maintenance or another long write. Typing shows the last saved state until that write is finished. Other actions, such as opening an entry or pinning it, still wait for it.
 - While you record a shortcut in the Kurzbefehle window, pressing a combination ClipKnot already uses for another action now says that it is taken instead of running that action. The recording also ends when the window loses focus.
 - The entity filter of the Zwischenablage area now filters the list. Until now it only narrowed the days and topics on offer. It combines with the day, topic and pasteboard filters and the search; an export still writes the whole day or topic.
 - Unsaved text is no longer lost silently. A snippet comment that is refused because it holds a secret stays with its snippet and is shown again when you select it; «Verwerfen» at the comment field goes back to the stored comment. A template you are writing or changing is kept when you select another row or «Neues Template»; the row says «Nicht gespeichert», and «Verwerfen» drops the changes. A note that cannot be saved, for example because it is too large, says so and keeps its text; closing its window asks first, and it cannot be opened as a window until it is saved. Quitting ClipKnot saves what can be saved and asks before anything else is discarded. Unsaved drafts are held in memory only.

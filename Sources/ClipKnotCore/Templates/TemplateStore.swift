@@ -28,10 +28,16 @@ public struct TemplateStore: Sendable {
 
     private static let columns = "id, name, body, created_at, updated_at"
     private let database: Database
+    private let reads: ReadConnection
 
-    public init(database: Database) {
+    /// `reads` is where `list` and `search` run.
+    public init(database: Database, reads: ReadConnection = .writer) {
         self.database = database
+        self.reads = reads
     }
+
+    /// This store with `list` and `search` on the search connection.
+    fileprivate var forTyping: TemplateStore { TemplateStore(database: database, reads: .search) }
 
     @discardableResult
     public func add(name: String, body: String, at date: Date = Date()) throws -> Template {
@@ -90,7 +96,7 @@ public struct TemplateStore: Sendable {
 
     /// Every template by name.
     public func list(limit: Int = 1_000) throws -> [Template] {
-        try database.read { connection in
+        try database.read(from: reads) { connection in
             try connection.query(
                 "SELECT \(Self.columns) FROM templates ORDER BY name COLLATE NOCASE, id LIMIT ?",
                 [.int(Int64(limit))], map: Self.map)
@@ -101,7 +107,7 @@ public struct TemplateStore: Sendable {
     public func search(_ query: String, limit: Int = 20) throws -> [Template] {
         let folded = SearchText.fold(query.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !folded.isEmpty else { return try list(limit: limit) }
-        return try database.read { connection in
+        return try database.read(from: reads) { connection in
             try connection.query(
                 """
                 SELECT \(Self.columns) FROM templates WHERE instr(search_text, ?) > 0
@@ -142,7 +148,7 @@ public struct TemplatePaletteSearch: PaletteSource {
     private let store: TemplateStore
 
     public init(store: TemplateStore) {
-        self.store = store
+        self.store = store.forTyping
     }
 
     /// An empty query lists the templates by name.

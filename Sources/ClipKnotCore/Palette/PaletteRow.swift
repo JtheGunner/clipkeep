@@ -201,8 +201,8 @@ public struct PaletteSearch: PaletteSource {
     public init(
         database: Database, pasteboardsEnabled: @escaping @Sendable () -> Bool = { true }
     ) {
-        search = SearchService(database: database)
-        pasteboards = PasteboardStore(database: database)
+        search = SearchService(database: database, reads: .search)
+        pasteboards = PasteboardStore(database: database, reads: .search)
         self.pasteboardsEnabled = pasteboardsEnabled
     }
 

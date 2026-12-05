@@ -5,7 +5,8 @@ public struct SnippetPaletteSearch: PaletteSource {
     private let store: SnippetStore
 
     public init(store: SnippetStore) {
-        self.store = store
+        // Typing must not wait for a write, whatever connection `store` reads from.
+        self.store = SnippetStore(database: store.database, reads: .search)
     }
 
     /// An empty query lists the most recently copied snippets; a query ranks by match.

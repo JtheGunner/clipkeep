@@ -50,6 +50,7 @@ public struct ClipboardBrowser: Sendable {
     private static let topicScanLimit = 100_000
 
     private let database: Database
+    private let reads: ReadConnection
     private let sessions: SessionService
     private let topics: TopicService
     private let ranking: RankingService
@@ -58,7 +59,7 @@ public struct ClipboardBrowser: Sendable {
     /// is deleted or restored, or a parked secret is restored, so an open window can tell it is out of date
     /// without loading the lists. It reads index-backed counts only, never entry text.
     public func changeToken() throws -> String {
-        try database.read { connection in
+        try database.read(from: reads) { connection in
             try connection.query(
                 """
                 SELECT
@@ -76,13 +77,17 @@ public struct ClipboardBrowser: Sendable {
         }
     }
 
+    /// `reads` is where the lookups behind the list and its filters run: the change token, the
+    /// days, topics and entities. The detail of an entry, with its session and topic, and
+    /// `sessions` always read on the writer.
     public init(
         database: Database, ranking: RankingConfiguration = .default,
-        sessions: SessionConfiguration = .default
+        sessions: SessionConfiguration = .default, reads: ReadConnection = .writer
     ) {
         self.database = database
+        self.reads = reads
         self.sessions = SessionService(database: database, configuration: sessions)
-        self.topics = TopicService(database: database)
+        self.topics = TopicService(database: database, reads: reads)
         self.ranking = RankingService(
             database: database, configuration: ranking, sessions: sessions)
     }
@@ -145,7 +150,8 @@ public struct ClipboardBrowser: Sendable {
             parameters = [.text(entity.kind), .text(entity.value)]
         }
         sql += "\nGROUP BY bucket, e.session_id"
-        let pairs: [(bucket: Int64, session: Int64?)] = try database.read { connection in
+        let pairs: [(bucket: Int64, session: Int64?)] = try database.read(from: reads) {
+            connection in
             try connection.query(sql, parameters) {
                 (bucket: $0.int(0), session: $0.isNull(1) ? nil : $0.int(1))
             }
@@ -164,7 +170,7 @@ public struct ClipboardBrowser: Sendable {
     public func topics(limit: Int = 100, entity: EntityFilter? = nil) throws -> [TopicSummary] {
         let all = try topics.topics(limit: entity == nil ? limit : Self.topicScanLimit)
         guard let entity else { return all }
-        let ids: Set<Int64> = try database.read { connection in
+        let ids: Set<Int64> = try database.read(from: reads) { connection in
             Set(
                 try connection.query(
                     """
@@ -207,7 +213,7 @@ public struct ClipboardBrowser: Sendable {
     /// items do not count.
     public func entityChoices(limit: Int = 30) throws -> [EntityChoice] {
         guard limit > 0 else { return [] }
-        return try database.read { connection in
+        return try database.read(from: reads) { connection in
             try connection.query(
                 """
                 SELECT n.kind, n.value, count(*) AS uses FROM entities n
@@ -227,7 +233,7 @@ public struct ClipboardBrowser: Sendable {
     public func entities(contentIDs: [Int64]) throws -> [Int64: RowEntity] {
         guard !contentIDs.isEmpty else { return [:] }
         let marks = Array(repeating: "?", count: contentIDs.count).joined(separator: ",")
-        let found = try database.read { connection in
+        let found = try database.read(from: reads) { connection in
             try connection.query(
                 "SELECT content_id, kind, value FROM entities WHERE content_id IN (\(marks))",
                 contentIDs.map { SQLValue.int($0) }

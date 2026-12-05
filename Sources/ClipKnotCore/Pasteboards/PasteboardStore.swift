@@ -40,9 +40,12 @@ public struct PasteboardStore: Sendable {
     public static let maximumNameLength = 80
 
     private let database: Database
+    private let reads: ReadConnection
 
-    public init(database: Database) {
+    /// `reads` is where `list` and `entry(forShortcut:)`, the lookups of a search, run.
+    public init(database: Database, reads: ReadConnection = .writer) {
         self.database = database
+        self.reads = reads
     }
 
     // MARK: - Pasteboards
@@ -81,7 +84,7 @@ public struct PasteboardStore: Sendable {
 
     /// Alphabetical by name.
     public func list() throws -> [NamedPasteboard] {
-        try database.read { connection in
+        try database.read(from: reads) { connection in
             try connection.query(
                 """
                 SELECT p.id, p.name, p.created_at,
@@ -187,7 +190,7 @@ public struct PasteboardStore: Sendable {
     public func entry(forShortcut shortcut: String) throws -> PasteboardEntry? {
         let key = SearchText.fold(shortcut.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !key.isEmpty else { return nil }
-        return try database.read { connection in
+        return try database.read(from: reads) { connection in
             try connection.query(
                 Self.entrySelect + "WHERE i.shortcut = ? AND c.deleted_at IS NULL",
                 [.text(key)], map: Self.entry
