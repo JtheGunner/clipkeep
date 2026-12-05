@@ -115,6 +115,26 @@ struct InputFieldLayoutTests {
         #expect(try input.fieldFrame().width > HostedInput.windowWidth * 0.8)
     }
 
+    /// A grouped form sets the text of its fields at the trailing edge unless told otherwise.
+    @Test(arguments: [false, true])
+    func typingInAGroupedFormStartsAtTheLeadingEdge(isSecure: Bool) async throws {
+        let input = try await HostedInput(
+            Form {
+                InputField(text: .constant("abc"), prompt: "Hinweis", isSecure: isSecure)
+            }
+            .formStyle(.grouped))
+        let field = try input.field()
+        input.window.makeFirstResponder(field)
+        try await input.settle()
+        let editor = try #require(field.currentEditor() as? NSTextView)
+
+        let start = editor.firstRect(
+            forCharacterRange: NSRange(location: 0, length: 1), actualRange: nil)
+        let startInWindow = input.window.convertFromScreen(start).minX
+
+        #expect(try startInWindow - input.fieldFrame().minX < InputMetrics.horizontalInset)
+    }
+
     @Test func aColumnFormDoesNotRepeatTheNameInFrontOfTheText() async throws {
         let input = try await HostedInput(
             Form {
