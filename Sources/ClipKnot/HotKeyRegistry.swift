@@ -31,6 +31,7 @@ final class HotKeyRegistry {
     private var store: ShortcutStore?
     private var handlers: [ShortcutAction: @MainActor () -> Void] = [:]
     private var hotKeys: [ShortcutAction: GlobalHotKey] = [:]
+    private let recordingSwitch = ShortcutRecordingSwitch()
     /// Whether the action can be used at all; an action of a switched-off module is not registered.
     var availability: (ShortcutAction) -> Bool = { _ in true }
 
@@ -49,6 +50,17 @@ final class HotKeyRegistry {
     func bind(_ action: ShortcutAction, handler: @escaping @MainActor () -> Void) {
         handlers[action] = handler
         register(action)
+    }
+
+    /// Until `endRecording`, a press of any of ClipKnot's shortcuts goes to `recorder` and runs
+    /// nothing. The system hands a registered combination to its hot key, so the recorder would
+    /// not see it as a key press.
+    func beginRecording(by recorder: any ShortcutRecorder) {
+        recordingSwitch.beginRecording(by: recorder)
+    }
+
+    func endRecording() {
+        recordingSwitch.endRecording()
     }
 
     func isAvailable(_ action: ShortcutAction) -> Bool { availability(action) }
@@ -117,12 +129,17 @@ final class HotKeyRegistry {
         let shortcut = configuration.shortcut(for: action)
         let hotKey = GlobalHotKey(
             identifier: action.hotKeyIdentifier, keyCode: shortcut.keyCode,
-            modifiers: shortcut.modifiers.rawValue, action: handler)
+            modifiers: shortcut.modifiers.rawValue,
+            action: { [weak self] in self?.press(action, otherwise: handler) })
         if hotKey == nil {
             Self.logger.error(
                 "The shortcut \(shortcut.display, privacy: .public) for \(action.rawValue, privacy: .public) could not be registered"
             )
         }
         hotKeys[action] = hotKey
+    }
+
+    private func press(_ action: ShortcutAction, otherwise handler: @MainActor () -> Void) {
+        recordingSwitch.press(configuration.shortcut(for: action), otherwise: handler)
     }
 }
