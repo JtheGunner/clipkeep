@@ -137,6 +137,29 @@ private let harmless: [String] = [
         #expect(anonymizer.anonymize(text) == text)
     }
 
+    /// A value is first judged by its fragment, so allowing exactly the fragment shows where it
+    /// ends: at whitespace (also beyond ASCII), a quote, `,` or `;`, or at the length limit.
+    @Test(arguments: [
+        " ", "\t", "\n", "\r", "\u{0B}", "\u{0C}", "\u{85}", "\u{A0}", "\u{2028}", "\u{3000}",
+        "\"", "'", ",", ";",
+    ])
+    func endsTheFirstFragmentAtATerminator(terminator: String) {
+        let anonymizer = SnippetAnonymizer(
+            detector: SecretDetector(allowedHashes: [ContentHashing.exactHash(Fake.head)]))
+        let text = "DB_PASSWORD=\(Fake.head)\(terminator)\(Fake.tail)"
+
+        #expect(anonymizer.anonymize(text) == text)
+    }
+
+    @Test func endsTheFirstFragmentAtTheLengthLimit() {
+        let fragment = String(Fake.long.prefix(SecretDetector.maximumValueLength))
+        let anonymizer = SnippetAnonymizer(
+            detector: SecretDetector(allowedHashes: [ContentHashing.exactHash(fragment)]))
+        let text = "DB_PASSWORD=\(Fake.long) run"
+
+        #expect(anonymizer.anonymize(text) == text)
+    }
+
     @Test(arguments: [
         Case("DB_PASSWORD=<VALUE>;\(Fake.tail)", "DB_PASSWORD=<VALUE>"),
         Case("DB_PASSWORD=\"<VALUE> correct horse\"", "DB_PASSWORD=\"<VALUE>\""),
