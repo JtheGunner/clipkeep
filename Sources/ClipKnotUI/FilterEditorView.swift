@@ -55,7 +55,9 @@ public struct FilterEditorView: View {
             AreaToolbar(help: HelpTexts.filters) {
                 Button("Neuer Filter", systemImage: "plus") { model.startNew() }
                 Button("Importieren …", systemImage: "square.and.arrow.down") { importFile() }
+                    .disabled(model.loadFailed)
                 Button("Exportieren …", systemImage: "square.and.arrow.up") { exportFile() }
+                    .disabled(model.loadFailed)
             }
         }
     }
@@ -80,6 +82,18 @@ public struct FilterEditorView: View {
     // MARK: - Editor
 
     private var editor: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // Outside the scroll view, so it cannot be scrolled out of sight.
+            if model.loadFailed {
+                ToneLabel(tone: .failure, text: FilterEditorModel.loadFailedText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding([.horizontal, .top], 16)
+            }
+            editorContent
+        }
+    }
+
+    private var editorContent: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 Text(HelpTexts.filters)
@@ -190,10 +204,11 @@ public struct FilterEditorView: View {
                 Button("Als eigenen Filter kopieren") { model.duplicate() }
             } else {
                 Button("Löschen", role: .destructive) { confirmsDeletion = true }
-                    .disabled(!model.canDelete)
+                    .disabled(!model.canDelete || model.loadFailed)
                 Button("Speichern") { model.save() }
                     .keyboardShortcut("s", modifiers: .command)
                     .buttonStyle(.borderedProminent)
+                    .disabled(model.loadFailed)
             }
         }
     }
