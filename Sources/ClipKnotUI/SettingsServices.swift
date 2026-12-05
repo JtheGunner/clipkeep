@@ -86,6 +86,8 @@ public struct SettingsServices {
     let appearance: AppearanceAccess
     let launchAtLogin: LaunchAtLoginController?
     let promoter: SnippetPromoter?
+    /// For cleaning stored value remainders.
+    let snippets: SnippetStore?
     let secrets: SecretParker?
     let bitwarden: BitwardenSync?
     let installer: any BitwardenInstalling
@@ -115,6 +117,7 @@ public struct SettingsServices {
         appearance: AppearanceAccess = AppearanceAccess(),
         launchAtLogin: LaunchAtLoginController? = nil,
         promoter: SnippetPromoter? = nil,
+        snippets: SnippetStore? = nil,
         secrets: SecretParker? = nil,
         bitwarden: BitwardenSync? = nil,
         installer: any BitwardenInstalling = HomebrewBitwardenInstaller(),
@@ -143,6 +146,7 @@ public struct SettingsServices {
         self.appearance = appearance
         self.launchAtLogin = launchAtLogin
         self.promoter = promoter
+        self.snippets = snippets
         self.secrets = secrets
         self.bitwarden = bitwarden
         self.installer = installer

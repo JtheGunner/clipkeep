@@ -63,14 +63,24 @@ public struct SecretDetector: Sendable {
                 boundary
                 + #"eyJ[A-Za-z0-9_\-]{8,4096}\.eyJ[A-Za-z0-9_\-]{8,4096}\.[A-Za-z0-9_\-]{8,4096}"#,
             group: 0),
-        // The name may carry a prefix or suffix (DB_PASSWORD, aws_secret_access_key) because the start is
-        // anchored at the beginning of an identifier-like run, which keeps the scan linear.
         Rule(
             kind: .keyValueSecret, confidence: .medium,
-            pattern:
-                #"(?i)(?<![A-Za-z0-9_\-.])[A-Za-z0-9_\-.]{0,64}?(?:api[_-]?key|secret|token|passw(?:or)?d|passwort|kennwort|authorization|credentials?)[A-Za-z0-9_\-.]{0,32}["']?\s{0,8}[:=]\s{0,8}["']?(?:(?:bearer|basic|token)\s{1,4})?([^\s"',;]{8,512})"#,
+            pattern: keywordAssignmentPattern + #"["']?"# + authorizationSchemePattern
+                + #"([^\s"',;]{\#(minimumValueLength),\#(maximumValueLength)})"#,
             group: 1),
     ]
+
+    /// A key that names a credential, up to and including its `:` or `=`. The name may carry a
+    /// prefix or suffix (DB_PASSWORD, aws_secret_access_key) because the start is anchored at the
+    /// beginning of an identifier-like run, which keeps the scan linear. `SnippetAnonymizer` uses
+    /// it as well to find where an assigned value ends.
+    static let keywordAssignmentPattern =
+        #"(?i)(?<![A-Za-z0-9_\-.])[A-Za-z0-9_\-.]{0,64}?(?:api[_-]?key|secret|token|passw(?:or)?d|passwort|kennwort|authorization|credentials?)[A-Za-z0-9_\-.]{0,32}["']?\s{0,8}[:=]\s{0,8}"#
+    /// An optional authorisation scheme between the key and its value.
+    static let authorizationSchemePattern = #"(?:(?:bearer|basic|token)\s{1,4})?"#
+    /// Length limits of the value the key/value rule captures.
+    static let minimumValueLength = 8
+    static let maximumValueLength = 512
 
     private static let compiled: [(Rule, NSRegularExpression)] = rules.map {
         // The patterns are constants covered by tests, so a failure is a programmer error.
@@ -145,10 +155,15 @@ public struct SecretDetector: Sendable {
     private func claim(
         kind: SecretKind, confidence: SecretConfidence, range: Range<String.Index>, in text: String
     ) -> Claim {
-        let allowed = allowedHashes.contains(ContentHashing.exactHash(String(text[range])))
+        let allowed = isAllowed(text[range])
         return Claim(
             range: range,
             match: allowed ? nil : SecretMatch(kind: kind, confidence: confidence, range: range))
+    }
+
+    /// Whether the user marked exactly this value as "not a secret".
+    func isAllowed(_ value: Substring) -> Bool {
+        !allowedHashes.isEmpty && allowedHashes.contains(ContentHashing.exactHash(String(value)))
     }
 
     /// Merges two position-sorted lists in linear time, dropping new claims that overlap an
@@ -212,7 +227,7 @@ public struct SecretDetector: Sendable {
     }
 
     /// A key/value hint only counts when the value is not a placeholder, a call or an identifier.
-    private static func looksLikeSecretValue(_ value: Substring) -> Bool {
+    static func looksLikeSecretValue(_ value: Substring) -> Bool {
         let lowered = value.lowercased()
         let placeholders = [
             "password", "changeme", "example", "your_", "<", "${", "{{", "null", "none",

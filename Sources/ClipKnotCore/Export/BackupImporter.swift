@@ -152,6 +152,9 @@ public struct BackupImporter: Sendable {
     ) throws {
         let store = SnippetStore(database: database)
         let creator = SnippetCreator(store: store, residualDetector: detector)
+        // A backup made by an earlier version can carry the rest of a value behind its
+        // placeholder.
+        let anonymizer = SnippetAnonymizer(detector: detector)
         for snippet in snippets {
             guard let language = SnippetLanguage(rawValue: snippet.language) else {
                 report.skipped += 1
@@ -159,10 +162,12 @@ public struct BackupImporter: Sendable {
             }
             var storedID: Int64?
             var added = false
-            for variant in snippet.variants where !isSecret(variant.text) {
+            for variant in snippet.variants {
+                let text = anonymizer.removingRemainders(from: variant.text)
+                guard !isSecret(text) else { continue }
                 let origin = SnippetOrigin(rawValue: variant.origin) ?? .manual
                 let outcome = try store.add(
-                    text: variant.text, language: language, origin: origin,
+                    text: text, language: language, origin: origin,
                     appName: variant.appName, bumpingExisting: false, at: variant.createdAt)
                 switch outcome {
                 case .inserted(let id):

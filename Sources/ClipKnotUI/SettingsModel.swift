@@ -27,6 +27,13 @@ public final class SettingsModel {
         case finished(String)
     }
 
+    /// The check for stored value remainders and their cleaning.
+    public enum RemainderCleanupState: Equatable, Sendable {
+        case idle
+        case running
+        case finished(String)
+    }
+
     public static let minimumLengthPresets = [1, 2, 5, 10]
     public static let maximumLengthPresets = [10_000, 100_000, 1_000_000]
     public static let maximumImageMegabytePresets = [1, 5, 10, 50]
@@ -76,6 +83,12 @@ public final class SettingsModel {
     public private(set) var retentionPrompt: RetentionPrompt?
     public private(set) var backfill = BackfillState.idle
 
+    public private(set) var remainderCleanup = RemainderCleanupState.idle
+    /// How many snippets hold a remainder, while the cleaning waits for the user's confirmation.
+    public private(set) var remainderPrompt: Int?
+
+    /// The running check or cleaning; tests wait for it.
+    var remainderTask: Task<Void, Never>?
     private var hasAskedForAccessibility = false
     /// The running backfill; tests wait for it.
     var backfillTask: Task<Void, Never>?
@@ -433,6 +446,79 @@ public final class SettingsModel {
             backfill = .finished(
                 "Das Übernehmen ist fehlgeschlagen. Bereits übernommene Einträge bleiben erhalten; ein erneuter Lauf setzt sie fort."
             )
+        }
+    }
+
+    // MARK: - Stored value remainders
+
+    public var canCleanRemainders: Bool {
+        services.snippets != nil && remainderCleanup != .running
+    }
+
+    /// Counts the affected snippets off the main thread. Nothing is changed; when there are
+    /// some, `remainderPrompt` asks for confirmation.
+    public func startRemainderCheck() {
+        guard let snippets = services.snippets, remainderCleanup != .running else { return }
+        remainderCleanup = .running
+        remainderPrompt = nil
+        remainderTask = Task { [weak self] in
+            let result = await Task.detached(priority: .userInitiated) {
+                Result { try snippets.countSnippetsWithRemainders(using: SnippetAnonymizer()) }
+            }.value
+            self?.finishRemainderCheck(result)
+        }
+    }
+
+    public func confirmRemainderCleanup() {
+        guard let snippets = services.snippets, remainderPrompt != nil,
+            remainderCleanup != .running
+        else { return }
+        remainderPrompt = nil
+        remainderCleanup = .running
+        remainderTask = Task { [weak self] in
+            let result = await Task.detached(priority: .userInitiated) {
+                Result { try snippets.removeRemainders(using: SnippetAnonymizer()) }
+            }.value
+            self?.finishRemainderCleanup(result)
+        }
+    }
+
+    public func cancelRemainderCleanup() {
+        remainderPrompt = nil
+    }
+
+    static func describe(_ report: SnippetRemainderReport) -> String {
+        let cleaned = "Bereinigte Snippets: \(report.cleaned)."
+        guard report.needingReview > 0 else { return cleaned }
+        return cleaned
+            + " Von Hand zu prüfen: \(report.needingReview) (bereinigt gäbe es den Text doppelt)."
+    }
+
+    private func finishRemainderCheck(_ result: Result<Int, Error>) {
+        switch result {
+        case .success(0):
+            remainderCleanup = .finished("Keine Reste gefunden.")
+        case .success(let affected):
+            remainderCleanup = .idle
+            remainderPrompt = affected
+        case .failure(let error):
+            Self.logger.error(
+                "Checking snippets for remainders failed: \(String(describing: error), privacy: .public)"
+            )
+            remainderCleanup = .finished("Die Prüfung ist fehlgeschlagen.")
+        }
+    }
+
+    private func finishRemainderCleanup(_ result: Result<SnippetRemainderReport, Error>) {
+        switch result {
+        case .success(let report):
+            remainderCleanup = .finished(Self.describe(report))
+        case .failure(let error):
+            Self.logger.error(
+                "Cleaning snippet remainders failed: \(String(describing: error), privacy: .public)"
+            )
+            remainderCleanup = .finished(
+                "Das Bereinigen ist fehlgeschlagen. Es wurde nichts geändert.")
         }
     }
 

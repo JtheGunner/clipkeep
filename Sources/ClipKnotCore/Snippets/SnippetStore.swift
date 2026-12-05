@@ -94,7 +94,8 @@ public struct SnippetStore: Sendable {
         (SELECT count(*) FROM snippet_variants v WHERE v.snippet_id = s.id), \
         s.shape_hash, s.search_text, s.topic_override
         """
-    private let database: Database
+    /// Internal for the extensions of the store in other files.
+    let database: Database
 
     public init(database: Database) {
         self.database = database
