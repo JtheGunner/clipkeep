@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>ClipKnot app icon for 16 and 32 pixels</title>
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#232a5c"/>
+      <stop offset="1" stop-color="#12163a"/>
+    </linearGradient>
+    <mask id="under-lower" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="#fff"/>
+      <path d="M424 491V709" stroke="#000" stroke-width="150"/>
+    </mask>
+    <mask id="under-upper" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="#fff"/>
+      <path d="M600 315V533" stroke="#000" stroke-width="150"/>
+    </mask>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="190" fill="url(#tile)"/>
+  <rect x="103" y="103" width="818" height="818" rx="187" fill="none" stroke="#fff" stroke-opacity=".1" stroke-width="6"/>
+  <path mask="url(#under-lower)" d="M348 232H484A116 116 0 0 1 600 348V484A116 116 0 0 1 484 600H348A116 116 0 0 1 232 484V348A116 116 0 0 1 348 232Z" fill="none" stroke="#f2f1ff" stroke-width="82"/>
+  <path mask="url(#under-upper)" d="M540 424H676A116 116 0 0 1 792 540V676A116 116 0 0 1 676 792H540A116 116 0 0 1 424 676V540A116 116 0 0 1 540 424Z" fill="none" stroke="#8f9bff" stroke-width="82"/>
+</svg>
