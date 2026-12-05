@@ -34,10 +34,16 @@ public struct TopicService: Sendable {
 
     private let database: Database
     private let configuration: TopicConfiguration
+    private let reads: ReadConnection
 
-    public init(database: Database, configuration: TopicConfiguration = .default) {
+    /// `reads` is where `topics` runs; clustering and everything else stays on the writer.
+    public init(
+        database: Database, configuration: TopicConfiguration = .default,
+        reads: ReadConnection = .writer
+    ) {
         self.database = database
         self.configuration = configuration
+        self.reads = reads
     }
 
     // MARK: - Clustering
@@ -146,7 +152,7 @@ public struct TopicService: Sendable {
 
     public func topics(limit: Int = 100) throws -> [TopicSummary] {
         guard limit > 0 else { return [] }
-        return try database.read { connection in
+        return try database.read(from: reads) { connection in
             try connection.query(
                 """
                 SELECT t.id, t.label, t.keywords, t.label_is_manual,

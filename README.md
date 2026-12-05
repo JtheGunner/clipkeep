@@ -162,6 +162,7 @@ To build a distributable zip and its SHA-256 checksum, run `VERSION=1.0.0 ./scri
 | 🧫 | `./scripts/sandbox.sh start` | Run a throwaway copy with demo data, see [Sandbox](#-sandbox) |
 | 🎨 | `./scripts/lint.sh` | Check formatting with swift-format (`--fix` rewrites files) |
 | 📏 | `./scripts/eval.sh` | Search-quality and next-paste suggestion evaluation, see [`eval/README.md`](eval/README.md) |
+| ⏱️ | `CLIPKNOT_MEASURE_CONTENTION=1 ./scripts/test.sh -c release -Xswiftc -enable-testing --no-parallel --filter MaintenanceContentionMeasurement` | Measure how long searching and pinning wait during maintenance, with generated data (takes several minutes) |
 
 ---
 

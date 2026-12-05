@@ -99,9 +99,12 @@ public struct SnippetStore: Sendable {
         """
     /// Internal for the extensions of the store in other files.
     let database: Database
+    private let reads: ReadConnection
 
-    public init(database: Database) {
+    /// `reads` is where `list` and `search` run.
+    public init(database: Database, reads: ReadConnection = .writer) {
         self.database = database
+        self.reads = reads
     }
 
     /// Stores `text` as a new snippet, as a new variant of the snippet with the same shape, or
@@ -220,7 +223,7 @@ public struct SnippetStore: Sendable {
     /// Snippets, newest first.
     public func list(limit: Int) throws -> [Snippet] {
         guard limit > 0 else { return [] }
-        return try database.read { connection in
+        return try database.read(from: reads) { connection in
             try connection.query(
                 """
                 SELECT \(Self.qualifiedColumns) FROM snippets s
@@ -270,7 +273,7 @@ public struct SnippetStore: Sendable {
             : "\nORDER BY bm25(snippets_fts), s.copy_count DESC, s.last_copied_at DESC, s.id DESC LIMIT ?"
         parameters.append(.int(Int64(limit)))
 
-        return try database.read { connection in
+        return try database.read(from: reads) { connection in
             try connection.query(sql, parameters, map: Self.snippet)
         }
     }

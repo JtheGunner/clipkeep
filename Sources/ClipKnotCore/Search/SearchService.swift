@@ -10,9 +10,12 @@ public struct SearchService: Sendable {
     /// clearly better match still wins, and terms without any relevance signal stay unaffected.
     private static let importanceBoost = 0.5
     private let database: Database
+    private let reads: ReadConnection
 
-    public init(database: Database) {
+    /// `reads: .search` is for searching while the user types.
+    public init(database: Database, reads: ReadConnection = .writer) {
         self.database = database
+        self.reads = reads
     }
 
     public func search(_ query: String, filter: SearchFilter = SearchFilter()) throws -> [SearchHit]
@@ -131,7 +134,7 @@ public struct SearchService: Sendable {
             ORDER BY \(order)
             """
 
-        return try database.read { connection in
+        return try database.read(from: reads) { connection in
             try connection.query(sql, parameters) { row in
                 SearchHit(
                     contentID: row.int(0), text: row.text(1), kind: row.text(2),
@@ -160,7 +163,7 @@ public struct SearchService: Sendable {
                     ORDER BY copied_at DESC, id DESC LIMIT 1)
             FROM contents c WHERE c.id IN (\(marks)) AND c.deleted_at IS NULL
             """
-        let found = try database.read { connection in
+        let found = try database.read(from: reads) { connection in
             try connection.query(sql, ids.map { SQLValue.int($0) }) { row in
                 SearchHit(
                     contentID: row.int(0), text: row.text(1), kind: row.text(2),

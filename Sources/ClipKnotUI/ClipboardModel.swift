@@ -80,12 +80,15 @@ public final class ClipboardModel {
         thumbnails: ThumbnailCache = .shared, calendar: Calendar = .current
     ) {
         self.thumbnails = thumbnails
-        browser = ClipboardBrowser(database: database)
-        search = SearchService(database: database)
+        // The list, its filters and the polling for changes read on the search connection, so they
+        // do not wait for a long write such as maintenance. The detail of a selected entry, also
+        // when a reload selects it again, and every action still wait on the writer.
+        browser = ClipboardBrowser(database: database, reads: .search)
+        search = SearchService(database: database, reads: .search)
         actions = ItemActions(database: database)
         exporter = MarkdownExporter(database: database)
         topics = TopicService(database: database)
-        pasteboards = PasteboardStore(database: database)
+        pasteboards = PasteboardStore(database: database, reads: .search)
         self.services = services
         self.calendar = calendar
     }
@@ -170,10 +173,11 @@ public final class ClipboardModel {
     public func open() {
         query = ""
         lastDeletedID = nil
+        // Taken before the lists: a commit while they load then shows up as a change.
+        shownChangeToken = try? browser.changeToken()
         reloadChoices()
         updateBaseHeader()
         reloadRows()
-        shownChangeToken = try? browser.changeToken()
     }
 
     // MARK: - Keeping up with changes
