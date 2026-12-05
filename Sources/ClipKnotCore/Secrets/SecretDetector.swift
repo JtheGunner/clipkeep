@@ -27,6 +27,8 @@ public struct SecretDetector: Sendable {
         /// Whether the last group is unquoted, so a `)` closing a substitution around the
         /// command is not part of the value.
         var trimsLastGroup = false
+        /// Literals every match holds: one of each group. A text without them is not scanned.
+        var requiredLiterals: [[String]] = []
 
         /// Whether the position of the value, not its look, makes it a secret.
         var isPositional: Bool {
@@ -153,8 +155,9 @@ public struct SecretDetector: Sendable {
     public func detect(in text: String, includingEntropyTokens: Bool = true) -> [SecretMatch] {
         let whole = NSRange(text.startIndex..., in: text)
         var claims: [Claim] = []
+        let literals = LiteralIndex(text)
 
-        for (rule, regex) in Self.compiled {
+        for (rule, regex) in Self.compiled where literals.holds(rule.requiredLiterals) {
             var found: [Claim] = []
             var claimIndex = 0
             for result in regex.matches(in: text, range: whole) {

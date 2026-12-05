@@ -16,14 +16,16 @@ extension SecretDetector {
                 // -u, also behind flags without an argument (-sSu), and --user.
                 + #"(?:-[sSkvLfgiIN#]{0,6}?u(?:"# + space + #")?+|--user(?:=|"# + space + #"))"#
                 + curlCredentials,
-            groups: [1, 2, 3, 4, 5, 6], check: .position, trimsLastGroup: true),
+            groups: [1, 2, 3, 4, 5, 6], check: .position, trimsLastGroup: true,
+            requiredLiterals: [["curl"]]),
         Rule(
             kind: .keyValueSecret, confidence: .medium,
             pattern: command(
                 "(?:mysql|mariadb|mysqldump|mysqladmin|mysqlimport)",
                 names: "(?:mysql|mariadb|mysqldump|mysqladmin|mysqlimport)")
                 + "-p" + shellValue,
-            groups: [1, 2, 3], check: .mysqlPassword, trimsLastGroup: true),
+            groups: [1, 2, 3], check: .mysqlPassword, trimsLastGroup: true,
+            requiredLiterals: [["mysql", "mariadb"]]),
         Rule(
             kind: .keyValueSecret, confidence: .medium,
             // Only sshpass's own options may stand before -p: a later -p belongs to the
@@ -31,19 +33,23 @@ extension SecretDetector {
             pattern: #"(?<![A-Za-z0-9_.\-])sshpass(?:\.exe)?"# + space
                 + #"(?:(?:-[vhV]{1,3}|-P(?:"# + space + ")?+" + promptValue + ")" + space
                 + #"){0,4}+-[vhV]{0,3}p(?:"# + space + ")?+" + shellValue,
-            groups: [1, 2, 3], check: .position, trimsLastGroup: true),
+            groups: [1, 2, 3], check: .position, trimsLastGroup: true,
+            requiredLiterals: [["sshpass"]]),
         Rule(
             kind: .keyValueSecret, confidence: .medium,
             pattern: #"(?<![A-Za-z0-9_\-])--password"# + space
                 // A quote followed by a space closes a string in code: "--password " + value.
                 + #"(?:"(?!\s)((?:[^"\\\r\n]|\\.){1,512})"|'(?!\s)([^'\r\n]{1,512})'|"#
                 + unquotedValue + ")",
-            groups: [1, 2, 3], check: .passwordOption, trimsLastGroup: true),
+            groups: [1, 2, 3], check: .passwordOption, trimsLastGroup: true,
+            requiredLiterals: [["--password"]]),
         Rule(
             kind: .keyValueSecret, confidence: .medium,
             pattern: #"(?i)(?<![A-Za-z0-9_])identified\s{1,16}by\s{1,16}"#
                 + #"(?:'((?:[^'\\\r\n]|''|\\.){1,512})'|"((?:[^"\\\r\n]|""|\\.){1,512})")"#,
-            groups: [1, 2], check: .position),
+            groups: [1, 2], check: .position,
+            // Not all of "identified": ignoring case, `fi` also matches the ligature "ﬁ".
+            requiredLiterals: [["dent"]]),
     ]
 
     /// A value with spaces in quotes behind a key. It applies only where the key/value rule did
@@ -58,7 +64,9 @@ extension SecretDetector {
             + #"|'"# + authorizationSchemePattern
             + #"(?!\s)([^'\r\n]{\#(minimumValueLength),\#(maximumValueLength)})')"#
             + #"(?![A-Za-z0-9_$])"#,
-        groups: [1, 2], check: .quotedPhrase)
+        groups: [1, 2], check: .quotedPhrase,
+        // Punctuation only: ignoring case, the key words also match letters outside ASCII.
+        requiredLiterals: [[":", "="], ["\"", "'"]])
 
     /// Blank space between arguments, line continuations included.
     private static let space = #"(?:[ \t]|\\\r?\n){1,16}+"#
@@ -93,7 +101,7 @@ extension SecretDetector {
                 + "([^\(excluded)@]{0,512}(?:@[^\(excluded)@?#]{0,128}(?=@)){0,4}+)"
                 // `image:tag@sha256:…` names a digest, not a host.
                 + #"@(?!sha\d{3}:)(?=[^\s/@"'])"#,
-            groups: [1], check: .urlPassword)
+            groups: [1], check: .urlPassword, requiredLiterals: [["://"]])
     }
 
     /// The command name and its arguments up to the option that follows. The arguments stay within
