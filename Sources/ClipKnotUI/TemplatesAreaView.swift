@@ -49,7 +49,7 @@ struct TemplatesAreaView: View {
             onDelete: askToDeleteSelected,
             onOpen: { _ in },
             menu: { id in
-                // Asks about the clicked row without selecting it, which would drop unsaved edits.
+                // Asks about the clicked row without selecting it, so the editor stays.
                 if let template = model.visibleTemplates.first(where: { $0.id == id }) {
                     EntryDeleteMenuButton {
                         pendingDeletion = template
@@ -58,7 +58,9 @@ struct TemplatesAreaView: View {
             },
             columns: {
                 TableColumn("Template") { template in
-                    AreaPrimaryCell(leading: .symbol("doc.text"), title: template.name)
+                    AreaPrimaryCell(
+                        leading: .symbol("doc.text"), title: template.name,
+                        subtitle: model.subtitle(of: template.id))
                 }
                 .width(min: 160, ideal: 340)
                 .disabledCustomizationBehavior(.visibility)
@@ -106,6 +108,9 @@ struct TemplatesAreaView: View {
                     ToneLabel(tone: .failure, text: message)
                 }
                 Spacer()
+                if model.hasUnsavedDraft {
+                    Button("Verwerfen") { model.discardDraft() }
+                }
                 Button("Speichern") { model.save() }
                     .keyboardShortcut("s", modifiers: .command)
                     .buttonStyle(.borderedProminent)
