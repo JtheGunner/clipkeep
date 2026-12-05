@@ -24,6 +24,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- A backup that is too large to be imported again (over 1 GB) now says so after the export; the file is still written.
+- Importing a backup keeps the copy count and the last copy of the snippet variants it adds. Before, they started over at one copy or none. Variants that are already stored stay as they are.
+- Importing a backup made by an earlier version no longer adds a second copy event for a text that is already stored with Windows line endings or in another Unicode composition, and such entries get back into their pasteboards with their shortcut.
+- The description of the «Sicherung» export now says that the formatting (RTF, HTML) of copied texts is not included.
 - Common ways of writing a password are now recognised as secrets: in a URL (`postgres://user:…@host`), with `curl -u` / `--user`, `mysql -p…` and its sibling commands, `sshpass -p`, `--password …` and SQL `IDENTIFIED BY '…'`. Behind a key such as `password:`, values with parentheses and quoted values with spaces are recognised, and a value that only begins like a placeholder (`password1234…`, `null…`) no longer counts as one; `$DB_PASSWORD` and `$(…)` now do. Entries already in the history are not checked again.
 - The Markdown export of a day holds exactly the copies made on that day. A session that runs across midnight is split between the two days, and its heading shows the time from the first to the last copy exported. Before, the whole session went into the export of the day it started on, and the following day left those copies out.
 - The filter editor no longer replaces your filters after they could not be read, for example after going back to an older version that does not know one of their steps. Saving, deleting, importing and exporting are locked and an error stays at the top of the editor until the filters load again; before, the next save or import overwrote all of them.
