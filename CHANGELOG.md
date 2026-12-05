@@ -25,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- A copy made while the Zwischenablage area is open no longer shrinks a list you have scrolled through back to its first 200 entries. All loaded entries stay, and so does the selected one, also beyond row 200. The same applies after renaming, merging, moving or splitting a topic.
 - With "Zwischenablage nach dem Einfügen wiederherstellen" on, a second paste made before the first one had restored the clipboard no longer loses your clipboard content, for example <kbd>⌃</kbd><kbd>⌥</kbd><kbd>P</kbd> twice or followed by <kbd>⌃</kbd><kbd>⌥</kbd><kbd>N</kbd>. Before, the pasted text of the first one was put back instead.
 - <kbd>⌘</kbd><kbd>⌫</kbd> in the queue view of the palette does nothing when no entry is selected, for example after a copy arrived while the palette was open on an empty queue. Before, it asked the list to select a row that does not exist.
 - A backup that is too large to be imported again (over 1 GB) now says so after the export; the file is still written.

@@ -193,14 +193,32 @@ public final class ClipboardModel {
         return true
     }
 
-    /// Reloads the lists and puts the selection back.
+    /// Reloads the lists, with as many pages of entries as before, and puts the selection back.
     func refreshKeepingView() {
         let keptContentID = selectedRow?.row.contentID
         // A merged topic is gone from the choices, and the filter on it is dropped there.
         reloadChoices()
         updateBaseHeader()
-        reloadRows()
-        if let keptContentID { reselect(contentID: keptContentID) }
+        reloadRows(keepingPages: true)
+        guard let keptContentID else { return }
+        // New copies may have pushed the entry past the loaded pages. A deleted entry is not
+        // looked for.
+        if !rows.contains(where: { $0.row.contentID == keptContentID }),
+            isStored(contentID: keptContentID)
+        {
+            loadMoreEntries()
+        }
+        reselect(contentID: keptContentID)
+    }
+
+    /// Whether the entry exists and is not deleted.
+    private func isStored(contentID: Int64) -> Bool {
+        do {
+            return try !search.hits(ids: [contentID]).isEmpty
+        } catch {
+            Self.logger.error("Entry lookup failed: \(String(describing: error), privacy: .public)")
+            return false
+        }
     }
 
     /// Highlights the row of the entry again and shows its detail, when the list still has it.
@@ -336,9 +354,11 @@ public final class ClipboardModel {
 
     var trimmedQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    func reloadRows() {
+    /// Loads the entries anew and clears the selection. It starts at the first page unless
+    /// `keepingPages` asks for as many as are loaded.
+    func reloadRows(keepingPages: Bool = false) {
         entriesExhausted = true
-        searchRowLimit = Self.searchLimit
+        if !keepingPages { searchRowLimit = Self.searchLimit }
         do {
             let hits = try searchHits(limit: searchRowLimit)
             setRows(rows(from: hits))
@@ -353,9 +373,15 @@ public final class ClipboardModel {
 
     /// The rows of these hits, each with the entity its content mentions.
     private func rows(from hits: [SearchHit]) -> [ClipboardRow] {
-        let entities: [Int64: RowEntity]
+        var entities: [Int64: RowEntity] = [:]
+        let contentIDs = hits.map(\.contentID)
         do {
-            entities = try browser.entities(contentIDs: hits.map(\.contentID))
+            // In blocks: a refresh asks for every loaded page, and a statement takes only so
+            // many parameters.
+            for start in stride(from: 0, to: contentIDs.count, by: Self.searchLimit) {
+                let block = contentIDs[start...].prefix(Self.searchLimit)
+                entities.merge(try browser.entities(contentIDs: Array(block))) { first, _ in first }
+            }
         } catch {
             Self.logger.error("Entities failed: \(String(describing: error), privacy: .public)")
             entities = [:]
