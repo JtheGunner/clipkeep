@@ -17,8 +17,8 @@ public struct MarkdownDocument: Sendable, Equatable {
 }
 
 /// Writes sessions as readable Markdown: one section per session, one block per copy with time,
-/// source and content. Secrets never leave the app: a parked secret and any text the detector
-/// still flags appear as a reference line only.
+/// source and content. A day export holds only the copies of that day. Secrets never leave the
+/// app: a parked secret and any text the detector still flags appear as a reference line only.
 public struct MarkdownExporter: Sendable {
     static let secretLine = "_Secret – gesichert, Wert nicht exportiert_"
 
@@ -35,6 +35,14 @@ public struct MarkdownExporter: Sendable {
         self.detector = detector
     }
 
+    private struct Selection {
+        let title: String
+        let baseName: String
+        let sessions: [SessionSummary]
+        /// Set for a day: only the copies from its start up to the next day are exported.
+        var day: Range<Date>?
+    }
+
     private struct Block {
         let time: Date
         let kind: String
@@ -46,15 +54,19 @@ public struct MarkdownExporter: Sendable {
 
     /// Nil when the scope has no sessions with entries.
     public func export(_ scope: ExportScope) throws -> MarkdownDocument? {
-        let (title, name, sessions) = try resolve(scope)
-        guard !sessions.isEmpty else { return nil }
-        var lines = ["# \(title)", ""]
+        let selection = try resolve(scope)
+        guard !selection.sessions.isEmpty else { return nil }
+        var lines = ["# \(selection.title)", ""]
         var count = 0
         var withheld = 0
-        for session in sessions {
-            let blocks = try blocks(of: session.id)
-            guard !blocks.isEmpty else { continue }
-            lines.append("## \(heading(of: session))")
+        for session in selection.sessions {
+            let blocks = try blocks(of: session.id, in: selection.day)
+            guard let first = blocks.first, let last = blocks.last else { continue }
+            // A day export may hold only part of a session, so its heading spans those copies.
+            let (start, end) =
+                selection.day == nil
+                ? (session.startedAt, session.endedAt) : (first.time, last.time)
+            lines.append("## \(heading(of: session, from: start, to: end))")
             lines.append("")
             for block in blocks {
                 count += 1
@@ -72,7 +84,8 @@ public struct MarkdownExporter: Sendable {
         }
         guard count > 0 else { return nil }
         return MarkdownDocument(
-            fileName: name + ".md", text: lines.joined(separator: "\n"), entryCount: count,
+            fileName: selection.baseName + ".md", text: lines.joined(separator: "\n"),
+            entryCount: count,
             withheldSecrets: withheld)
     }
 
@@ -110,42 +123,47 @@ public struct MarkdownExporter: Sendable {
 
     // MARK: - Scope
 
-    private func resolve(_ scope: ExportScope) throws -> (String, String, [SessionSummary]) {
+    private func resolve(_ scope: ExportScope) throws -> Selection {
         let format = ClipboardFormat(calendar: calendar)
         let service = SessionService(database: database)
         switch scope {
         case .session(let id):
             let sessions = try service.sessions(ids: [id])
             let start = sessions.first?.startedAt ?? Date()
-            return (
-                "Session \(format.dateTime(start))",
-                "clipknot-session-\(stamp(start, "yyyy-MM-dd-HHmm"))", sessions
-            )
+            return Selection(
+                title: "Session \(format.dateTime(start))",
+                baseName: "clipknot-session-\(stamp(start, "yyyy-MM-dd-HHmm"))",
+                sessions: sessions)
         case .day(let date):
             let start = calendar.startOfDay(for: date)
             let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start
             let ids: [Int64] = try database.read { connection in
                 try connection.query(
-                    "SELECT id FROM sessions WHERE started_at >= ? AND started_at < ?",
+                    """
+                    SELECT DISTINCT e.session_id
+                    FROM copy_events e JOIN contents c ON c.id = e.content_id
+                    WHERE e.copied_at >= ? AND e.copied_at < ? AND e.session_id IS NOT NULL
+                        AND c.deleted_at IS NULL
+                    """,
                     [SQLValue(start), SQLValue(end)]
                 ) { $0.int(0) }
             }
-            return (
-                "Zwischenablage \(format.dayTitle(start, relativeTo: false))",
-                "clipknot-\(stamp(start, "yyyy-MM-dd"))", try service.sessions(ids: ids)
-            )
+            return Selection(
+                title: "Zwischenablage \(format.dayTitle(start, relativeTo: false))",
+                baseName: "clipknot-\(stamp(start, "yyyy-MM-dd"))",
+                sessions: try service.sessions(ids: ids), day: start..<end)
         case .topic(let id):
             let label: String? = try database.read { connection in
                 try connection.query("SELECT label FROM topics WHERE id = ?", [.int(id)]) {
                     $0.text(0)
                 }.first
             }
-            guard let label else { return ("", "", []) }
+            guard let label else { return Selection(title: "", baseName: "", sessions: []) }
             let ids = try TopicService(database: database).sessionIDs(inTopic: id)
-            return (
-                "Thema: \(Self.oneLine(label))", "clipknot-thema-\(Self.slug(label))",
-                try service.sessions(ids: ids)
-            )
+            return Selection(
+                title: "Thema: \(Self.oneLine(label))",
+                baseName: "clipknot-thema-\(Self.slug(label))",
+                sessions: try service.sessions(ids: ids))
         }
     }
 
@@ -179,23 +197,28 @@ public struct MarkdownExporter: Sendable {
 
     // MARK: - Content
 
-    private func heading(of session: SessionSummary) -> String {
+    private func heading(of session: SessionSummary, from start: Date, to end: Date) -> String {
         let format = ClipboardFormat(calendar: calendar)
-        var heading = "\(format.dateTime(session.startedAt)) – \(format.time(session.endedAt))"
+        var heading = "\(format.dateTime(start)) – \(format.time(end))"
         let sources = format.sessionSubtitle(session)
         if !sources.isEmpty { heading += " · \(Self.oneLine(sources))" }
         return heading
     }
 
-    private func blocks(of sessionID: Int64) throws -> [Block] {
-        try database.read { connection in
+    private func blocks(of sessionID: Int64, in day: Range<Date>?) throws -> [Block] {
+        // Without a day the bounds are open, so every copy of the session passes.
+        let earliest = day?.lowerBound.timeIntervalSince1970 ?? -Double.infinity
+        let latest = day?.upperBound.timeIntervalSince1970 ?? Double.infinity
+        return try database.read { connection in
             try connection.query(
                 """
                 SELECT e.copied_at, c.kind, c.text, e.app_name, e.window_title, e.url
                 FROM copy_events e JOIN contents c ON c.id = e.content_id
-                WHERE e.session_id = ? AND c.deleted_at IS NULL ORDER BY e.copied_at, e.id
+                WHERE e.session_id = ? AND c.deleted_at IS NULL
+                    AND e.copied_at >= ? AND e.copied_at < ?
+                ORDER BY e.copied_at, e.id
                 """,
-                [.int(sessionID)]
+                [.int(sessionID), .double(earliest), .double(latest)]
             ) {
                 Block(
                     time: Date(timeIntervalSince1970: $0.double(0)), kind: $0.text(1),

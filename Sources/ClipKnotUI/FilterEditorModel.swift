@@ -63,6 +63,8 @@ public final class FilterEditorModel {
 
     public static let builtInGroupName = "Eingebaut"
     public static let sampleText = "  Hallo Welt\nzweite Zeile mit  Leerzeichen  "
+    public static let loadFailedText =
+        "Die Filter konnten nicht geladen werden. Speichern, Löschen, Importieren und Exportieren sind gesperrt, damit die gespeicherten Filter erhalten bleiben."
 
     public private(set) var library = CustomFilterLibrary()
     public private(set) var selection: FilterListEntry?
@@ -78,6 +80,9 @@ public final class FilterEditorModel {
     /// The last problem or confirmation, in words for the user.
     public private(set) var message: String?
     public private(set) var messageIsError = false
+    /// True while the stored filters could not be read. Nothing is written or exported then, so
+    /// the stored data is not replaced by the empty library.
+    public private(set) var loadFailed = false
 
     private let store: CustomFilterStore
 
@@ -120,11 +125,13 @@ public final class FilterEditorModel {
     public func reload() {
         do {
             library = try store.load()
+            loadFailed = false
         } catch {
             Self.logger.error(
                 "Loading filters failed: \(String(describing: error), privacy: .public)")
             library = CustomFilterLibrary()
-            report("Die Filter konnten nicht geladen werden.", isError: true)
+            loadFailed = true
+            message = nil
         }
         if case .custom(let id) = selection, !library.filters.contains(where: { $0.id == id }) {
             startNew()
@@ -259,7 +266,7 @@ public final class FilterEditorModel {
     }
 
     public func save() {
-        guard !isReadOnly else { return }
+        guard !isReadOnly, !loadFailed else { return }
         var updated = library
         do {
             let saved = try updated.save(draft)
@@ -280,7 +287,7 @@ public final class FilterEditorModel {
     }
 
     public func delete() {
-        guard case .custom(let id) = selection else { return }
+        guard !loadFailed, case .custom(let id) = selection else { return }
         var updated = library
         do {
             try updated.delete(id: id)
@@ -297,8 +304,10 @@ public final class FilterEditorModel {
 
     // MARK: - Export and import
 
-    /// The file content for all custom filters, or nil with a message when there are none.
+    /// The file content for all custom filters, or nil with a message when there are none. Nil
+    /// without a message after a failed load, which is already shown.
     public func exportData() -> Data? {
+        guard !loadFailed else { return nil }
         guard !library.filters.isEmpty else {
             report("Es gibt keine eigenen Filter zum Exportieren.", isError: true)
             return nil
@@ -315,6 +324,7 @@ public final class FilterEditorModel {
 
     /// Adds the filters of a file; a file that does not pass the checks adds nothing.
     public func importData(_ data: Data) {
+        guard !loadFailed else { return }
         var updated = library
         do {
             let added = try updated.importData(data)
