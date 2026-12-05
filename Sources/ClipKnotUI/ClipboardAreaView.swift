@@ -202,6 +202,7 @@ struct ClipboardAreaView: View {
                             .tag(EntityFilter?.some(choice.filter))
                     }
                 }
+                .help("Nur Einträge mit dieser Entität, zusammen mit den anderen Filtern")
                 .areaToolbarPicker()
                 Picker(
                     "Thema",

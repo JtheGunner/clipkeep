@@ -21,6 +21,8 @@ public struct SearchFilter: Sendable, Equatable {
     public var excludedKind: String?
     /// Only entries in this pasteboard.
     public var pasteboardID: Int64?
+    /// Only entries in which this entity (kind and value) was recognised.
+    public var entity: EntityFilter?
     /// Only pinned entries, or only unpinned ones.
     public var isPinned: Bool?
     /// Only starred entries, or only unstarred ones.
@@ -33,8 +35,8 @@ public struct SearchFilter: Sendable, Equatable {
     public init(
         appBundleID: String? = nil, copiedAfter: Date? = nil, copiedBefore: Date? = nil,
         sessionID: Int64? = nil, topicID: Int64? = nil, kind: String? = nil,
-        excludedKind: String? = nil, pasteboardID: Int64? = nil, isPinned: Bool? = nil,
-        isStarred: Bool? = nil, pinnedFirst: Bool = false, limit: Int = 50,
+        excludedKind: String? = nil, pasteboardID: Int64? = nil, entity: EntityFilter? = nil,
+        isPinned: Bool? = nil, isStarred: Bool? = nil, pinnedFirst: Bool = false, limit: Int = 50,
         listingOrder: ListingOrder = .recent
     ) {
         self.appBundleID = appBundleID
@@ -45,6 +47,7 @@ public struct SearchFilter: Sendable, Equatable {
         self.kind = kind
         self.excludedKind = excludedKind
         self.pasteboardID = pasteboardID
+        self.entity = entity
         self.isPinned = isPinned
         self.isStarred = isStarred
         self.pinnedFirst = pinnedFirst

@@ -962,6 +962,79 @@ import Testing
         #expect(fixture.model.dayChoices.count == 1)
     }
 
+    private let apiRepo = EntityFilter(kind: "repo", value: "github.com/acme/api")
+
+    @Test func anEntityFilterNarrowsTheRowsAndNilRestoresThem() throws {
+        let fixture = try Fixture()
+        try fixture.copy(["https://github.com/acme/api/pull/1", "plain note"])
+        fixture.model.open()
+        fixture.model.setEntityFilter(apiRepo)
+        #expect(fixture.model.rows.map(\.row.title) == ["https://github.com/acme/api/pull/1"])
+        fixture.model.setEntityFilter(nil)
+        #expect(fixture.model.rows.count == 2)
+    }
+
+    @Test func theSearchAndTheDayFilterLookInsideTheEntity() throws {
+        let fixture = try Fixture()
+        try fixture.copy(["https://github.com/acme/api/pull/1", "pull the plug"], daysAgo: 0)
+        try fixture.copy(["https://github.com/acme/api/issues/2"], daysAgo: 3)
+        fixture.model.open()
+        fixture.model.setEntityFilter(apiRepo)
+        #expect(fixture.model.rows.count == 2)
+        for query in ["pull", "pu"] {
+            fixture.model.setQuery(query)
+            #expect(fixture.model.rows.map(\.row.title) == ["https://github.com/acme/api/pull/1"])
+        }
+        fixture.model.setQuery("")
+        fixture.model.setDayFilter(try #require(fixture.model.dayChoices.last).day)
+        #expect(fixture.model.rows.map(\.row.title) == ["https://github.com/acme/api/issues/2"])
+    }
+
+    @Test func theEntityFilterCombinesWithTheTopicAndThePasteboard() throws {
+        let fixture = try Fixture()
+        try clusteredTopics(fixture)
+        fixture.model.open()
+        let kube = try #require(
+            fixture.model.topicFilterChoices.first { $0.keywords.contains("kubernetes") })
+        let second = try #require(
+            fixture.model.rows.first { $0.row.title == "swift actor second" })
+        fixture.model.selectRow(second.id)
+        #expect(fixture.model.createPasteboardForSelected(name: "Ohne Entität") == nil)
+        let board = try #require(fixture.model.pasteboardChoices.first)
+        let swift = EntityFilter(kind: "domain", value: "docs.swift.org")
+
+        fixture.model.setEntityFilter(swift)
+        fixture.model.setPasteboardFilter(id: board.id)
+        #expect(fixture.model.rows.isEmpty)
+
+        fixture.model.setPasteboardFilter(id: nil)
+        fixture.model.setEntityFilter(nil)
+        fixture.model.setTopicFilter(id: kube.id)
+        #expect(fixture.model.rows.count == 1)
+        // Choosing an entity from outside the topic drops the topic, which is no longer offered.
+        fixture.model.setEntityFilter(swift)
+        #expect(fixture.model.topicFilterID == nil)
+        #expect(
+            fixture.model.rows.map(\.row.title) == [
+                "https://docs.swift.org/actors swift actor isolation"
+            ])
+        fixture.model.setTopicFilter(id: fixture.model.topicFilterChoices.first?.id)
+        #expect(fixture.model.rows.count == 1)
+    }
+
+    @Test func furtherPagesStayInsideTheEntity() throws {
+        let fixture = try Fixture()
+        try fixture.copy(
+            (0..<250).flatMap { ["https://github.com/acme/api/pull/\($0)", "other \($0)"] },
+            daysAgo: 1)
+        fixture.model.open()
+        fixture.model.setEntityFilter(apiRepo)
+        #expect(fixture.model.rows.count == 200)
+        fixture.model.loadMoreEntries()
+        #expect(fixture.model.rows.count == 250)
+        #expect(fixture.model.rows.allSatisfy { $0.row.title.contains("acme/api") })
+    }
+
     /// Two sessions on different topics, four hours apart; the first holds "swift" and "actor".
     private func clusteredTopics(_ fixture: Fixture) throws {
         try fixture.copy(
