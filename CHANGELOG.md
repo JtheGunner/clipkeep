@@ -24,6 +24,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Common ways of writing a password are now recognised as secrets: in a URL (`postgres://user:…@host`), with `curl -u` / `--user`, `mysql -p…` and its sibling commands, `sshpass -p`, `--password …` and SQL `IDENTIFIED BY '…'`. Behind a key such as `password:`, values with parentheses and quoted values with spaces are recognised, and a value that only begins like a placeholder (`password1234…`, `null…`) no longer counts as one; `$DB_PASSWORD` and `$(…)` now do. Entries already in the history are not checked again.
 - Snippets no longer keep part of a password. A value behind a key such as `DB_PASSWORD=` or `Authorization:` was replaced only up to the first space, `;`, `,` or quote; now the whole value becomes the placeholder, also in comments and topics. A quoted value is replaced up to its closing quote. An unquoted value is replaced up to the next space, so a `;`, `,` or `&` written directly behind it goes with it, and in a YAML or INI line (`password: …`) the rest of the line does.
 
 ## [0.4.0] - 2026-11-29
