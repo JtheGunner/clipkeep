@@ -63,6 +63,13 @@ public struct SearchService: Sendable {
             parameters.append(.int(pasteboardID))
         }
 
+        if let entity = filter.entity {
+            conditions.append(
+                "c.id IN (SELECT content_id FROM entities WHERE kind = ? AND value = ?)")
+            parameters.append(.text(entity.kind))
+            parameters.append(.text(entity.value))
+        }
+
         if let isPinned = filter.isPinned {
             conditions.append("c.pinned = ?")
             parameters.append(.int(isPinned ? 1 : 0))

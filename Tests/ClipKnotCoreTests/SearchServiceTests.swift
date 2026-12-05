@@ -152,6 +152,36 @@ import Testing
         #expect(hit.lastCopiedAt == base.addingTimeInterval(60))
     }
 
+    @Test(arguments: ["", "deploy", "de"])
+    func filtersByEntityKindAndValue(query: String) throws {
+        let fixture = try Fixture()
+        defer { fixture.temp.remove() }
+        let hit = try fixture.store.record(text: "deploy hit")
+        let otherKind = try fixture.store.record(text: "deploy other kind")
+        let otherValue = try fixture.store.record(text: "deploy other value")
+        _ = try fixture.store.record(text: "deploy without entity")
+        let deleted = try fixture.store.record(text: "deploy deleted")
+        try fixture.database.write { connection in
+            for (contentID, kind, value) in [
+                (hit.contentID, "ticket", "OPS-1"), (otherKind.contentID, "repo", "OPS-1"),
+                (otherValue.contentID, "ticket", "OPS-2"), (deleted.contentID, "ticket", "OPS-1"),
+            ] {
+                try connection.execute(
+                    "INSERT INTO entities (content_id, kind, value) VALUES (?, ?, ?)",
+                    [.int(contentID), .text(kind), .text(value)])
+            }
+        }
+        _ = try ItemActions(database: fixture.database).delete(contentID: deleted.contentID)
+
+        let matching = try fixture.search.search(
+            query, filter: SearchFilter(entity: EntityFilter(kind: "ticket", value: "OPS-1")))
+        let unknown = try fixture.search.search(
+            query, filter: SearchFilter(entity: EntityFilter(kind: "ticket", value: "OPS-9")))
+
+        #expect(matching.map(\.text) == ["deploy hit"])
+        #expect(unknown.isEmpty)
+    }
+
     @Test func limitIsHonored() throws {
         let fixture = try Fixture()
         defer { fixture.temp.remove() }

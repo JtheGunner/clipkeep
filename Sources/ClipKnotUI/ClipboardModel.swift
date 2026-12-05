@@ -296,6 +296,9 @@ public final class ClipboardModel {
         filtersChanged()
     }
 
+    /// Narrows the entries to those with this entity, together with the day, the topic, the
+    /// pasteboard filter and the search. It also narrows the offered days and topics; a chosen one
+    /// that is no longer offered is dropped. Nil shows every entry.
     public func setEntityFilter(_ filter: EntityFilter?) {
         guard filter != entityFilter else { return }
         entityFilter = filter
@@ -310,14 +313,15 @@ public final class ClipboardModel {
     }
 
     /// Narrows the entries to those copied in a session of this topic, together with the day,
-    /// the pasteboard filter and the search. The entity filter narrows the offered topics.
+    /// the entity and pasteboard filters and the search. The entity filter also narrows the
+    /// offered topics.
     public func setTopicFilter(id: Int64?) {
         guard id != topicFilterID else { return }
         topicFilterID = id
         filtersChanged()
     }
 
-    /// A day or topic filter changed: the note of the earlier scope no longer applies.
+    /// A day, topic or entity filter changed: the note of the earlier scope no longer applies.
     private func filtersChanged() {
         exportNote = ""
         updateBaseHeader()
@@ -407,6 +411,7 @@ public final class ClipboardModel {
             ?? SearchFilter(limit: limit)
         filter.pasteboardID = pasteboardFilterID
         filter.topicID = topicFilterID
+        filter.entity = entityFilter
         return try search.search(trimmedQuery, filter: filter)
     }
 
