@@ -348,13 +348,23 @@ struct AssignedValueScanner {
     private func fragmentEnd(from start: String.Index) -> String.Index {
         var index = start
         var length = 0
-        while index < scalars.endIndex, length < SecretDetector.maximumValueLength {
-            let scalar = scalars[index]
-            if scalar.properties.isWhitespace || "\"',;".unicodeScalars.contains(scalar) { break }
+        while index < scalars.endIndex, length < SecretDetector.maximumValueLength,
+            !endsFragment(scalars[index])
+        {
             index = after(index)
             length += 1
         }
         return index
+    }
+
+    /// This runs for up to `maximumValueLength` scalars behind every unquoted key, so printable
+    /// ASCII is decided by value, without a Unicode property lookup.
+    private func endsFragment(_ scalar: Scalar) -> Bool {
+        switch scalar {
+        case "\"", "'", ",", ";": true
+        case "!"..."~": false
+        default: scalar.properties.isWhitespace
+        }
     }
 
     private func looksLikeFragment(_ fragment: Substring) -> Bool {

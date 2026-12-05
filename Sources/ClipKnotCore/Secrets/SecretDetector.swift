@@ -3,72 +3,103 @@ import Foundation
 /// Finds credentials in copied text using known token formats, key/value hints and entropy.
 /// Pure and deterministic: no I/O, no state.
 public struct SecretDetector: Sendable {
-    private struct Rule: Sendable {
+    struct Rule: Sendable {
+        /// What a captured value has to pass to count.
+        enum Check: Sendable {
+            /// The pattern alone identifies the secret.
+            case none
+            /// A value assigned to a credential key.
+            case assigned
+            /// A value its position marks as a password: anything but a placeholder or a mask.
+            case position
+            case urlPassword
+            case mysqlPassword
+            case passwordOption
+            case quotedPhrase
+        }
+
         let kind: SecretKind
         let confidence: SecretConfidence
         let pattern: String
-        /// Capture group holding the secret; 0 means the whole match.
-        let group: Int
+        /// Capture groups of which one holds the secret; 0 means the whole match.
+        var groups = [0]
+        var check = Check.none
+        /// Whether the last group is unquoted, so a `)` closing a substitution around the
+        /// command is not part of the value.
+        var trimsLastGroup = false
+        /// Literals every match holds: one of each group. A text without them is not scanned.
+        var requiredLiterals: [[String]] = []
+
+        /// Whether the position of the value, not its look, makes it a secret.
+        var isPositional: Bool {
+            switch check {
+            case .position, .urlPassword, .mysqlPassword, .passwordOption: true
+            case .none, .assigned, .quotedPhrase: false
+            }
+        }
     }
 
     /// Prefix rules must not start inside a longer word ("task-scheduler-…" is not an sk- key).
     private static let boundary = #"(?<![A-Za-z0-9_\-])"#
 
     // Order matters: the first rule claiming a range wins, so specific prefixes come before
-    // the generic ones (sk-ant- before sk-). Quantifiers are capped so one huge token-like run
-    // cannot exhaust ICU's backtracking stack and silently end the scan.
-    private static let rules: [Rule] = [
+    // the generic ones (sk-ant- before sk-, tokens before positions before keys). Quantifiers
+    // are capped so one huge token-like run cannot exhaust ICU's backtracking stack and
+    // silently end the scan.
+    private static let rules: [Rule] =
+        tokenRules + credentialFormRules + [keyValueRule, quotedPhraseRule]
+
+    private static let tokenRules: [Rule] = [
         Rule(
             kind: .privateKey, confidence: .high,
             pattern:
-                #"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----(?:[\s\S]{0,16384}?-----END (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----)?"#,
-            group: 0),
+                #"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----(?:[\s\S]{0,16384}?-----END (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----)?"#
+        ),
         Rule(
             kind: .anthropicKey, confidence: .high,
-            pattern: boundary + #"sk-ant-[A-Za-z0-9_\-]{20,512}"#, group: 0),
+            pattern: boundary + #"sk-ant-[A-Za-z0-9_\-]{20,512}"#),
         Rule(
             kind: .openAIKey, confidence: .high,
             pattern: boundary
-                + #"sk-(?=[A-Za-z0-9_\-]*\d)(?:proj-|svcacct-)?[A-Za-z0-9_\-]{20,512}"#,
-            group: 0),
+                + #"sk-(?=[A-Za-z0-9_\-]*\d)(?:proj-|svcacct-)?[A-Za-z0-9_\-]{20,512}"#),
         Rule(
             kind: .githubToken, confidence: .high,
-            pattern: boundary + #"gh[pousr]_[A-Za-z0-9]{36,255}"#, group: 0),
+            pattern: boundary + #"gh[pousr]_[A-Za-z0-9]{36,255}"#),
         Rule(
             kind: .githubToken, confidence: .high,
-            pattern: boundary + #"github_pat_[A-Za-z0-9_]{22,255}"#, group: 0),
+            pattern: boundary + #"github_pat_[A-Za-z0-9_]{22,255}"#),
         Rule(
             kind: .awsAccessKeyID, confidence: .high,
-            pattern: boundary + #"(?:AKIA|ASIA)[A-Z0-9]{16}(?![A-Za-z0-9])"#, group: 0),
+            pattern: boundary + #"(?:AKIA|ASIA)[A-Z0-9]{16}(?![A-Za-z0-9])"#),
         Rule(
             kind: .slackToken, confidence: .high,
-            pattern: boundary + #"xox[abprs]-[A-Za-z0-9\-]{10,255}"#, group: 0),
+            pattern: boundary + #"xox[abprs]-[A-Za-z0-9\-]{10,255}"#),
         Rule(
             kind: .slackToken, confidence: .high,
             pattern:
-                #"https://hooks\.slack\.com/services/T[A-Za-z0-9]+/B[A-Za-z0-9]+/[A-Za-z0-9]{20,64}"#,
-            group: 0),
+                #"https://hooks\.slack\.com/services/T[A-Za-z0-9]+/B[A-Za-z0-9]+/[A-Za-z0-9]{20,64}"#
+        ),
         Rule(
             kind: .gitlabToken, confidence: .high,
-            pattern: boundary + #"glpat-[A-Za-z0-9_\-]{20,255}"#, group: 0),
+            pattern: boundary + #"glpat-[A-Za-z0-9_\-]{20,255}"#),
         Rule(
             kind: .stripeKey, confidence: .high,
-            pattern: boundary + #"[sr]k_live_[A-Za-z0-9]{16,255}"#, group: 0),
+            pattern: boundary + #"[sr]k_live_[A-Za-z0-9]{16,255}"#),
         Rule(
             kind: .googleAPIKey, confidence: .high,
-            pattern: boundary + #"AIza[0-9A-Za-z_\-]{35}(?![A-Za-z0-9_])"#, group: 0),
+            pattern: boundary + #"AIza[0-9A-Za-z_\-]{35}(?![A-Za-z0-9_])"#),
         Rule(
             kind: .jwt, confidence: .high,
             pattern:
                 boundary
-                + #"eyJ[A-Za-z0-9_\-]{8,4096}\.eyJ[A-Za-z0-9_\-]{8,4096}\.[A-Za-z0-9_\-]{8,4096}"#,
-            group: 0),
-        Rule(
-            kind: .keyValueSecret, confidence: .medium,
-            pattern: keywordAssignmentPattern + #"["']?"# + authorizationSchemePattern
-                + #"([^\s"',;]{\#(minimumValueLength),\#(maximumValueLength)})"#,
-            group: 1),
+                + #"eyJ[A-Za-z0-9_\-]{8,4096}\.eyJ[A-Za-z0-9_\-]{8,4096}\.[A-Za-z0-9_\-]{8,4096}"#),
     ]
+
+    private static let keyValueRule = Rule(
+        kind: .keyValueSecret, confidence: .medium,
+        pattern: keywordAssignmentPattern + #"["']?"# + authorizationSchemePattern
+            + #"([^\s"',;]{\#(minimumValueLength),\#(maximumValueLength)})"#,
+        groups: [1], check: .assigned)
 
     /// A key that names a credential, up to and including its `:` or `=`. The name may carry a
     /// prefix or suffix (DB_PASSWORD, aws_secret_access_key) because the start is anchored at the
@@ -92,8 +123,15 @@ public struct SecretDetector: Sendable {
     private static let uuidPattern = try! NSRegularExpression(
         pattern: #"^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$"#)
     private static let integrityPrefix = try! NSRegularExpression(pattern: #"^sha\d{1,3}-"#)
-    private static let identifierLike = try! NSRegularExpression(
+    static let identifierLike = try! NSRegularExpression(
         pattern: #"^[A-Za-z_][A-Za-z0-9_.]*$"#)
+    /// A published port, as in `docker run --name mysql -p3306:3306`. Either side may be a
+    /// variable: `-p"${DB_PORT}:3306"`.
+    private static let portNumber =
+        #"(?:\d{1,5}|\$\$?+(?:\{[^{}]{0,64}+\}|[A-Za-z_][A-Za-z0-9_]*+))"#
+    private static let portMapping = try! NSRegularExpression(
+        pattern: #"^(?:\d{1,3}(?:\.\d{1,3}){3}:)?"# + portNumber + "(?::" + portNumber
+            + #"){1,2}(?:/(?:tcp|udp))?$"#)
     private static let hashLengths: Set<Int> = [32, 40, 56, 64, 96, 128]
 
     /// Minimum Shannon entropy in bits per character for an unknown token.
@@ -117,19 +155,23 @@ public struct SecretDetector: Sendable {
     public func detect(in text: String, includingEntropyTokens: Bool = true) -> [SecretMatch] {
         let whole = NSRange(text.startIndex..., in: text)
         var claims: [Claim] = []
+        let literals = LiteralIndex(text)
 
-        for (rule, regex) in Self.compiled {
+        for (rule, regex) in Self.compiled where literals.holds(rule.requiredLiterals) {
             var found: [Claim] = []
+            var claimIndex = 0
             for result in regex.matches(in: text, range: whole) {
-                let nsRange = result.range(at: rule.group)
-                guard nsRange.location != NSNotFound, let range = Range(nsRange, in: text) else {
-                    continue
+                guard let range = Self.value(of: result, rule: rule, in: text),
+                    Self.passes(text[range], check: rule.check)
+                else { continue }
+                // A password that holds a known token is matched around it, so that no part of
+                // it stays unmatched. A value the user allowed stays whole.
+                let parts =
+                    rule.isPositional && !isAllowed(text[range])
+                    ? Self.uncovered(range, by: claims, from: &claimIndex) : [range]
+                found += parts.map {
+                    claim(kind: rule.kind, confidence: rule.confidence, range: $0, in: text)
                 }
-                if rule.kind == .keyValueSecret, !Self.looksLikeSecretValue(text[range]) {
-                    continue
-                }
-                found.append(
-                    claim(kind: rule.kind, confidence: rule.confidence, range: range, in: text))
             }
             claims = Self.merge(claims, adding: found)
         }
@@ -150,6 +192,75 @@ public struct SecretDetector: Sendable {
 
     public func containsSecret(in text: String, includingEntropyTokens: Bool = true) -> Bool {
         !detect(in: text, includingEntropyTokens: includingEntropyTokens).isEmpty
+    }
+
+    /// The range of the captured value; nil when no group of the rule took part.
+    private static func value(
+        of result: NSTextCheckingResult, rule: Rule, in text: String
+    ) -> Range<String.Index>? {
+        for group in rule.groups {
+            guard let range = Range(result.range(at: group), in: text), !range.isEmpty else {
+                continue
+            }
+            guard rule.trimsLastGroup, group == rule.groups.last else { return range }
+            var value = text[range]
+            var unopened = value.filter { $0 == ")" }.count - value.filter { $0 == "(" }.count
+            while unopened > 0, value.last == ")" {
+                value.removeLast()
+                unopened -= 1
+            }
+            return value.isEmpty ? nil : value.startIndex..<value.endIndex
+        }
+        return nil
+    }
+
+    private static func passes(_ value: Substring, check: Rule.Check) -> Bool {
+        switch check {
+        case .none:
+            true
+        case .assigned:
+            looksLikeSecretValue(value)
+        case .position:
+            !isPlaceholder(value) && !isComposedOfReferences(value) && !isMask(value)
+                && !isConcatenation(value)
+        case .urlPassword:
+            passes(value, check: .position) && !isPortAndQuery(value)
+        case .mysqlPassword:
+            passes(value, check: .position) && !matches(portMapping, value)
+        case .passwordOption:
+            passesPasswordOption(value)
+        case .quotedPhrase:
+            looksLikeSecretPhrase(value)
+        }
+    }
+
+    private static func passesPasswordOption(_ value: Substring) -> Bool {
+        let argument = passwordArgument(value)
+        return argument.count >= minimumValueLength && !argument.hasPrefix("-")
+            && !isConcatenation(value) && looksLikeSecretValue(argument)
+    }
+
+    private static func matches(_ regex: NSRegularExpression, _ value: Substring) -> Bool {
+        let text = String(value)
+        return regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
+    }
+
+    /// The parts of `range` that no claim holds yet. Calls come with ascending ranges.
+    private static func uncovered(
+        _ range: Range<String.Index>, by claims: [Claim], from index: inout Int
+    ) -> [Range<String.Index>] {
+        while index < claims.count, claims[index].range.upperBound <= range.lowerBound {
+            index += 1
+        }
+        var parts: [Range<String.Index>] = []
+        var cursor = range.lowerBound
+        for claim in claims[index...] {
+            guard claim.range.lowerBound < range.upperBound else { break }
+            if cursor < claim.range.lowerBound { parts.append(cursor..<claim.range.lowerBound) }
+            cursor = max(cursor, claim.range.upperBound)
+        }
+        if cursor < range.upperBound { parts.append(cursor..<range.upperBound) }
+        return parts
     }
 
     private func claim(
@@ -224,22 +335,6 @@ public struct SecretDetector: Sendable {
         guard segments.count >= 4, segments.allSatisfy({ $0.count <= 14 }) else { return false }
         let wordLike = segments.filter { $0.allSatisfy(\.isLetter) }.count
         return Double(wordLike) / Double(segments.count) >= 0.7
-    }
-
-    /// A key/value hint only counts when the value is not a placeholder, a call or an identifier.
-    static func looksLikeSecretValue(_ value: Substring) -> Bool {
-        let lowered = value.lowercased()
-        let placeholders = [
-            "password", "changeme", "example", "your_", "<", "${", "{{", "null", "none",
-        ]
-        if placeholders.contains(where: lowered.hasPrefix) { return false }
-        if value.contains("(") || value.contains(")") { return false }
-        let text = String(value)
-        let isIdentifier =
-            identifierLike.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
-        if isIdentifier, !value.contains(where: \.isNumber) { return false }
-        return value.contains(where: \.isNumber) || value.contains(where: \.isUppercase)
-            || value.count >= 12
     }
 
     static func shannonEntropy(_ value: String) -> Double {
