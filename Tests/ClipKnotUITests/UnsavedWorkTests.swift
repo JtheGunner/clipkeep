@@ -99,6 +99,16 @@ import Testing
         withExtendedLifetime((view, windowView)) {}
     }
 
+    @Test func aHeldCommentOfASnippetDeletedElsewhereIsNotCounted() throws {
+        let fixture = try Fixture()
+        fixture.snippets.commentDraft = "DB_PASSWORD=hunter2hunter2"
+        let id = try #require(fixture.snippets.selectedID)
+        fixture.snippets.select(nil)
+        _ = try SnippetStore(database: fixture.database).delete(id: id)
+
+        #expect(fixture.saveBeforeQuit().summary == nil)
+    }
+
     @Test func theSummaryNamesOnlyWhatIsUnsaved() {
         #expect(
             UnsavedWork(comments: 2, templates: 0, notes: 1).summary

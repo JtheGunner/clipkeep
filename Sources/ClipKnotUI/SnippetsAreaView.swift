@@ -331,6 +331,10 @@ struct SnippetsAreaView: View {
                         prompt: "Kommentar hinzufügen (⌘↩ speichert)",
                         onSubmit: { model.commitComment() },
                         onFocusChange: { focused in if !focused { model.commitComment() } })
+                    if model.holdsCommentDraft {
+                        Button("Verwerfen") { model.discardCommentDraft() }
+                            .help("Den Entwurf verwerfen und den gespeicherten Kommentar zeigen")
+                    }
                 }
             }
             .padding(AreaSpacing.inset)

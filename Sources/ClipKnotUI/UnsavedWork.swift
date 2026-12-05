@@ -25,7 +25,7 @@ public struct UnsavedWork: Equatable, Sendable {
         snippets: SnippetsModel?, templates: TemplatesModel?, notes: NotesAreaModel?,
         noteWindows: [NoteEditorModel]
     ) -> UnsavedWork {
-        snippets?.commitComment()
+        snippets?.saveBeforeQuit()
         notes?.flush()
         let lostWindows = noteWindows.filter { $0.flushAndCheckForLoss() }
         return UnsavedWork(

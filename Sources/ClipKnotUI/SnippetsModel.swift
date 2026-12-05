@@ -57,7 +57,21 @@ public final class SnippetsModel {
         let text: String
         /// Why it was not saved, in words for the user.
         let problem: String
+        /// The stored comment the draft started from.
+        let base: String
+        /// False for a refused text, which trying again cannot save.
+        let canRetry: Bool
+
+        func failing(_ problem: String, canRetry: Bool) -> UnsavedComment {
+            UnsavedComment(text: text, problem: problem, base: base, canRetry: canRetry)
+        }
     }
+
+    private static let refusedCommentProblem =
+        "Der Kommentar enthält ein Geheimnis, das nicht entfernt werden konnte."
+    private static let failedCommentProblem = "Der Kommentar konnte nicht gespeichert werden."
+    private static let outdatedCommentProblem =
+        "Der Kommentar wurde nicht gespeichert, weil das Snippet inzwischen einen anderen Kommentar hat."
 
     public init(
         store: SnippetStore, copyWriter: OwnCopyWriter = OwnCopyWriter(),
@@ -239,22 +253,27 @@ public final class SnippetsModel {
             return true
         }
         do {
+            // Trying a held draft again must not overwrite a comment stored meanwhile; editing
+            // the draft makes saving it the user's choice.
+            if let held = unsavedComments[id], held.canRetry, held.text == commentDraft,
+                let stored = try store.snippet(id: id),
+                Self.isOutdated(held, by: stored.comment ?? "")
+            {
+                return keepUnsavedComment(
+                    of: id, problem: Self.outdatedCommentProblem, canRetry: true)
+            }
             switch try creator.setComment(id: id, comment: edited) {
             case .saved, .cleared: notice = nil
             case .notFound: notice = "Das Snippet existiert nicht mehr."
             case .residualSecret:
                 // Nothing is stored; the typed text stays in the field so it can be fixed.
                 return keepUnsavedComment(
-                    of: id,
-                    problem:
-                        "Der Kommentar enthält ein Geheimnis, das nicht entfernt werden konnte."
-                )
+                    of: id, problem: Self.refusedCommentProblem, canRetry: false)
             }
         } catch {
             Self.logger.error(
                 "Saving a snippet comment failed: \(String(describing: error), privacy: .public)")
-            return keepUnsavedComment(
-                of: id, problem: "Der Kommentar konnte nicht gespeichert werden.")
+            return keepUnsavedComment(of: id, problem: Self.failedCommentProblem, canRetry: true)
         }
         unsavedComments[id] = nil
         let message = notice
@@ -262,6 +281,80 @@ public final class SnippetsModel {
         syncDraftFromSelected()
         notice = message
         return true
+    }
+
+    /// Whether the field holds a draft that could not be saved, so it can be given up.
+    public var holdsCommentDraft: Bool {
+        commentTargetID.map { unsavedComments[$0] != nil } ?? false
+    }
+
+    /// Gives up the held draft and shows the stored comment, which stays as it is.
+    public func discardCommentDraft() {
+        guard let id = commentTargetID, unsavedComments.removeValue(forKey: id) != nil else {
+            return
+        }
+        // Read again first: the stored comment may be newer than the list.
+        load(selecting: selectedID)
+        syncDraftFromSelected()
+        notice = nil
+    }
+
+    /// Before quitting: drops the drafts of snippets that are gone, saves the field and tries
+    /// every comment that failed to save once more.
+    public func saveBeforeQuit() {
+        dropDraftsOfDeletedSnippets()
+        commitComment()
+        retryFailedComments()
+    }
+
+    /// A snippet can be deleted past this model, for example from the palette. A failed read
+    /// says nothing about that and drops nothing.
+    private func dropDraftsOfDeletedSnippets() {
+        var ids = Set(unsavedComments.keys)
+        if let commentTargetID { ids.insert(commentTargetID) }
+        do {
+            guard try ids.contains(where: { try store.snippet(id: $0) == nil }) else { return }
+        } catch {
+            Self.logger.error(
+                "Reading snippets failed: \(String(describing: error), privacy: .public)")
+            return
+        }
+        load(selecting: selectedID)
+    }
+
+    /// The comments of other snippets than the one in the field, which `commitComment()` covers.
+    /// A draft whose snippet got another comment meanwhile stays held.
+    private func retryFailedComments() {
+        var savedAny = false
+        for (id, held) in unsavedComments where held.canRetry && id != commentTargetID {
+            let edited = held.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            do {
+                guard let stored = try store.snippet(id: id) else { continue }
+                if Self.isOutdated(held, by: stored.comment ?? "") {
+                    unsavedComments[id] = held.failing(Self.outdatedCommentProblem, canRetry: true)
+                    continue
+                }
+                switch try creator.setComment(id: id, comment: edited) {
+                case .saved, .cleared, .notFound:
+                    unsavedComments[id] = nil
+                    savedAny = true
+                case .residualSecret:
+                    unsavedComments[id] = held.failing(
+                        Self.refusedCommentProblem, canRetry: false)
+                }
+            } catch {
+                Self.logger.error(
+                    "Saving a snippet comment failed: \(String(describing: error), privacy: .public)"
+                )
+            }
+        }
+        if savedAny { load(selecting: selectedID) }
+    }
+
+    /// Whether the stored comment is neither the one the draft started from nor the draft.
+    private static func isOutdated(_ held: UnsavedComment, by stored: String) -> Bool {
+        stored != held.base
+            && stored != held.text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// Moves a snippet to another language. Returns why it was refused, or nil when it was
@@ -423,8 +516,10 @@ public final class SnippetsModel {
     }
 
     /// Remembers the draft of a comment that was not saved. Always returns false.
-    private func keepUnsavedComment(of id: Int64, problem: String) -> Bool {
-        unsavedComments[id] = UnsavedComment(text: commentDraft, problem: problem)
+    private func keepUnsavedComment(of id: Int64, problem: String, canRetry: Bool) -> Bool {
+        unsavedComments[id] = UnsavedComment(
+            text: commentDraft, problem: problem,
+            base: unsavedComments[id]?.base ?? loadedComment, canRetry: canRetry)
         notice = problem
         return false
     }
