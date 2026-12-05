@@ -1,4 +1,4 @@
-public enum SecretKind: String, Sendable, Equatable {
+public enum SecretKind: String, Sendable, Equatable, CaseIterable {
     case openAIKey
     case anthropicKey
     case githubToken

@@ -1,7 +1,8 @@
 import Foundation
 
 /// Replaces every secret in a snippet with a placeholder named after its kind, so a stored
-/// snippet stays readable (`DB_PASSWORD=<VALUE>`) without keeping the value anywhere.
+/// snippet stays readable (`DB_PASSWORD=<VALUE>`) without keeping the value anywhere. Where a
+/// value behind a credential keyword ends is decided by `AssignedValueScanner`.
 public struct SnippetAnonymizer: Sendable {
     /// The detector's token pattern includes `=`, so `NAME=value` can arrive as one
     /// high-entropy match. The name is kept only when it reads like a variable name: upper-case
@@ -18,21 +19,105 @@ public struct SnippetAnonymizer: Sendable {
         self.detector = detector
     }
 
+    /// Replaces the detector's matches and the whole value behind every credential keyword, so no
+    /// part of a recognised secret stays readable. Anonymising the result again changes nothing.
     public func anonymize(_ text: String) -> String {
-        let matches = detector.detect(in: text)
-        guard !matches.isEmpty else { return text }
-        // Matches are ordered by position and do not overlap, so one forward pass over the
-        // unchanged original text builds the result.
-        var result = ""
-        var cursor = text.startIndex
-        for match in matches {
-            let range = Self.redactedRange(of: match, in: text)
-            result += text[cursor..<range.lowerBound]
-            result += Self.placeholder(for: match.kind)
-            cursor = range.upperBound
+        let matches = detector.detect(in: text).map {
+            Redaction(
+                range: Self.redactedRange(of: $0, in: text),
+                placeholder: Self.placeholder(for: $0.kind), isKeyValue: $0.kind == .keyValueSecret)
         }
-        result += text[cursor...]
-        return result
+        let scan = AssignedValueScanner(
+            text: text, detector: detector, matchedRanges: matches.map(\.range)
+        ).scan()
+        // A value the user allowed stays whole, also where the key/value rule only saw its start.
+        let kept = Self.removing(matches, inside: scan.allowedValues)
+        return Self.applying(kept + scan.values.map(Redaction.init), to: text)
+    }
+
+    /// Cleans what an earlier version left behind: a placeholder followed by the rest of the
+    /// value it stood for (`<VALUE>;rest`). Nothing else is redacted.
+    ///
+    /// - Parameter ignoringPlaceholderCase: for topics, which are stored in lower case.
+    public func removingRemainders(
+        from text: String, ignoringPlaceholderCase: Bool = false
+    ) -> String {
+        let scan = AssignedValueScanner(
+            text: text, detector: detector, remaindersOnly: true,
+            ignoringPlaceholderCase: ignoringPlaceholderCase
+        ).scan()
+        return Self.applying(scan.values.map(Redaction.init), to: text)
+    }
+
+    private struct Redaction {
+        let range: Range<String.Index>
+        /// The specific placeholder of a detector match; nil for an assigned value.
+        let placeholder: String?
+        var isKeyValue = false
+        /// Written after the placeholder: the closing quote when text appended to it is redacted.
+        var suffix = ""
+
+        init(range: Range<String.Index>, placeholder: String, isKeyValue: Bool) {
+            self.range = range
+            self.placeholder = placeholder
+            self.isKeyValue = isKeyValue
+        }
+
+        init(_ value: AssignedValueScanner.Value) {
+            range = value.range
+            placeholder = nil
+            suffix = value.closingQuote
+        }
+    }
+
+    /// Drops key/value matches that lie inside one of `ranges`; both are ordered by position.
+    private static func removing(
+        _ matches: [Redaction], inside ranges: [Range<String.Index>]
+    ) -> [Redaction] {
+        guard !ranges.isEmpty else { return matches }
+        var index = 0
+        return matches.filter { match in
+            while index < ranges.count, ranges[index].upperBound <= match.range.lowerBound {
+                index += 1
+            }
+            guard match.isKeyValue, index < ranges.count else { return true }
+            return match.range.lowerBound < ranges[index].lowerBound
+                || match.range.upperBound > ranges[index].upperBound
+        }
+    }
+
+    /// Overlapping redactions become one. It gets a detector match's own placeholder when that
+    /// match covers all of it, otherwise the generic one.
+    private static func applying(_ redactions: [Redaction], to text: String) -> String {
+        guard !redactions.isEmpty else { return text }
+        let ordered = redactions.sorted { $0.range.lowerBound < $1.range.lowerBound }
+        let scalars = text.unicodeScalars
+        var result = String.UnicodeScalarView()
+        var cursor = text.startIndex
+        var index = 0
+        while index < ordered.count {
+            let first = index
+            var upperBound = ordered[index].range.upperBound
+            index += 1
+            while index < ordered.count, ordered[index].range.lowerBound < upperBound {
+                upperBound = max(upperBound, ordered[index].range.upperBound)
+                index += 1
+            }
+            let union = ordered[first].range.lowerBound..<upperBound
+            let overlapping = ordered[first..<index]
+            let covering = overlapping.first { $0.placeholder != nil && $0.range == union }
+            let appended = overlapping.first {
+                !$0.suffix.isEmpty && $0.range.upperBound == upperBound
+            }
+            let replacement =
+                (covering?.placeholder ?? placeholder(for: .keyValueSecret))
+                + (appended?.suffix ?? "")
+            result.append(contentsOf: scalars[cursor..<union.lowerBound])
+            result.append(contentsOf: replacement.unicodeScalars)
+            cursor = upperBound
+        }
+        result.append(contentsOf: scalars[cursor...])
+        return String(result)
     }
 
     /// The whole match, except that a plausible `NAME=` before a high-entropy value is kept.
