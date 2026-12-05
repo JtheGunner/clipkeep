@@ -226,7 +226,7 @@ public struct PasteboardStore: Sendable {
             shortcut: row.optionalText(4), addedAt: Date(timeIntervalSince1970: row.double(5)))
     }
 
-    private static func cleaned(_ name: String) throws -> String {
+    static func cleaned(_ name: String) throws -> String {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { throw PasteboardError.emptyName }
         return String(name.prefix(maximumNameLength))

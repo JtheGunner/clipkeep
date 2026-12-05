@@ -80,22 +80,56 @@ public struct RankingService: Sendable {
         return try deleteExpired(olderThanDays: days, now: now, batchSize: batchSize)
     }
 
-    /// The rows `deleteExpired` and `countExpired` act on, after `WHERE`. This is the one place
-    /// that decides what age-based cleanup may never touch: pinned and starred items, members of
-    /// a custom pasteboard, items the user deleted (left to the undo window) and live parked
-    /// secrets. Snippets live in their own tables and are never reached. Anything else that must
-    /// be protected is excluded by one more `AND` line here.
-    private static let expiredCondition = """
-        pinned = 0 AND starred = 0 AND deleted_at IS NULL AND last_copied_at < ?
+    /// The one place that decides what age-based cleanup may never touch: pinned and starred
+    /// items, members of a custom pasteboard and live parked secrets. Snippets live in their own
+    /// tables and are never reached. Anything else that must be protected is excluded by one more
+    /// `AND` line here.
+    private static let unprotectedCondition = """
+        pinned = 0 AND starred = 0
             AND id NOT IN (SELECT content_id FROM pasteboard_items)
             AND id NOT IN (
                 SELECT content_id FROM parked_secrets
                 WHERE content_id IS NOT NULL AND state IN ('parked', 'transferred'))
         """
 
+    /// The rows `deleteExpired` and `countExpired` act on, after `WHERE`. Items the user deleted
+    /// are left to the undo window.
+    private static let expiredCondition =
+        "deleted_at IS NULL AND last_copied_at < ? AND \(unprotectedCondition)"
+
+    /// How a stored content stands towards age-based cleanup, so that an import can tell what it
+    /// would add to it.
+    struct ExpiryStanding: Equatable {
+        /// Deleted by the user and not yet purged.
+        let isHidden: Bool
+        let lastCopiedAt: Double
+        let isProtected: Bool
+    }
+
+    /// The standing of the content with this hash, or nil when none is stored.
+    func expiryStanding(ofHash hash: String) throws -> ExpiryStanding? {
+        try database.read { connection in
+            try connection.query(
+                """
+                SELECT deleted_at IS NOT NULL, last_copied_at, NOT (\(Self.unprotectedCondition))
+                FROM contents WHERE hash = ?
+                """, [.text(hash)]
+            ) {
+                ExpiryStanding(
+                    isHidden: $0.int(0) != 0, lastCopiedAt: $0.double(1),
+                    isProtected: $0.int(2) != 0)
+            }.first
+        }
+    }
+
+    /// A content whose last copy is strictly before this moment is older than `days`.
+    static func cutoff(olderThanDays days: Double, now: Date) -> Double {
+        now.addingTimeInterval(-max(days, 0) * 86_400).timeIntervalSince1970
+    }
+
     /// How many items `deleteExpired(olderThanDays:)` would remove right now.
     public func countExpired(olderThanDays days: Double, now: Date = Date()) throws -> Int {
-        let cutoff = now.addingTimeInterval(-max(days, 0) * 86_400).timeIntervalSince1970
+        let cutoff = Self.cutoff(olderThanDays: days, now: now)
         return try database.read { connection in
             try connection.query(
                 "SELECT count(*) FROM contents WHERE \(Self.expiredCondition)",
@@ -111,7 +145,7 @@ public struct RankingService: Sendable {
     public func deleteExpired(
         olderThanDays days: Double, now: Date = Date(), batchSize: Int = 500
     ) throws -> Int {
-        let cutoff = now.addingTimeInterval(-max(days, 0) * 86_400).timeIntervalSince1970
+        let cutoff = Self.cutoff(olderThanDays: days, now: now)
         var deleted = 0
         while true {
             let count = try database.write { connection -> Int in

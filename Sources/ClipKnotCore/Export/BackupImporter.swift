@@ -78,7 +78,85 @@ public struct BackupImporter: Sendable {
         return report
     }
 
+    // MARK: - Retention
+
+    /// How many entries `run` with this document would add to what age-based cleanup with
+    /// `olderThanDays` deletes at `now`. Only reads.
+    public func expiringCount(
+        of document: ExportDocument, olderThanDays days: Double, now: Date = Date()
+    ) throws -> Int {
+        var additions: [String: (newestCopy: Date, isMarked: Bool)] = [:]
+        for entry in document.clipboard {
+            guard let content = writableContent(of: entry) else { continue }
+            let newCopies = try entry.copies.filter {
+                !(try isStored(hash: entry.hash, at: $0.copiedAt))
+            }
+            guard let newest = newCopies.map(\.copiedAt).max() else { continue }
+            let hash = content.hash(of: entry)
+            let known = additions[hash]
+            additions[hash] = (
+                max(newest, known?.newestCopy ?? newest),
+                entry.pinned || entry.starred || known?.isMarked == true
+            )
+        }
+        let cutoff = RankingService.cutoff(olderThanDays: days, now: now)
+        let ranking = RankingService(database: database)
+        let boarded = try hashesJoiningPasteboards(document.pasteboards)
+        return try additions.filter { hash, addition in
+            guard !addition.isMarked, !boarded.contains(hash),
+                addition.newestCopy.timeIntervalSince1970 < cutoff
+            else { return false }
+            guard let standing = try ranking.expiryStanding(ofHash: hash) else { return true }
+            // A new copy shows a deleted entry again. A visible one stays recent or protected,
+            // or was expired before the import already.
+            return standing.isHidden && !standing.isProtected && standing.lastCopiedAt < cutoff
+        }.count
+    }
+
+    /// The hashes of the entries in the pasteboards that `importPasteboards` can find or create.
+    private func hashesJoiningPasteboards(
+        _ boards: [ExportDocument.Pasteboard]
+    ) throws -> Set<String> {
+        var names = Set(
+            try PasteboardStore(database: database).list().map { SearchText.fold($0.name) })
+        var hashes = Set<String>()
+        for board in boards {
+            if !names.contains(SearchText.fold(board.name)) {
+                // An empty name, or one that is taken once trimmed, is rejected.
+                guard let name = try? PasteboardStore.cleaned(board.name),
+                    names.insert(SearchText.fold(name)).inserted
+                else { continue }
+            }
+            hashes.formUnion(board.entries.map(\.hash))
+        }
+        return hashes
+    }
+
     // MARK: - Clipboard
+
+    /// What a backup entry is stored as.
+    private enum WritableContent {
+        case image(PasteboardImage)
+        case text
+
+        func hash(of entry: ExportDocument.Entry) -> String {
+            switch self {
+            case .image(let image): ContentHashing.imageHash(image.data)
+            case .text: ContentHashing.canonicalHash(entry.text)
+            }
+        }
+    }
+
+    /// Nil for an entry that is never written: a secret, or an image entry without its bytes. A
+    /// text entry whose image is missing (an export without images) is stored as the label text
+    /// it carries.
+    private func writableContent(of entry: ExportDocument.Entry) -> WritableContent? {
+        if let image = entry.imageData.flatMap({ PasteboardImage(detecting: $0) }) {
+            return .image(image)
+        }
+        guard !isSecret(entry.text), entry.kind != ContentKind.image.rawValue else { return nil }
+        return .text
+    }
 
     private func importClipboard(
         _ entries: [ExportDocument.Entry], into report: inout BackupImportReport
@@ -87,8 +165,7 @@ public struct BackupImporter: Sendable {
         var changed = false
         defer { if changed { _ = try? SessionService(database: database).rebuild() } }
         for entry in entries {
-            let image = entry.imageData.flatMap { PasteboardImage(detecting: $0) }
-            if image == nil, isSecret(entry.text) {
+            guard let content = writableContent(of: entry) else {
                 report.skipped += 1
                 continue
             }
@@ -97,12 +174,10 @@ public struct BackupImporter: Sendable {
                 let context = CopyContext(
                     appBundleID: copy.appBundleID, appName: copy.appName,
                     windowTitle: copy.windowTitle, url: copy.url)
-                if let image {
+                switch content {
+                case .image(let image):
                     try store.recordImage(image, copiedAt: copy.copiedAt, context: context)
-                } else {
-                    // A text entry whose image is missing (an export without images) is stored
-                    // as the label text it carries; an image entry without bytes is skipped.
-                    guard entry.kind != ContentKind.image.rawValue else { break }
+                case .text:
                     try store.record(
                         text: entry.text, copiedAt: copy.copiedAt, context: context,
                         kind: ContentKind(rawValue: entry.kind))
@@ -112,7 +187,7 @@ public struct BackupImporter: Sendable {
             if added {
                 changed = true
                 report.clipboardEntries += 1
-                try restoreMarks(of: entry, image: image)
+                try restoreMarks(of: entry, hash: content.hash(of: entry))
             } else {
                 report.skipped += 1
             }
@@ -131,11 +206,8 @@ public struct BackupImporter: Sendable {
     }
 
     /// Pin and star of an entry that was newly stored; marks already set stay set.
-    private func restoreMarks(of entry: ExportDocument.Entry, image: PasteboardImage?) throws {
+    private func restoreMarks(of entry: ExportDocument.Entry, hash: String) throws {
         guard entry.pinned || entry.starred else { return }
-        let hash =
-            image.map { ContentHashing.imageHash($0.data) }
-            ?? ContentHashing.canonicalHash(entry.text)
         try database.write { connection in
             try connection.execute(
                 """
