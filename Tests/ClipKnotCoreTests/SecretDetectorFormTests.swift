@@ -233,8 +233,94 @@ private let keyNegatives = [
     "url?password=<VALUE>&user=x",
 ]
 
+/// Passwords that start like a port in front of a query or fragment.
+private let portLikeForms: [Form] = [
+    Form("redis://:", "2024#" + Fake.short, "@host"),
+    Form("redis://:", "123?db=" + Fake.short, "@db.local"),
+    Form("postgres://admin:", "123?" + Fake.short, "@db"),
+    Form("postgres://admin:", "2024#" + Fake.short, "@db"),
+]
+
+/// Quoted passwords that hold the characters concatenation is written with.
+private let operatorForms: [Form] = [
+    Form("mysql -p\"", "+" + Fake.short + "+", "\" app"),
+    Form("sshpass -p '", "a + " + Fake.short, "' ssh host"),
+    Form("IDENTIFIED BY '", "&" + Fake.short + "&", "';"),
+    Form("curl -u \"admin:", "." + Fake.short + ".", "\" url"),
+]
+
+/// Values that look a little like code or a variable but are none.
+private let nearCodeForms: [Form] = [
+    Form("password: ", "password" + "1234X"),
+    Form("password: ", "null" + "X9!abcd"),
+    Form("password: ", "Summer" + "2024!"),
+    Form("password: ", "Ab[3]" + "xYz9kq"),
+    Form("password: ", "{pw}" + "Rest9abc"),
+    Form("password: ", "%s" + "Rest9abcd"),
+    Form("password: ", "${HOME}" + "Rest9abc"),
+    Form("mysql -p", "$1" + "$abc"),
+]
+
+private let templateNegatives = [
+    "url = f\"postgresql://{user}:{password}@{host}/db\"",
+    "url = f\"postgresql://{cfg.user}:{cfg.password}@{cfg.host}/db\"",
+    "\"mongodb://%s:%s@%s\" % (user, pw, host)",
+    "\"mongodb://%(user)s:%(password)s@%(host)s\" % config",
+    "let url = \"postgres://\\(user):\\(pw)@host\"",
+    "let url = \"postgres://\\(user):\\(config.password(for: user))@host\"",
+    "url = \"postgres://app:#{pw}@db\"",
+    "mysql -u root -p\"$1\"",
+    "mysql -p$1 app",
+    "curl -u \"admin:$2\" url",
+    "sshpass -p \"$1\" ssh host",
+    "cursor.execute(\"CREATE USER x IDENTIFIED BY '%s'\" % pw)",
+    "IDENTIFIED BY '{password}'",
+    "tool --password \"{password}\"",
+    "DB_PASSWORD={db_password}",
+    "url?password={password}&user={user}",
+    "password=%(db_password)s",
+]
+
+private let concatenationNegatives = [
+    "\"CREATE USER x IDENTIFIED BY '\" + pw + \"'\"",
+    "'CREATE USER x IDENTIFIED BY \"' + pw + '\"'",
+    "\"CREATE USER x IDENTIFIED BY '\"+pw+\"'\"",
+    "\"CREATE USER x IDENTIFIED BY '\" . $pw . \"'\"",
+    "\"mysql -u root -p\" + pw + \" db\"",
+    "\"mysql -u root -p\"+pw+\" db\"",
+    "\"mysql -u root -p\" + getPassword(\"x\")",
+    "\"sshpass -p \" + pw + \" ssh host\"",
+    "\"sshpass -p\" + pw + \" ssh \" + host",
+    "\"curl -u admin:\" + pw + \" url\"",
+    "\"curl -u admin:\"+pw+\" url\"",
+    "'curl -u admin:' + pw + ' url'",
+    "\"curl -u \\\"admin:\" + pw + \"\\\" url\"",
+]
+
+private let nameChainNegatives = [
+    "const body = { password: passwordRef.current?.value }",
+    "password: passwordRef.current?.value,",
+    "password: passwordController.text!,",
+    "password: passwordController.text!)",
+    "password: passwords[index]",
+    "{ password: passwords[index] }",
+    "token = tokens[0].value",
+    "secret: this.secrets?.[name]",
+    "token: session!.accessToken",
+]
+
+private let variablePathNegatives = [
+    "GOOGLE_APPLICATION_CREDENTIALS=${HOME}/.aws/credentials",
+    "GOOGLE_APPLICATION_CREDENTIALS=\"${HOME}/keys/service account 1.json\"",
+    "TOKEN_FILE=${XDG_RUNTIME_DIR}/token",
+    "TOKEN_FILE=$XDG_RUNTIME_DIR/token",
+    "TOKEN_FILE=$HOME/.config/token",
+    "export SECRET_PATH=\"$(pwd)/secrets/token.json\"",
+]
+
 private let positiveForms: [Form] = [
     urlForms, curlForms, mysqlForms, sshpassForms, passwordOptionForms, sqlForms, keyForms,
+    portLikeForms, operatorForms, nearCodeForms,
 ].flatMap { $0 }
 
 @Suite struct SecretDetectorFormTests {
@@ -268,6 +354,17 @@ private let positiveForms: [Form] = [
         #expect(values(text) == [])
     }
 
+    @Test(arguments: [templateNegatives, concatenationNegatives].flatMap { $0 })
+    func ignoresTemplatesAndConcatenation(text: String) {
+        #expect(values(text) == [])
+    }
+
+    @Test(arguments: [nameChainNegatives, variablePathNegatives].flatMap { $0 })
+    func ignoresNameChainsAndVariablePaths(text: String) {
+        #expect(values(text) == [])
+        #expect(SnippetAnonymizer().anonymize(text) == text)
+    }
+
     @Test(arguments: positionPlaceholders)
     func ignoresPlaceholdersAndMasksInUnambiguousPositions(placeholder: String) {
         for position in positions {
@@ -299,6 +396,20 @@ private let positiveForms: [Form] = [
         #expect(allowing.detect(in: "https://u:\(Fake.mixed)@h").isEmpty)
     }
 
+    /// Further back than the quotes are counted, their parity says nothing.
+    @Test func aPasswordFarDownALongLineIsStillFound() {
+        let filler = "'" + String(repeating: "a", count: 2_000) + "' "
+        let value = "+" + Fake.short
+
+        #expect(values(filler + "sshpass -p '\(value)' ssh host") == [value])
+        for padding in 0..<8 {
+            let text = String(repeating: " ", count: padding) + filler
+            let line = String(repeating: "sshpass -p '\(value)' ", count: 200)
+
+            #expect(values(text + line).count == 200)
+        }
+    }
+
     @Test func formsAreFoundWithoutEntropyTokens() {
         #expect(detector.containsSecret(in: "mysql -p\(Fake.short)", includingEntropyTokens: false))
     }
@@ -320,6 +431,9 @@ private let positiveForms: [Form] = [
         String(repeating: "password=a(", count: 15_000),
         "password=a" + String(repeating: "(", count: 100_000),
         String(repeating: "password=$(abcdefg ", count: 10_000),
+        String(repeating: "sshpass -p '+x' ", count: 10_000),
+        String(repeating: "password=a[", count: 15_000),
+        String(repeating: "password=$a/", count: 15_000),
     ])
     func staysFastOnLargeInput(text: String) {
         let elapsed = ContinuousClock().measure { _ = detector.detect(in: text) }

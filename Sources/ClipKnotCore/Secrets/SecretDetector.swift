@@ -123,8 +123,6 @@ public struct SecretDetector: Sendable {
     private static let integrityPrefix = try! NSRegularExpression(pattern: #"^sha\d{1,3}-"#)
     static let identifierLike = try! NSRegularExpression(
         pattern: #"^[A-Za-z_][A-Za-z0-9_.]*$"#)
-    /// A port before a query or fragment, as in `https://host:8080?mail=a@b`.
-    private static let portAndQuery = try! NSRegularExpression(pattern: #"^\d{1,5}[?#]"#)
     /// A published port, as in `docker run --name mysql -p3306:3306`.
     private static let portMapping = try! NSRegularExpression(
         pattern: #"^\d{1,5}(?::\d{1,5}){1,2}(?:/(?:tcp|udp))?$"#)
@@ -216,14 +214,14 @@ public struct SecretDetector: Sendable {
         case .assigned:
             looksLikeSecretValue(value)
         case .position:
-            !isPlaceholder(value) && !isMask(value)
+            !isPlaceholder(value) && !isMask(value) && !isConcatenation(value)
         case .urlPassword:
-            passes(value, check: .position) && !matches(portAndQuery, value)
+            passes(value, check: .position) && !isPortAndQuery(value)
         case .mysqlPassword:
             passes(value, check: .position) && !matches(portMapping, value)
         case .passwordOption:
             value.count >= minimumValueLength && !value.hasPrefix("-")
-                && looksLikeSecretValue(value)
+                && !isConcatenation(value) && looksLikeSecretValue(value)
         case .quotedPhrase:
             looksLikeSecretPhrase(value)
         }
