@@ -714,7 +714,7 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
 
     private func removeQueueEntry() {
         let index = table.selectedRow
-        queue.remove(at: index)
+        guard queue.remove(at: index) else { return }
         reload(query: field.stringValue, selecting: index)
     }
 
