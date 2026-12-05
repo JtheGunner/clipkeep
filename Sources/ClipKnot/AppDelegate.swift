@@ -71,6 +71,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
+    /// Saves what can be saved and asks once before anything else would be lost.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        let unsaved = mainWindowCoordinator.services.saveBeforeQuit(
+            noteWindows: notes?.editors ?? [])
+        guard let summary = unsaved.summary else { return .terminateNow }
+        return confirmsDiscarding(summary) ? .terminateNow : .terminateCancel
+    }
+
+    /// The first button, "Abbrechen", is the default one.
+    private func confirmsDiscarding(_ summary: String) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = "Ungespeicherte Änderungen verwerfen?"
+        alert.informativeText =
+            "Nicht gespeichert: \(summary). Beim Beenden gehen diese Änderungen verloren."
+        alert.addButton(withTitle: "Abbrechen")
+        alert.addButton(withTitle: "Verwerfen und beenden").hasDestructiveAction = true
+        NSApp.activate(ignoringOtherApps: true)
+        return alert.runModal() == .alertSecondButtonReturn
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         watcher?.stop()
         notes?.flush()
