@@ -124,6 +124,7 @@ struct SnippetsAreaView: View {
                 title: "Keine Snippets", systemImage: "curlybraces",
                 description: model.emptySelectionMessage),
             onSort: { model.setSort($0.key, ascending: $0.order == .forward) },
+            onDelete: { if model.asksBeforeDeletingSelected { confirmsDeletion = true } },
             onOpen: { id in
                 model.select(id)
                 model.copySelected()

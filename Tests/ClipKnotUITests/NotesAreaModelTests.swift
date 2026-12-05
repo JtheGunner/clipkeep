@@ -71,6 +71,58 @@ import Testing
         #expect(fixture.model.selectedID == nil)
     }
 
+    @Test func requestingDeletionAsksForANoteWithText() throws {
+        let fixture = try Fixture()
+        let note = try fixture.add("eins")
+        fixture.model.reload()
+        fixture.model.select(note.id)
+        // No text view is attached here: the stored text decides, not an empty editor.
+        #expect(fixture.model.requestDeletionOfSelected() == .needsConfirmation)
+        #expect(fixture.model.notes.count == 1)
+    }
+
+    @Test func requestingDeletionRemovesAnEmptyNoteAtOnce() throws {
+        let fixture = try Fixture()
+        let note = try fixture.add(" \n\t ")
+        let kept = try fixture.add("bleibt")
+        fixture.model.reload()
+        fixture.model.select(note.id)
+        #expect(fixture.model.requestDeletionOfSelected() == .deleted)
+        #expect(fixture.model.notes.map(\.id) == [kept.id])
+        #expect(fixture.model.selectedID == nil)
+        // A held key finds nothing selected.
+        #expect(fixture.model.requestDeletionOfSelected() == .nothing)
+        #expect(fixture.model.notes.count == 1)
+    }
+
+    @Test func requestingDeletionDoesNothingWithoutASelection() throws {
+        let fixture = try Fixture()
+        try fixture.add("")
+        fixture.model.reload()
+        #expect(fixture.model.requestDeletionOfSelected() == .nothing)
+        #expect(fixture.model.notes.count == 1)
+    }
+
+    @Test func requestingDeletionLeavesANoteOpenAsAWindow() throws {
+        let fixture = try Fixture()
+        let note = try fixture.add("", isOpen: true)
+        fixture.model.reload()
+        fixture.model.openPanelIDs = [note.id]
+        fixture.model.select(note.id)
+        #expect(fixture.model.requestDeletionOfSelected() == .nothing)
+        #expect(fixture.model.notes.count == 1)
+    }
+
+    @Test func requestingDeletionLeavesANoteTheSearchHides() throws {
+        let fixture = try Fixture()
+        let note = try fixture.add("")
+        fixture.model.reload()
+        fixture.model.select(note.id)
+        fixture.model.searchText = "milch"
+        #expect(fixture.model.requestDeletionOfSelected() == .nothing)
+        #expect(fixture.model.notes.count == 1)
+    }
+
     @Test func selectingANoteGivesItAnEditor() throws {
         let fixture = try Fixture()
         let note = try fixture.add("eins")
