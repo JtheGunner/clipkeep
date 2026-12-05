@@ -122,6 +122,9 @@ struct ClipboardAreaView: View {
                     }),
                 empty: model.trimmedQuery.isEmpty ? .clipboard : .noResults,
                 isEntry: { $0.entry != nil },
+                // Without a shown entry it does nothing; it also leaves nothing selected, so a
+                // held key deletes one entry only.
+                onDelete: { model.deleteSelected() },
                 onOpen: { model.copyRow($0) },
                 menu: { id in
                     // The menu acts on the row that was clicked, which may not be the selected one.

@@ -14,6 +14,16 @@ public enum NoteRowAction: Equatable, Sendable {
     case unavailable
 }
 
+/// What a request to delete the selected note led to.
+public enum NoteDeletionRequest: Equatable, Sendable {
+    /// There is no note the list may delete.
+    case nothing
+    /// The note was empty and is gone.
+    case deleted
+    /// The note has text: the caller asks before it deletes.
+    case needsConfirmation
+}
+
 /// The column the note table is sorted by.
 public enum NoteSortKey: String, Sendable, Codable, CaseIterable {
     case title, window, updated, created
@@ -205,6 +215,21 @@ public final class NotesAreaModel {
     public func showSelectedPanel() {
         guard let selectedID else { return }
         showPanel?(selectedID)
+    }
+
+    // MARK: - Deleting
+
+    /// Deletes the selected note: an empty one at once, as the trash button of its editor does,
+    /// any other only after the caller has asked. That includes a note whose stored content the
+    /// editor cannot show. A note open as a window has no editor here, and a note the search
+    /// hides is not deleted unseen.
+    public func requestDeletionOfSelected() -> NoteDeletionRequest {
+        guard let editor, !isSelectionHiddenBySearch else { return .nothing }
+        // Not `editor.isEmpty`, which is also true while no text view is attached.
+        guard editor.currentText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+            !editor.storesUnshownContent
+        else { return .needsConfirmation }
+        return editor.delete() ? .deleted : .nothing
     }
 
     // MARK: - Copying

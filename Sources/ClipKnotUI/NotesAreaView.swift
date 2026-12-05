@@ -53,6 +53,11 @@ struct NotesAreaView: View {
                 total: model.notes.count, visible: model.visibleNotes.count,
                 usual: .notes(loadFailed: model.loadFailed)),
             onSort: { model.setSort($0.key, ascending: $0.order == .forward) },
+            onDelete: {
+                if model.requestDeletionOfSelected() == .needsConfirmation {
+                    confirmsDeletion = true
+                }
+            },
             onOpen: { model.copyNote($0) },
             menu: { id in
                 if let note = model.visibleNotes.first(where: { $0.id == id }) {

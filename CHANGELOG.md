@@ -25,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The Delete key (<kbd>⌫</kbd>) removes the selected entry in the Zwischenablage, Snippets and Notizen lists too, as it already did in Templates and Pasteboards. It behaves like the delete button: a clipboard entry goes at once and can be restored with "Löschen rückgängig", a snippet and a note with text are asked about first, and an empty note goes at once. While you type in a text field or in a note, the key deletes characters as before.
 - A copy made while the Zwischenablage area is open no longer shrinks a list you have scrolled through back to its first 200 entries. All loaded entries stay, and so does the selected one, also beyond row 200. The same applies after renaming, merging, moving or splitting a topic.
 - With "Zwischenablage nach dem Einfügen wiederherstellen" on, a second paste made before the first one had restored the clipboard no longer loses your clipboard content, for example <kbd>⌃</kbd><kbd>⌥</kbd><kbd>P</kbd> twice or followed by <kbd>⌃</kbd><kbd>⌥</kbd><kbd>N</kbd>. Before, the pasted text of the first one was put back instead.
 - <kbd>⌘</kbd><kbd>⌫</kbd> in the queue view of the palette does nothing when no entry is selected, for example after a copy arrived while the palette was open on an empty queue. Before, it asked the list to select a row that does not exist.

@@ -35,6 +35,25 @@ import Testing
         enum Failure: Error { case notCreated }
     }
 
+    @Test func asksBeforeDeletingOnlyWithASelection() throws {
+        let fixture = try Fixture()
+        let id = try fixture.add("ls -la")
+        fixture.model.reload()
+        #expect(!fixture.model.asksBeforeDeletingSelected)
+        fixture.model.select(id)
+        #expect(fixture.model.asksBeforeDeletingSelected)
+        #expect(fixture.model.shown.count == 1)
+    }
+
+    @Test func asksNothingForASnippetTheFiltersHide() throws {
+        let fixture = try Fixture()
+        let id = try fixture.add("ls -la")
+        fixture.model.reload()
+        fixture.model.select(id)
+        fixture.model.query.language = .sql
+        #expect(!fixture.model.asksBeforeDeletingSelected)
+    }
+
     @Test func startsEmptyAndExplainsIt() throws {
         let fixture = try Fixture()
         fixture.model.reload()

@@ -177,6 +177,10 @@ public final class SnippetsModel {
         onCopied(.snippet)
     }
 
+    /// Whether deleting has to be confirmed first; false without a selection, when there is
+    /// nothing to ask about.
+    public var asksBeforeDeletingSelected: Bool { selected != nil }
+
     public func deleteSelected() {
         guard let snippet = selected else { return }
         do {

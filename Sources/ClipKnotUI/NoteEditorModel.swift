@@ -41,6 +41,18 @@ public final class NoteEditorModel {
         (textView?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    /// Whether the stored RTF holds something the editor cannot show: it cannot be read, or it
+    /// holds a picture or object, which reading RTF drops without a trace. An empty editor then
+    /// does not mean an empty note.
+    var storesUnshownContent: Bool {
+        guard !note.rtf.isEmpty else { return false }
+        guard NSAttributedString(rtf: note.rtf, documentAttributes: nil) != nil else { return true }
+        // `\pict` also covers the one inside a `\shppict` group.
+        return [#"\pict"#, #"\object"#, #"\NeXTGraphic"#].contains {
+            note.rtf.range(of: Data($0.utf8)) != nil
+        }
+    }
+
     /// The stored text. Unreadable RTF shows an empty note rather than losing the window; the
     /// stored data is only replaced when the user types.
     func loadedText() -> NSAttributedString {
