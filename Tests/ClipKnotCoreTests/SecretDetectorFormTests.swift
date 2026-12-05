@@ -318,9 +318,27 @@ private let variablePathNegatives = [
     "export SECRET_PATH=\"$(pwd)/secrets/token.json\"",
 ]
 
+/// Unquoted URLs with shell separators in the password, where the URL stands on its own.
+private let separatorURLForms: [Form] = [
+    Form("postgres://admin:", "Ab3&" + "xy9;Qz", "@db/app"),
+    Form("DATABASE_URL=postgres://admin:", "Ab3&" + "xy9", "@db/app"),
+    Form("export DATABASE_URL=amqp://guest:", "a|" + Fake.short, "@broker"),
+    Form("db:\n  url: postgres://admin:", "a;" + Fake.short, "@db/app"),
+    Form("# local\n  redis://:", "a&" + Fake.short, "@cache:6379"),
+    Form("\"jdbc:mysql://root:", "a&" + Fake.short, "@db/app\""),
+    Form("url=jdbc:postgresql://root:", "123&" + Fake.short, "@db/app"),
+]
+
+/// Words that stay detected behind `--password`.
+private let passwordOptionWordForms: [Form] = [
+    Form("tool --password ", "Sommer2024" + "!"),
+    Form("tool --password ", "correct-horse-" + "42", " run"),
+]
+
 private let positiveForms: [Form] = [
     urlForms, curlForms, mysqlForms, sshpassForms, passwordOptionForms, sqlForms, keyForms,
-    portLikeForms, operatorForms, nearCodeForms,
+    portLikeForms, operatorForms, nearCodeForms, separatorURLForms,
+    passwordOptionWordForms,
 ].flatMap { $0 }
 
 @Suite struct SecretDetectorFormTests {
@@ -434,6 +452,8 @@ private let positiveForms: [Form] = [
         String(repeating: "sshpass -p '+x' ", count: 10_000),
         String(repeating: "password=a[", count: 15_000),
         String(repeating: "password=$a/", count: 15_000),
+        // Long ordinary text: no rule may do costly work at every position.
+        String(repeating: "some ordinary words in a line.\n", count: 29_000),
     ])
     func staysFastOnLargeInput(text: String) {
         let elapsed = ContinuousClock().measure { _ = detector.detect(in: text) }

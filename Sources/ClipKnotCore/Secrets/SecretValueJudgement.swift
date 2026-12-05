@@ -30,23 +30,27 @@ extension SecretDetector {
         pattern: #"^["']\s*+(?:\+|\.|\|\||&|,)[\s\S]*(?:\+|\.|\|\||&|,)\s*+["']$"#)
     /// How far back on its line the quotes in front of a value are counted.
     private static let quoteReach = 1024
-    /// A port number followed by a query or fragment, and one followed by `?name=`.
-    private static let port = try! NSRegularExpression(pattern: #"^\d{1,5}[?#]"#)
+    /// A port number followed by what can start a query or end a URL in code, and one followed
+    /// by a `name=` parameter.
+    private static let port = try! NSRegularExpression(pattern: #"^\d{1,5}[?#&;|]"#)
     private static let portAndParameter = try! NSRegularExpression(
-        pattern: #"^\d{1,5}\?[A-Za-z0-9_.\-\[\]]{1,64}="#)
+        pattern: #"^\d{1,5}[?&;][A-Za-z0-9_.\-\[\]]{1,64}="#)
     private static let mask = try! NSRegularExpression(
         pattern: #"^(?:\*+|[xX]{3,}|\.{3,}|…+|•+)$"#)
-    /// A name, also chained: `a.b?.c`, `A::b`, `$a->b`, `a[0].b`.
-    private static let nameChain =
-        #"^[A-Za-z_$@][A-Za-z0-9_$]{0,128}+"#
-        + #"(?:(?:\[[^\[\]()]{0,64}+\])?+(?:\.|\?\.|!\.|::|->)[A-Za-z_$][A-Za-z0-9_$]{0,128}+)"#
-        + #"{0,16}+"#
-    /// `name(`, also generic (`Name<T>(`).
-    private static let callStart = try! NSRegularExpression(
-        pattern: nameChain + #"(?:<[A-Za-z0-9_.,?\[\]]{0,64}+>)?+[?!]?+\("#)
-    /// `name)`: the last argument of a call around the key, as in `login(password: value)`.
-    private static let lastArgument = try! NSRegularExpression(
-        pattern: nameChain + #"[\]}?!]{0,4}+\)(?:$|[)\]}{.?!:`])"#)
+    /// A name that only begins like a placeholder: `passwordHash2`, `noneToken!`,
+    /// `password_hash2`. A digit right behind the word (`password1234X`) makes it none.
+    private static let placeholderName = try! NSRegularExpression(
+        pattern: #"^(?i:passwords?|passwort|changeme|example|nullable|null|none)"#
+            + #"(?=[A-Z]|[_.][A-Za-z])[A-Za-z0-9_.]*+[?!]*+[,;:)\]}]*+$"#)
+    /// A variable, substitution or placeholder inside a value.
+    private static let reference = try! NSRegularExpression(
+        pattern: #"\$\{[^{}]{0,128}+\}|\$\([^()]{0,128}+\)|\{\{[^{}]{0,128}+\}\}|<[^<>]{0,128}+>"#
+            + #"|\$(?:[A-Z_][A-Z0-9_]*+|[a-z_][a-z0-9_]*+)(?![A-Za-z0-9_])"#)
+    /// A call on something: `.name(`.
+    private static let memberCall = try! NSRegularExpression(
+        pattern: #"\.[A-Za-z_][A-Za-z0-9_]{0,128}+\("#)
+    /// A `)` that runs straight into a word, which code does not write.
+    private static let parenthesisInWord = try! NSRegularExpression(pattern: #"\)[A-Za-z0-9]"#)
     /// What may follow a placeholder without being part of a value.
     private static let trailingPunctuation: Set<Character> = [
         ".", ",", ";", ":", "!", "?", ")", "]", "}", ">", "\"", "'", "`", "\\",
@@ -63,6 +67,7 @@ extension SecretDetector {
     static func looksLikeSecretValue(_ value: Substring) -> Bool {
         if isPlaceholder(value) || looksLikeCode(value) { return false }
         if isMemberAccess(value) || isVariablePath(value) { return false }
+        if isPlaceholderName(value) || isComposedOfReferences(value) { return false }
         let text = String(value)
         let isIdentifier =
             identifierLike.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
@@ -176,31 +181,46 @@ extension SecretDetector {
         return isOpen && isLineStartSeen
     }
 
-    /// An expression in parentheses, or a call that stays open, ends the value or is chained on.
+    /// A value with parentheses reads as code. It counts as a password only when a `)` runs
+    /// straight into a letter or digit (`Ab3(x)Yz9kq`) and nothing else about it is a call or an
+    /// expression.
     static func looksLikeCode(_ value: Substring) -> Bool {
-        // `\(name)` interpolates in Swift.
-        if value.hasPrefix("(") || value.hasPrefix(#"\("#) { return true }
-        // Without a parenthesis there is no code to look for.
         guard value.utf8.contains(where: { $0 == UInt8(ascii: "(") || $0 == UInt8(ascii: ")") })
         else { return false }
+        // `(x)`, `\(x)`, `$(x)`, `[](x)`, `*(x)`.
+        if value.drop(while: { "!&*+-~.[]\\$".contains($0) }).first == "(" { return true }
         let text = String(value)
+        if ["()", "((", "func("].contains(where: text.contains) { return true }
         let range = NSRange(text.startIndex..., in: text)
-        if lastArgument.firstMatch(in: text, range: range) != nil { return true }
-        guard let match = callStart.firstMatch(in: text, range: range),
-            let call = Range(match.range, in: text)
-        else { return false }
-        var depth = 1
-        var index = call.upperBound
-        while index < text.endIndex {
-            if text[index] == "(" { depth += 1 }
-            if text[index] == ")" { depth -= 1 }
-            if depth == 0 { break }
-            index = text.index(after: index)
-        }
-        guard index < text.endIndex else { return true }
-        let next = text.index(after: index)
-        if next == text.endIndex || ".?!".contains(text[next]) { return true }
-        return text.reversed().drop { "{}]:.`".contains($0) }.first == ")"
+        return memberCall.firstMatch(in: text, range: range) != nil
+            || parenthesisInWord.firstMatch(in: text, range: range) == nil
+    }
+
+    /// The part of the argument of `--password` that is judged. In quotes it is the whole value.
+    /// Unquoted, the punctuation of help texts and prose does not count, and a path or a plain
+    /// word (`PASSPHRASE`, `command-line`) is nothing to judge.
+    static func passwordArgument(_ value: Substring) -> Substring {
+        let before = value.base[..<value.startIndex].unicodeScalars.last
+        if before == "\"" || before == "'" || isPlaceholder(value) { return value }
+        var argument = value.drop { "([".contains($0) }
+        while let last = argument.last, ".,;:!?)]}>…".contains(last) { argument.removeLast() }
+        let isPath = ["/", "./", "../", "~/"].contains(where: argument.hasPrefix)
+        let isWord = argument.allSatisfy { $0.isLetter || "-_/".contains($0) }
+        return isPath || isWord ? argument.prefix(0) : argument
+    }
+
+    private static func isPlaceholderName(_ value: Substring) -> Bool {
+        guard let first = value.first, "pPcCeEnN".contains(first) else { return false }
+        return rest(of: String(value), behind: placeholderName) != nil
+    }
+
+    /// Nothing but references and the punctuation between them: `${USER}:${PASS}`, `<id>/<key>`.
+    static func isComposedOfReferences(_ value: Substring) -> Bool {
+        guard let first = value.first, "$<{".contains(first) else { return false }
+        let text = String(value)
+        let between = reference.stringByReplacingMatches(
+            in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "")
+        return between != text && !between.contains { $0.isLetter || $0.isNumber }
     }
 
     /// At least one word of a quoted phrase mixes letters with digits or symbols, so prose such

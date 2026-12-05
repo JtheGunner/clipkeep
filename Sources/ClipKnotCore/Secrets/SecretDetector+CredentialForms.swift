@@ -6,9 +6,10 @@
 /// text full of near misses stays linear.
 extension SecretDetector {
     static let credentialFormRules: [Rule] = [
-        // A URL in quotes may hold `; & |` in its password; unquoted these end it.
-        urlRule(prefix: #"(?<=["'])"#, excluded: #"\s/"'<>`"#),
-        urlRule(prefix: #"(?<![A-Za-z0-9+.\-])"#, excluded: #"\s/"'<>`;&|"#),
+        // A URL that stands on its own, at the start of a line or behind `=`, `:` or a quote, may
+        // hold `; & |` in its password. Elsewhere, as an argument of a command, these end it.
+        urlRule(excluded: #"\s/"'<>`"#, standingAlone: true),
+        urlRule(excluded: #"\s/"'<>`;&|"#, standingAlone: false),
         Rule(
             kind: .keyValueSecret, confidence: .medium,
             pattern: command("curl", names: "curl")
@@ -80,12 +81,18 @@ extension SecretDetector {
 
     /// `scheme://[user]:password@host`. The password reaches the last `@` before the host; one
     /// behind a `?` or `#` that follows an `@` belongs to the query.
-    private static func urlRule(prefix: String, excluded: String) -> Rule {
-        Rule(
+    private static func urlRule(excluded: String, standingAlone: Bool) -> Rule {
+        let scheme = #"[A-Za-z][A-Za-z0-9+.\-]{0,31}://"#
+        // Looked behind only once `://` was found: at every position of a long text it would
+        // cost several times the rest of the scan.
+        let position = standingAlone ? #"(?<=(?:\A|[\r\n="':])[ \t]{0,16}"# + scheme + ")" : ""
+        return Rule(
             kind: .keyValueSecret, confidence: .medium,
-            pattern: prefix + #"[A-Za-z][A-Za-z0-9+.\-]{0,31}://[^\s/?#:\[\]"'<>`;&|]{0,256}+:"#
+            pattern: #"(?<![A-Za-z0-9+.\-])"# + scheme + position
+                + #"[^\s/?#:\[\]"'<>`;&|]{0,256}+:"#
                 + "([^\(excluded)@]{0,512}(?:@[^\(excluded)@?#]{0,128}(?=@)){0,4}+)"
-                + #"@(?=[^\s/@"'])"#,
+                // `image:tag@sha256:…` names a digest, not a host.
+                + #"@(?!sha\d{3}:)(?=[^\s/@"'])"#,
             groups: [1], check: .urlPassword)
     }
 

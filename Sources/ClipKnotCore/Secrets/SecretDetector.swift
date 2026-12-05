@@ -125,7 +125,7 @@ public struct SecretDetector: Sendable {
         pattern: #"^[A-Za-z_][A-Za-z0-9_.]*$"#)
     /// A published port, as in `docker run --name mysql -p3306:3306`.
     private static let portMapping = try! NSRegularExpression(
-        pattern: #"^\d{1,5}(?::\d{1,5}){1,2}(?:/(?:tcp|udp))?$"#)
+        pattern: #"^(?:\d{1,3}(?:\.\d{1,3}){3}:)?\d{1,5}(?::\d{1,5}){1,2}(?:/(?:tcp|udp))?$"#)
     private static let hashLengths: Set<Int> = [32, 40, 56, 64, 96, 128]
 
     /// Minimum Shannon entropy in bits per character for an unknown token.
@@ -214,17 +214,23 @@ public struct SecretDetector: Sendable {
         case .assigned:
             looksLikeSecretValue(value)
         case .position:
-            !isPlaceholder(value) && !isMask(value) && !isConcatenation(value)
+            !isPlaceholder(value) && !isComposedOfReferences(value) && !isMask(value)
+                && !isConcatenation(value)
         case .urlPassword:
             passes(value, check: .position) && !isPortAndQuery(value)
         case .mysqlPassword:
             passes(value, check: .position) && !matches(portMapping, value)
         case .passwordOption:
-            value.count >= minimumValueLength && !value.hasPrefix("-")
-                && !isConcatenation(value) && looksLikeSecretValue(value)
+            passesPasswordOption(value)
         case .quotedPhrase:
             looksLikeSecretPhrase(value)
         }
+    }
+
+    private static func passesPasswordOption(_ value: Substring) -> Bool {
+        let argument = passwordArgument(value)
+        return argument.count >= minimumValueLength && !argument.hasPrefix("-")
+            && !isConcatenation(value) && looksLikeSecretValue(argument)
     }
 
     private static func matches(_ regex: NSRegularExpression, _ value: Substring) -> Bool {
