@@ -2,9 +2,10 @@ import AppKit
 import ClipKnotCore
 
 /// The settings window for the global shortcuts. A click on a combination waits for the next key
-/// press; a conflict or a combination another app holds is reported and nothing changes.
+/// press; a conflict or a combination another app holds is reported and nothing changes. The
+/// recording ends when the window loses focus.
 @MainActor
-final class ShortcutsWindowController: NSObject, NSWindowDelegate {
+final class ShortcutsWindowController: NSObject, NSWindowDelegate, ShortcutRecorder {
     private static let escapeKeyCode = 53
 
     private let registry: HotKeyRegistry
@@ -41,6 +42,21 @@ final class ShortcutsWindowController: NSObject, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         stopRecording()
+    }
+
+    func windowDidResignKey(_ notification: Notification) {
+        stopRecording()
+    }
+
+    /// A press of one of ClipKnot's own shortcuts while recording; the key monitor does not get it.
+    func record(_ shortcut: KeyShortcut) {
+        guard let action = recordingAction else { return }
+        // The action's own combination changes nothing. Applying it would also replace the hot
+        // key whose press is being handled right now.
+        guard shortcut != registry.configuration.shortcut(for: action) else {
+            return stopRecording()
+        }
+        _ = record(keyCode: shortcut.keyCode, modifiers: shortcut.modifiers)
     }
 
     private func build() {
@@ -113,6 +129,7 @@ final class ShortcutsWindowController: NSObject, NSWindowDelegate {
             }
             return swallowed ? nil : event
         }
+        registry.beginRecording(by: self)
         refresh()
     }
 
@@ -132,6 +149,7 @@ final class ShortcutsWindowController: NSObject, NSWindowDelegate {
     }
 
     private func stopRecording() {
+        registry.endRecording()
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
         keyMonitor = nil
         recordingAction = nil
