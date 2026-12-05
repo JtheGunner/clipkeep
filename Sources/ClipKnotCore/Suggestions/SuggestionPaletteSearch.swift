@@ -3,6 +3,9 @@ import Foundation
 /// The palette's suggestion mode. Without a query it lists the suggested entries, then the pinned
 /// ones, then the favourites (starred), each entry once. A query searches the whole clipboard
 /// history exactly like the history mode.
+///
+/// Without a query the suggestions are read on the writer on purpose, so this list waits for a
+/// running write; a query does not.
 public struct SuggestionPaletteSearch: PaletteSource {
     private let search: PaletteSearch
     private let suggestions: PasteSuggestions?
