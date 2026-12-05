@@ -4,6 +4,7 @@ import AppKit
 /// capture pipeline recognises it as its own and does not store it a second time.
 public struct OwnCopyWriter: @unchecked Sendable {
     public static let markerType = "li.wuermli.clipknot.OwnCopy"
+    private static let concealedType = "org.nspasteboard.ConcealedType"
 
     private let pasteboard: NSPasteboard
     private let detector: SecretDetector
@@ -120,7 +121,7 @@ public struct OwnCopyWriter: @unchecked Sendable {
     @discardableResult
     public func copySecret(_ text: String, clearAfter: TimeInterval = 60) -> Bool {
         let marker = NSPasteboard.PasteboardType(Self.markerType)
-        let concealed = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
+        let concealed = NSPasteboard.PasteboardType(Self.concealedType)
         let transient = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
         pasteboard.prepareForNewContents(with: .currentHostOnly)
         // The text goes last, so a poll between the steps never sees it without its markers.
@@ -132,5 +133,16 @@ public struct OwnCopyWriter: @unchecked Sendable {
             if pasteboard.changeCount == count { pasteboard.clearContents() }
         }
         return true
+    }
+
+    /// Empties the pasteboard at once if it still holds a `copySecret` value, for the app to call
+    /// when it quits: the timer of `copySecret` ends with the process. The value is recognised by
+    /// carrying both the own marker and the concealed marker, which only `copySecret` writes
+    /// together, so any other content stays. Only a regular termination gets here: after SIGTERM,
+    /// a force quit or a crash the secret stays on the clipboard.
+    public func clearSecret() {
+        let types = Set(pasteboard.types?.map(\.rawValue) ?? [])
+        guard types.isSuperset(of: [Self.markerType, Self.concealedType]) else { return }
+        pasteboard.clearContents()
     }
 }

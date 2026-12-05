@@ -57,6 +57,54 @@ import Testing
         #expect(pasteboard.string(forType: .string) == "something else")
     }
 
+    @Test func aSecretStillOnTheClipboardIsClearedAtOnce() {
+        let pasteboard = makePasteboard()
+        defer { pasteboard.releaseGlobally() }
+        let writer = OwnCopyWriter(pasteboard: pasteboard)
+        writer.copySecret("fake-secret-value", clearAfter: 3_600)
+
+        writer.clearSecret()
+
+        #expect(pasteboard.string(forType: .string) == nil)
+        #expect(pasteboard.types?.isEmpty != false)
+    }
+
+    @Test func clearingTheSecretLeavesALaterNormalCopy() {
+        let pasteboard = makePasteboard()
+        defer { pasteboard.releaseGlobally() }
+        let writer = OwnCopyWriter(pasteboard: pasteboard)
+        writer.copySecret("fake-secret-value", clearAfter: 3_600)
+        writer.copy("something else")
+
+        writer.clearSecret()
+
+        #expect(pasteboard.string(forType: .string) == "something else")
+    }
+
+    @Test func clearingTheSecretLeavesAPlainCopyOfAnotherApp() {
+        let pasteboard = makePasteboard()
+        defer { pasteboard.releaseGlobally() }
+        pasteboard.declareTypes([.string], owner: nil)
+        pasteboard.setString("hello", forType: .string)
+
+        OwnCopyWriter(pasteboard: pasteboard).clearSecret()
+
+        #expect(pasteboard.string(forType: .string) == "hello")
+    }
+
+    @Test func clearingTheSecretLeavesConcealedContentOfAnotherApp() {
+        let pasteboard = makePasteboard()
+        defer { pasteboard.releaseGlobally() }
+        let concealed = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
+        pasteboard.declareTypes([.string, concealed], owner: nil)
+        pasteboard.setData(Data(), forType: concealed)
+        pasteboard.setString("fake-foreign-password", forType: .string)
+
+        OwnCopyWriter(pasteboard: pasteboard).clearSecret()
+
+        #expect(pasteboard.string(forType: .string) == "fake-foreign-password")
+    }
+
     private func restoredString(after setup: (NSPasteboard) -> Void) -> (
         restored: Bool, text: String?
     ) {
