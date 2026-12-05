@@ -72,9 +72,10 @@ enum CSVWriter {
         if let first = value.unicodeScalars.first, "=+-@\t\r".unicodeScalars.contains(first) {
             value = "'" + value
         }
-        guard value.contains(where: { $0 == "," || $0 == "\"" || $0 == "\n" || $0 == "\r" })
+        // Scalars, not Characters: "\r\n" or a quote with a combining mark is one Character.
+        guard value.unicodeScalars.contains(where: ",\"\n\r".unicodeScalars.contains)
         else { return value }
-        return "\"" + value.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+        return "\"" + value.replacingOccurrences(of: "\"", with: "\"\"", options: .literal) + "\""
     }
 
     private static func iso(_ date: Date) -> String {
