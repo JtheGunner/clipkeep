@@ -10,11 +10,7 @@ final class PasteQueueController {
     private let pasteControl: PasteControl
     private let notice = NoticeHUD()
 
-    init(
-        queue: PasteQueue, pasteControl: PasteControl,
-        coordinator: PasteCoordinator = PasteCoordinator(
-            writer: OwnCopyWriter(), system: SystemPaste())
-    ) {
+    init(queue: PasteQueue, pasteControl: PasteControl, coordinator: PasteCoordinator) {
         self.queue = queue
         self.pasteControl = pasteControl
         paster = QueuePaster(queue: queue, coordinator: coordinator)

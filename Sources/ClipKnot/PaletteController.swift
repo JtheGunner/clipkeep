@@ -102,8 +102,7 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSTableViewDataSou
         lastFilter: LastFilterStore? = nil,
         loadImage: @escaping (Int64) throws -> PasteboardImage? = { _ in nil },
         loadFlavours: @escaping (Int64) throws -> [String: Data] = { _ in [:] },
-        pasteCoordinator: PasteCoordinator = PasteCoordinator(
-            writer: OwnCopyWriter(), system: SystemPaste())
+        pasteCoordinator: PasteCoordinator
     ) {
         self.clipboard = clipboard
         suggested = SuggestionPaletteSearch(search: clipboard, suggestions: suggestions) { error in
