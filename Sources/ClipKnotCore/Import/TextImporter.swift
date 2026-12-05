@@ -55,6 +55,10 @@ public struct ImportReport: Sendable, Equatable {
 /// exact duplicate detection and the classifier. Entries get the source "Import" and no live
 /// context. Running the same import again adds nothing.
 ///
+/// An entry that was deleted (by removing an import or on its own) and is not yet purged is shown
+/// again when a file holds its text. It counts as imported but gets no new copy, so it keeps its
+/// earlier sources and times. After the purge it is imported like a new entry.
+///
 /// A text file has no timestamps, so the entries are dated by its structure: entries under a date
 /// heading get that day (see `DateHeading`). A file without such headings gets one session per
 /// block, `blockSpacing` apart, ending at the file date.
@@ -150,7 +154,7 @@ public struct TextImporter: Sendable {
                     secretBytes += entry.utf8.count
                 }
             } else if try !seen.insert(ContentHashing.canonicalHash(entry)).inserted
-                || isStored(entry)
+                || storedState(of: entry) == .visible
             {
                 stored += 1
             }
@@ -213,11 +217,17 @@ public struct TextImporter: Sendable {
                     let stored = secretSink?.park(secret: entry, context: context, copiedAt: time)
                     if stored == false { report.secretsFailed += 1 } else { report.secrets += 1 }
                 }
-            } else if try isStored(entry) {
-                report.duplicates += 1
             } else {
-                _ = try store.record(text: entry, copiedAt: time, context: context)
-                report.imported += 1
+                switch try storedState(of: entry) {
+                case .visible:
+                    report.duplicates += 1
+                case .hidden:
+                    try unhide(entry)
+                    report.imported += 1
+                case .missing:
+                    _ = try store.record(text: entry, copiedAt: time, context: context)
+                    report.imported += 1
+                }
             }
         }
         progress(entries.count, entries.count)
@@ -252,11 +262,27 @@ public struct TextImporter: Sendable {
         secretSink?.isException(text) ?? false
     }
 
-    private func isStored(_ text: String) throws -> Bool {
+    private enum StoredState {
+        case missing, visible, hidden
+    }
+
+    private func storedState(of text: String) throws -> StoredState {
         let hash = ContentHashing.canonicalHash(text)
-        return try database.read { connection in
-            try !connection.query("SELECT 1 FROM contents WHERE hash = ?", [.text(hash)]) { _ in 1 }
-                .isEmpty
+        let isHidden = try database.read { connection in
+            try connection.query(
+                "SELECT deleted_at IS NOT NULL FROM contents WHERE hash = ?", [.text(hash)]
+            ) { $0.int(0) != 0 }.first
+        }
+        guard let isHidden else { return .missing }
+        return isHidden ? .hidden : .visible
+    }
+
+    /// Shows a deleted entry again. This is neither a copy nor feedback, so none is recorded.
+    private func unhide(_ text: String) throws {
+        let hash = ContentHashing.canonicalHash(text)
+        try database.write { connection in
+            try connection.execute(
+                "UPDATE contents SET deleted_at = NULL WHERE hash = ?", [.text(hash)])
         }
     }
 
